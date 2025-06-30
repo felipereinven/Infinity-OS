@@ -11,7 +11,7 @@ class EmailService {
   private transporter: nodemailer.Transporter;
 
   constructor() {
-    this.transporter = nodemailer.createTransporter({
+    this.transporter = nodemailer.createTransport({
       host: process.env.SMTP_HOST || "smtp.gmail.com",
       port: parseInt(process.env.SMTP_PORT || "587"),
       secure: false,
@@ -46,13 +46,13 @@ class EmailService {
         <p>Le recordamos que tiene un pago pendiente por <strong>$${amount}</strong> con vencimiento el <strong>${dueDate}</strong>.</p>
         <p>Por favor, póngase en contacto con nosotros para coordinar el pago.</p>
         <p>Gracias por confiar en nuestros servicios.</p>
-        <p>Atentamente,<br>Equipo de TravelCRM</p>
+        <p>Atentamente,<br>Equipo de COSMOS CRM</p>
       </div>
     `;
 
     return await this.sendEmail({
       to: clientEmail,
-      subject: "Recordatorio de Pago - TravelCRM",
+      subject: "Recordatorio de Pago - COSMOS CRM",
       html,
       text: `Estimado/a ${clientName}, le recordamos que tiene un pago pendiente por $${amount} con vencimiento el ${dueDate}.`,
     });
@@ -71,13 +71,13 @@ class EmailService {
           <li>Llevar los documentos de viaje</li>
         </ul>
         <p>¡Que tengan un excelente viaje!</p>
-        <p>Atentamente,<br>Equipo de TravelCRM</p>
+        <p>Atentamente,<br>Equipo de COSMOS CRM</p>
       </div>
     `;
 
     return await this.sendEmail({
       to: clientEmail,
-      subject: "Recordatorio de Viaje - TravelCRM",
+      subject: "Recordatorio de Viaje - COSMOS CRM",
       html,
       text: `Estimado/a ${clientName}, le recordamos que su viaje a ${destination} está programado para el ${travelDate}.`,
     });
