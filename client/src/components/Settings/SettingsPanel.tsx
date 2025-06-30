@@ -18,16 +18,32 @@ interface SettingsPanelProps {
 
 export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
   const { toast } = useToast();
+  const { data: currentUser, isLoading } = useCurrentUser();
+  const updateUserMutation = useUpdateCurrentUser();
   
-  // Estados para los datos del usuario
+  // Estados para los datos del usuario - inicializado con datos reales
   const [userInfo, setUserInfo] = useState({
-    firstName: "Tomas",
+    firstName: "",
     lastName: "",
-    email: "tomas@travelcrm.com",
+    email: "",
     phone: "",
-    position: "Administrador",
-    avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=150&h=150"
+    position: "",
+    avatar: ""
   });
+
+  // Sincronizar con datos del usuario actual cuando se cargan
+  useEffect(() => {
+    if (currentUser) {
+      setUserInfo({
+        firstName: currentUser.firstName || "",
+        lastName: currentUser.lastName || "",
+        email: currentUser.email || "",
+        phone: "", // Los usuarios no tienen teléfono en el esquema actual
+        position: currentUser.role || "",
+        avatar: currentUser.avatar || ""
+      });
+    }
+  }, [currentUser]);
 
   const [passwordData, setPasswordData] = useState({
     currentPassword: "",
@@ -46,12 +62,27 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
     setPasswordData(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleSaveUserInfo = () => {
-    // Aquí se implementaría la lógica para guardar la información del usuario
-    toast({
-      title: "Información actualizada",
-      description: "Los datos del usuario han sido guardados correctamente.",
-    });
+  const handleSaveUserInfo = async () => {
+    try {
+      await updateUserMutation.mutateAsync({
+        firstName: userInfo.firstName,
+        lastName: userInfo.lastName,
+        email: userInfo.email,
+        avatar: userInfo.avatar,
+        role: userInfo.position,
+      });
+      
+      toast({
+        title: "Información actualizada",
+        description: "Los datos del usuario han sido guardados correctamente.",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "No se pudo actualizar la información del usuario.",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleChangePassword = () => {
@@ -137,8 +168,27 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                  {/* Avatar Section */}
-                  <div className="flex items-center space-x-6">
+                  {isLoading ? (
+                    <div className="space-y-6">
+                      <div className="flex items-center space-x-6">
+                        <Skeleton className="w-24 h-24 rounded-full" />
+                        <div className="space-y-2">
+                          <Skeleton className="h-4 w-32" />
+                          <Skeleton className="h-3 w-48" />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                      </div>
+                      <Skeleton className="h-10 w-full" />
+                      <Skeleton className="h-10 w-full" />
+                      <Skeleton className="h-10 w-full" />
+                    </div>
+                  ) : (
+                    <>
+                      {/* Avatar Section */}
+                      <div className="flex items-center space-x-6">
                     <div className="relative">
                       <Avatar className="w-24 h-24">
                         <AvatarImage src={userInfo.avatar} alt="Avatar" />
@@ -216,10 +266,16 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                     />
                   </div>
 
-                  <Button onClick={handleSaveUserInfo} className="w-full">
-                    <Save className="h-4 w-4 mr-2" />
-                    Guardar Información
-                  </Button>
+                      <Button 
+                        onClick={handleSaveUserInfo} 
+                        className="w-full"
+                        disabled={updateUserMutation.isPending}
+                      >
+                        <Save className="h-4 w-4 mr-2" />
+                        {updateUserMutation.isPending ? "Guardando..." : "Guardar Información"}
+                      </Button>
+                    </>
+                  )}
                 </CardContent>
               </Card>
             </TabsContent>
