@@ -257,14 +257,14 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                     />
                   </div>
 
-                  <div>
-                    <Label htmlFor="position">Cargo</Label>
-                    <Input
-                      id="position"
-                      value={userInfo.position}
-                      onChange={(e) => handleUserInfoChange("position", e.target.value)}
-                    />
-                  </div>
+                      <div>
+                        <Label htmlFor="position">Cargo</Label>
+                        <Input
+                          id="position"
+                          value={userInfo.position}
+                          onChange={(e) => handleUserInfoChange("position", e.target.value)}
+                        />
+                      </div>
 
                       <Button 
                         onClick={handleSaveUserInfo} 
