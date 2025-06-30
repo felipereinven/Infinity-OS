@@ -97,10 +97,7 @@ export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen, setIsSe
               <div className="ml-auto">
                 <button 
                   className="p-1 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 transition-colors"
-                  onClick={() => {
-                    // Aquí se puede agregar la funcionalidad de configuración
-                    console.log('Abrir configuración');
-                  }}
+                  onClick={() => setIsSettingsPanelOpen(true)}
                 >
                   <Settings className="h-5 w-5" />
                 </button>
