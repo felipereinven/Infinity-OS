@@ -284,6 +284,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Seed database endpoint
+  app.post("/api/seed-database", async (req, res) => {
+    try {
+      await seedDatabase();
+      res.json({ message: "Base de datos poblada exitosamente con datos de prueba" });
+    } catch (error) {
+      console.error("Error seeding database:", error);
+      res.status(500).json({ message: "Error poblando la base de datos", error: error.message });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

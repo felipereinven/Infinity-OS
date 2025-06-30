@@ -164,7 +164,7 @@ export async function seedDatabase() {
         address: "Calle 127 #5-67",  
         city: "Bogotá",
         country: "Colombia",
-        birthDate: new Date("1982-05-30"),
+        dateOfBirth: new Date("1982-05-30"),
         preferences: { destinos: ["Europa", "Cultura"], presupuesto: "alto" },
         socialMedia: "LinkedIn: Luis Herrera",
         assignedUserId: createdUsers[2].id
@@ -179,7 +179,7 @@ export async function seedDatabase() {
         address: "Carrera 15 #85-12",
         city: "Medellín",
         country: "Colombia",
-        birthDate: new Date("1987-12-03"),
+        dateOfBirth: new Date("1987-12-03"),
         preferences: { destinos: ["Playa", "Romance"], presupuesto: "medio" },
         socialMedia: "Instagram: @isa_wanderlust",
         assignedUserId: createdUsers[1].id
@@ -194,7 +194,7 @@ export async function seedDatabase() {
         address: "Calle 72 #10-25",
         city: "Cali",
         country: "Colombia",
-        birthDate: new Date("1975-09-18"),
+        dateOfBirth: new Date("1975-09-18"),
         preferences: { destinos: ["Negocios", "Urbano"], presupuesto: "alto" },
         socialMedia: "Twitter: @miguel_biz",
         assignedUserId: createdUsers[2].id
@@ -385,51 +385,67 @@ export async function seedDatabase() {
     const itineraryData = [
       {
         saleId: createdSales[0].id,
-        day: 1,
-        date: new Date("2025-02-20"),
-        city: "París",
-        country: "Francia",
-        activities: "Llegada, Check-in hotel, Torre Eiffel",
-        accommodation: "Hotel Marriott Champs-Élysées",
-        meals: "Cena incluida",
-        transportation: "Transfer aeropuerto-hotel",
-        notes: "Llegada temprano, día libre para explorar"
+        title: "París - Día 1",
+        startDate: new Date("2025-02-20"),
+        endDate: new Date("2025-02-20"),
+        details: {
+          day: 1,
+          city: "París",
+          country: "Francia",
+          activities: "Llegada, Check-in hotel, Torre Eiffel",
+          accommodation: "Hotel Marriott Champs-Élysées",
+          meals: "Cena incluida",
+          transportation: "Transfer aeropuerto-hotel",
+          notes: "Llegada temprano, día libre para explorar"
+        }
       },
       {
         saleId: createdSales[0].id,
-        day: 2,
-        date: new Date("2025-02-21"),
-        city: "París",
-        country: "Francia", 
-        activities: "Louvre, Crucero por el Sena, Montmartre",
-        accommodation: "Hotel Marriott Champs-Élysées",
-        meals: "Desayuno y almuerzo incluidos",
-        transportation: "Metro París",
-        notes: "Día completo de turismo"
+        title: "París - Día 2",
+        startDate: new Date("2025-02-21"),
+        endDate: new Date("2025-02-21"),
+        details: {
+          day: 2,
+          city: "París",
+          country: "Francia", 
+          activities: "Louvre, Crucero por el Sena, Montmartre",
+          accommodation: "Hotel Marriott Champs-Élysées",
+          meals: "Desayuno y almuerzo incluidos",
+          transportation: "Metro París",
+          notes: "Día completo de turismo"
+        }
       },
       {
         saleId: createdSales[1].id,
-        day: 1,
-        date: new Date("2025-01-15"),
-        city: "Nairobi",
-        country: "Kenya",
-        activities: "Llegada, Safari Parque Nacional Nairobi",
-        accommodation: "Safari Park Hotel",
-        meals: "Todas las comidas incluidas",
-        transportation: "Vehículo 4x4 con guía",
-        notes: "Primer contacto con la fauna africana"
+        title: "Nairobi - Safari",
+        startDate: new Date("2025-01-15"),
+        endDate: new Date("2025-01-15"),
+        details: {
+          day: 1,
+          city: "Nairobi",
+          country: "Kenya",
+          activities: "Llegada, Safari Parque Nacional Nairobi",
+          accommodation: "Safari Park Hotel",
+          meals: "Todas las comidas incluidas",
+          transportation: "Vehículo 4x4 con guía",
+          notes: "Primer contacto con la fauna africana"
+        }
       },
       {
         saleId: createdSales[2].id,
-        day: 1,
-        date: new Date("2025-03-10"),
-        city: "Miami",
-        country: "Estados Unidos",
-        activities: "Embarque en crucero",
-        accommodation: "Camarote Balcón - Deck 8",
-        meals: "Todas las comidas incluidas",
-        transportation: "Transfer aeropuerto-puerto",
-        notes: "Embarque a las 4:00 PM"
+        title: "Miami - Embarque Crucero",
+        startDate: new Date("2025-03-10"),
+        endDate: new Date("2025-03-10"),
+        details: {
+          day: 1,
+          city: "Miami",
+          country: "Estados Unidos",
+          activities: "Embarque en crucero",
+          accommodation: "Camarote Balcón - Deck 8",
+          meals: "Todas las comidas incluidas",
+          transportation: "Transfer aeropuerto-puerto",
+          notes: "Embarque a las 4:00 PM"
+        }
       }
     ];
 
@@ -442,50 +458,55 @@ export async function seedDatabase() {
       {
         clientId: createdClients[0].id,
         saleId: createdSales[0].id,
-        type: "Pasaporte",
         fileName: "pasaporte_ana_rodriguez.pdf",
         originalName: "Pasaporte Ana Rodríguez.pdf",
+        fileType: "application/pdf",
         fileSize: 2048576,
-        mimeType: "application/pdf",
+        filePath: "/uploads/documents/pasaporte_ana_rodriguez.pdf",
+        documentType: "Pasaporte",
         uploadedBy: createdUsers[1].id
       },
       {
         clientId: createdClients[0].id,
         saleId: createdSales[0].id,
-        type: "Comprobante de Pago",
         fileName: "comprobante_pago_1000.pdf",
-        originalName: "Comprobante Transferencia 1000.pdf", 
+        originalName: "Comprobante Transferencia 1000.pdf",
+        fileType: "application/pdf", 
         fileSize: 1024000,
-        mimeType: "application/pdf",
+        filePath: "/uploads/documents/comprobante_pago_1000.pdf",
+        documentType: "Comprobante de Pago",
         uploadedBy: createdUsers[1].id
       },
       {
         clientId: createdClients[1].id,
         saleId: createdSales[1].id,
-        type: "Contrato",
         fileName: "contrato_safari_kenya.pdf",
         originalName: "Contrato Safari Kenya.pdf",
+        fileType: "application/pdf",
         fileSize: 3072000,
-        mimeType: "application/pdf",
+        filePath: "/uploads/documents/contrato_safari_kenya.pdf",
+        documentType: "Contrato",
         uploadedBy: createdUsers[2].id
       },
       {
         clientId: createdClients[2].id,
-        type: "Cédula",
         fileName: "cedula_carolina_vega.jpg",
         originalName: "Cédula Carolina Vega.jpg",
+        fileType: "image/jpeg",
         fileSize: 512000,
-        mimeType: "image/jpeg",
+        filePath: "/uploads/documents/cedula_carolina_vega.jpg",
+        documentType: "Cédula",
         uploadedBy: createdUsers[1].id
       },
       {
         clientId: createdClients[4].id,
         saleId: createdSales[4].id,
-        type: "Voucher",
         fileName: "voucher_hotel_cartagena.pdf",
         originalName: "Voucher Hotel Marriott Cartagena.pdf",
+        fileType: "application/pdf",
         fileSize: 1536000,
-        mimeType: "application/pdf",
+        filePath: "/uploads/documents/voucher_hotel_cartagena.pdf",
+        documentType: "Voucher",
         uploadedBy: createdUsers[1].id
       }
     ];
