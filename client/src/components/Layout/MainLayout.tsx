@@ -3,6 +3,7 @@ import Sidebar from "./Sidebar";
 import TopBar from "./TopBar";
 import AIAssistant from "@/components/AIAssistant/AIAssistant";
 import NotificationPanel from "@/components/Notifications/NotificationPanel";
+import SettingsPanel from "@/components/Settings/SettingsPanel";
 
 interface MainLayoutProps {
   children: React.ReactNode;
@@ -12,12 +13,14 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const [isAIAssistantOpen, setIsAIAssistantOpen] = useState(false);
   const [isNotificationPanelOpen, setIsNotificationPanelOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
 
   return (
     <div className="flex h-screen bg-gray-50">
       <Sidebar 
         isMobileMenuOpen={isMobileMenuOpen} 
-        setIsMobileMenuOpen={setIsMobileMenuOpen} 
+        setIsMobileMenuOpen={setIsMobileMenuOpen}
+        setIsSettingsPanelOpen={setIsSettingsPanelOpen}
       />
       
       <div className="flex-1 flex flex-col overflow-hidden">
@@ -40,6 +43,11 @@ export default function MainLayout({ children }: MainLayoutProps) {
       <NotificationPanel 
         isOpen={isNotificationPanelOpen} 
         onClose={() => setIsNotificationPanelOpen(false)} 
+      />
+      
+      <SettingsPanel 
+        isOpen={isSettingsPanelOpen} 
+        onClose={() => setIsSettingsPanelOpen(false)} 
       />
     </div>
   );

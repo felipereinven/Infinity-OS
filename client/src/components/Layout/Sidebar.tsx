@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 interface SidebarProps {
   isMobileMenuOpen: boolean;
   setIsMobileMenuOpen: (open: boolean) => void;
+  setIsSettingsPanelOpen: (open: boolean) => void;
 }
 
 const navigation = [
@@ -29,7 +30,7 @@ const navigation = [
   { name: "Reportes", href: "/reports", icon: BarChart3 },
 ];
 
-export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen }: SidebarProps) {
+export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen, setIsSettingsPanelOpen }: SidebarProps) {
   const [location] = useLocation();
 
   return (
