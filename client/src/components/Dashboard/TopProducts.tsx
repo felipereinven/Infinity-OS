@@ -92,7 +92,7 @@ export default function TopProducts() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-medium text-gray-900">${product.revenue}</p>
+                  <p className="text-sm font-medium text-gray-900">{formatCurrency(product.revenue)}</p>
                   <div className="w-20 bg-gray-200 rounded-full h-2 mt-1">
                     <div 
                       className="bg-primary-500 h-2 rounded-full transition-all duration-300"
