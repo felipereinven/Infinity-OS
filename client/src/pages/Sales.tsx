@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Plus, Edit, Eye, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -43,6 +43,10 @@ export default function Sales() {
       });
     },
   });
+
+  useEffect(() => {
+    console.log("Estado showForm cambió:", showForm);
+  }, [showForm]);
 
   const handleCreate = (data: InsertSale) => {
     createSaleMutation.mutate(data, {
@@ -176,7 +180,10 @@ export default function Sales() {
           </div>
           <div className="mt-4 flex md:mt-0 md:ml-4">
             <Button 
-              onClick={() => setShowForm(true)}
+              onClick={() => {
+                console.log("Botón Nueva Venta clickeado");
+                setShowForm(true);
+              }}
               className="bg-primary-500 hover:bg-primary-600 flex items-center"
             >
               <Plus className="h-4 w-4 mr-2" />
@@ -197,7 +204,7 @@ export default function Sales() {
 
         {/* Create Sale Dialog */}
         <Dialog open={showForm} onOpenChange={setShowForm}>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" aria-describedby="new-sale-dialog">
             <SaleForm
               onSubmit={handleCreate}
               loading={createSaleMutation.isPending}
@@ -208,7 +215,7 @@ export default function Sales() {
 
         {/* Edit Sale Dialog */}
         <Dialog open={!!editingSale} onOpenChange={() => setEditingSale(undefined)}>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" aria-describedby="edit-sale-dialog">
             {editingSale && (
               <SaleForm
                 sale={editingSale}
