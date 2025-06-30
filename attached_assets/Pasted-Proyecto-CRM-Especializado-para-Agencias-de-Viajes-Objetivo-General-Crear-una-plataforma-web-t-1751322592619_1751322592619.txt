@@ -1,0 +1,141 @@
+Proyecto: CRM Especializado para Agencias de Viajes
+🎯 Objetivo General:
+Crear una plataforma web (tipo CRM) orientada exclusivamente a agencias de viajes, que permita una gestión integral de clientes, ventas, itinerarios y cobros, con automatización de recordatorios, asistentes conversacionales y dashboards de métricas clave.
+
+🧱 Módulos Principales del Sistema:
+Gestión de Clientes:
+Registro de clientes con campos personalizables.
+
+Datos clave: Nombre, contacto, correo, documentos, redes sociales, preferencias de viaje, historial de compras.
+
+Acceso rápido a la ficha de cada cliente.
+
+Gestión de Ventas:
+Registro de cada venta: Fecha, cliente, producto (Tour, Ticket, Paquete, Hotel, etc), valor, estado de pago.
+
+Control de ventas por día, semana, mes, año o rangos de fecha específicos.
+
+Filtros por estado: Pagadas, Pendientes, Canceladas, En proceso.
+
+Control de Cartera y Cobros:
+Visualización clara de la cartera por cobrar.
+
+Estado de pagos por cliente y por producto.
+
+Planes de pago: configuración de cuotas, fechas límite y montos.
+
+Registro de pagos parciales o totales.
+
+Historial de pagos por cliente.
+
+Módulo de Recordatorios Automáticos y Personalizables:
+Recordatorios de próximos pagos.
+
+Recordatorios de fechas de viaje (ideal para: check-in, último contacto, mensaje de despedida).
+
+Alertas para el equipo de ventas o administración.
+
+Asistente Conversacional Inteligente (tipo Chatbot o Prompt AI dentro del sistema):
+Consultas rápidas vía chat, como por ejemplo:
+
+“Dame el comprobante de pago de [Nombre Cliente]”
+
+“Muéstrame el itinerario de [Cliente]”
+
+“Cuántas ventas llevamos hoy”
+
+“A quién le toca pagar hoy”
+
+“Clientes con viajes esta semana”
+
+Opcional: Integración futura con asistentes de voz o WhatsApp.
+
+Dashboard de Métricas y Gráficas:
+Total de clientes activos.
+
+Ventas diarias / semanales / mensuales / anuales.
+
+Monto total en cartera.
+
+Top productos vendidos.
+
+Clientes con más compras.
+
+Gráficas de tendencia.
+
+Gestión de Itinerarios y Servicios por Cliente:
+Asociar a cada cliente:
+
+Tours
+
+Tickets de vuelo
+
+Reservas de hotel
+
+Facturas y comprobantes de pago
+
+Documentación del viaje
+
+Itinerario completo.
+
+Gestión Documental:
+Subida y almacenamiento de archivos (PDF, imágenes, etc).
+
+Comprobantes de pago.
+
+Facturas.
+
+Tickets de avión o reserva.
+
+Roles de Usuario:
+Admin
+
+Asesor de ventas
+
+Contabilidad
+
+Atención al cliente
+
+(Roles customizables según la agencia)
+
+Otras Funciones Deseables:
+Exportación de reportes a Excel o PDF.
+
+Filtros avanzados en las búsquedas.
+
+Permitir agregar notas internas por cliente.
+
+Bitácora de cambios: saber quién hizo qué.
+
+🚀 Tecnologías sugeridas:
+(Esto depende de Replit y del stack que quieran usar)
+
+Frontend: ReactJS o VueJS
+
+Backend: Node.js con Express o Django/Python
+
+Base de datos: PostgreSQL o MongoDB
+
+Autenticación: JWT o Auth0
+
+Asistente AI: Integración con OpenAI API o implementación de NLP básica
+
+Gráficas: Chart.js o Recharts
+
+Almacenamiento de archivos: Amazon S3 o Google Cloud Storage
+
+✅ Cosas que le agregaría que tú no mencionaste aún:
+Sistema de roles y permisos.
+
+Integración con email marketing (por ejemplo, enviar correos programados tipo “Buen viaje!” o “Recuerda tu pago pendiente”).
+
+Un pequeño módulo de tareas internas para tu equipo (asignación de follow-ups).
+
+Opción para integrar con WhatsApp Business API o Twilio para enviar recordatorios automáticos por WhatsApp o SMS.
+
+❌ Cosas que evitaría (al menos en la primera versión):
+No complicarse con cosas como integraciones con GDS o sistemas de reserva global al principio.
+
+No gastar tiempo en una app móvil nativa todavía. Que sea web responsive y ya.
+
+Evitar inteligencia artificial muy avanzada en la primera etapa. Empezar con comandos básicos en el chatbot.
