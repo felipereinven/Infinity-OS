@@ -1,0 +1,107 @@
+import { Link, useLocation } from "wouter";
+import { 
+  ChartLine, 
+  Users, 
+  ShoppingCart, 
+  CreditCard, 
+  MapPin, 
+  Bell, 
+  FileText, 
+  BarChart3,
+  Plane,
+  Settings
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface SidebarProps {
+  isMobileMenuOpen: boolean;
+  setIsMobileMenuOpen: (open: boolean) => void;
+}
+
+const navigation = [
+  { name: "Dashboard", href: "/", icon: ChartLine },
+  { name: "Clientes", href: "/clients", icon: Users },
+  { name: "Ventas", href: "/sales", icon: ShoppingCart },
+  { name: "Cobros", href: "/payments", icon: CreditCard },
+  { name: "Itinerarios", href: "/itineraries", icon: MapPin },
+  { name: "Recordatorios", href: "/reminders", icon: Bell },
+  { name: "Documentos", href: "/documents", icon: FileText },
+  { name: "Reportes", href: "/reports", icon: BarChart3 },
+];
+
+export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen }: SidebarProps) {
+  const [location] = useLocation();
+
+  return (
+    <>
+      {/* Mobile overlay */}
+      {isMobileMenuOpen && (
+        <div 
+          className="fixed inset-0 z-40 bg-gray-600 bg-opacity-75 md:hidden"
+          onClick={() => setIsMobileMenuOpen(false)}
+        />
+      )}
+
+      {/* Sidebar */}
+      <div className={cn(
+        "fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-gray-200 transform transition-transform md:translate-x-0 md:static md:inset-0",
+        isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"
+      )}>
+        <div className="flex flex-col h-full">
+          {/* Logo */}
+          <div className="flex items-center flex-shrink-0 px-4 py-5">
+            <Plane className="w-8 h-8 text-primary-500 mr-3" />
+            <h1 className="text-xl font-bold text-gray-900">TravelCRM</h1>
+          </div>
+
+          {/* Navigation */}
+          <nav className="flex-1 px-2 space-y-1 overflow-y-auto">
+            {navigation.map((item) => {
+              const isActive = location === item.href;
+              const Icon = item.icon;
+              
+              return (
+                <Link key={item.name} href={item.href}>
+                  <a className={cn(
+                    "group flex items-center px-2 py-2 text-sm font-medium rounded-md transition-colors",
+                    isActive
+                      ? "bg-primary-50 border-r-4 border-primary-500 text-primary-700"
+                      : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                  )}>
+                    <Icon className={cn(
+                      "mr-3 flex-shrink-0 h-5 w-5",
+                      isActive
+                        ? "text-primary-500"
+                        : "text-gray-400 group-hover:text-gray-500"
+                    )} />
+                    {item.name}
+                  </a>
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* User info */}
+          <div className="flex-shrink-0 flex border-t border-gray-200 p-4">
+            <div className="flex items-center w-full">
+              <div>
+                <img 
+                  className="inline-block h-9 w-9 rounded-full object-cover" 
+                  src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=150&h=150" 
+                  alt="Usuario administrador" 
+                />
+              </div>
+              <div className="ml-3 flex-1">
+                <p className="text-sm font-medium text-gray-700">María González</p>
+                <p className="text-xs font-medium text-gray-500">Administrador</p>
+              </div>
+              <div className="ml-auto">
+                <Settings className="h-5 w-5 text-gray-400 hover:text-gray-500 cursor-pointer" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

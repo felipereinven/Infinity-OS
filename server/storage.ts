@@ -1,0 +1,582 @@
+import {
+  users, clients, products, sales, payments, paymentPlans, itineraries, documents, reminders, activityLogs,
+  type User, type InsertUser, type Client, type InsertClient, type Product, type InsertProduct,
+  type Sale, type InsertSale, type Payment, type InsertPayment, type PaymentPlan, type InsertPaymentPlan,
+  type Itinerary, type InsertItinerary, type Document, type InsertDocument, type Reminder, type InsertReminder,
+  type ActivityLog, type InsertActivityLog
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, desc, and, or, gte, lte, sum, count, sql } from "drizzle-orm";
+
+export interface IStorage {
+  // Users
+  getUser(id: number): Promise<User | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+  updateUser(id: number, user: Partial<InsertUser>): Promise<User>;
+  
+  // Clients
+  getClients(limit?: number): Promise<Client[]>;
+  getClient(id: number): Promise<Client | undefined>;
+  createClient(client: InsertClient): Promise<Client>;
+  updateClient(id: number, client: Partial<InsertClient>): Promise<Client>;
+  deleteClient(id: number): Promise<void>;
+  searchClients(query: string): Promise<Client[]>;
+  
+  // Products
+  getProducts(): Promise<Product[]>;
+  getProduct(id: number): Promise<Product | undefined>;
+  createProduct(product: InsertProduct): Promise<Product>;
+  updateProduct(id: number, product: Partial<InsertProduct>): Promise<Product>;
+  
+  // Sales
+  getSales(limit?: number): Promise<(Sale & { client: Client; product?: Product })[]>;
+  getSale(id: number): Promise<(Sale & { client: Client; product?: Product; payments: Payment[] }) | undefined>;
+  createSale(sale: InsertSale): Promise<Sale>;
+  updateSale(id: number, sale: Partial<InsertSale>): Promise<Sale>;
+  getSalesByClient(clientId: number): Promise<Sale[]>;
+  getSalesStats(): Promise<{
+    totalSales: number;
+    monthlySales: number;
+    pendingPayments: number;
+    weeklyTrips: number;
+  }>;
+  
+  // Payments
+  getPayments(saleId?: number): Promise<Payment[]>;
+  createPayment(payment: InsertPayment): Promise<Payment>;
+  
+  // Payment Plans
+  getPaymentPlans(saleId: number): Promise<PaymentPlan[]>;
+  createPaymentPlan(plan: InsertPaymentPlan): Promise<PaymentPlan>;
+  updatePaymentPlan(id: number, plan: Partial<InsertPaymentPlan>): Promise<PaymentPlan>;
+  
+  // Itineraries
+  getItineraries(saleId?: number): Promise<Itinerary[]>;
+  createItinerary(itinerary: InsertItinerary): Promise<Itinerary>;
+  updateItinerary(id: number, itinerary: Partial<InsertItinerary>): Promise<Itinerary>;
+  
+  // Documents
+  getDocuments(clientId?: number, saleId?: number): Promise<Document[]>;
+  createDocument(document: InsertDocument): Promise<Document>;
+  deleteDocument(id: number): Promise<void>;
+  
+  // Reminders
+  getReminders(limit?: number): Promise<(Reminder & { client?: Client; sale?: Sale })[]>;
+  getUpcomingReminders(): Promise<(Reminder & { client?: Client; sale?: Sale })[]>;
+  createReminder(reminder: InsertReminder): Promise<Reminder>;
+  updateReminder(id: number, reminder: Partial<InsertReminder>): Promise<Reminder>;
+  completeReminder(id: number): Promise<Reminder>;
+  
+  // Activity Logs
+  createActivityLog(log: InsertActivityLog): Promise<ActivityLog>;
+  getActivityLogs(entityId?: number, entity?: string): Promise<ActivityLog[]>;
+  
+  // Dashboard Stats
+  getDashboardStats(): Promise<{
+    activeClients: number;
+    monthlySales: string;
+    pendingPayments: string;
+    weeklyTrips: number;
+    recentSales: (Sale & { client: Client })[];
+    topProducts: { name: string; sales: number; revenue: string }[];
+  }>;
+}
+
+export class DatabaseStorage implements IStorage {
+  // Users
+  async getUser(id: number): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
+  }
+
+  async createUser(user: InsertUser): Promise<User> {
+    const [newUser] = await db.insert(users).values(user).returning();
+    return newUser;
+  }
+
+  async updateUser(id: number, user: Partial<InsertUser>): Promise<User> {
+    const [updatedUser] = await db
+      .update(users)
+      .set({ ...user, updatedAt: new Date() })
+      .where(eq(users.id, id))
+      .returning();
+    return updatedUser;
+  }
+
+  // Clients
+  async getClients(limit = 50): Promise<Client[]> {
+    return await db.select().from(clients).orderBy(desc(clients.createdAt)).limit(limit);
+  }
+
+  async getClient(id: number): Promise<Client | undefined> {
+    const [client] = await db.select().from(clients).where(eq(clients.id, id));
+    return client || undefined;
+  }
+
+  async createClient(client: InsertClient): Promise<Client> {
+    const [newClient] = await db.insert(clients).values(client).returning();
+    return newClient;
+  }
+
+  async updateClient(id: number, client: Partial<InsertClient>): Promise<Client> {
+    const [updatedClient] = await db
+      .update(clients)
+      .set({ ...client, updatedAt: new Date() })
+      .where(eq(clients.id, id))
+      .returning();
+    return updatedClient;
+  }
+
+  async deleteClient(id: number): Promise<void> {
+    await db.delete(clients).where(eq(clients.id, id));
+  }
+
+  async searchClients(query: string): Promise<Client[]> {
+    return await db
+      .select()
+      .from(clients)
+      .where(
+        or(
+          sql`${clients.firstName} ILIKE ${`%${query}%`}`,
+          sql`${clients.lastName} ILIKE ${`%${query}%`}`,
+          sql`${clients.email} ILIKE ${`%${query}%`}`,
+          sql`${clients.phone} ILIKE ${`%${query}%`}`
+        )
+      );
+  }
+
+  // Products
+  async getProducts(): Promise<Product[]> {
+    return await db.select().from(products).where(eq(products.isActive, true));
+  }
+
+  async getProduct(id: number): Promise<Product | undefined> {
+    const [product] = await db.select().from(products).where(eq(products.id, id));
+    return product || undefined;
+  }
+
+  async createProduct(product: InsertProduct): Promise<Product> {
+    const [newProduct] = await db.insert(products).values(product).returning();
+    return newProduct;
+  }
+
+  async updateProduct(id: number, product: Partial<InsertProduct>): Promise<Product> {
+    const [updatedProduct] = await db
+      .update(products)
+      .set(product)
+      .where(eq(products.id, id))
+      .returning();
+    return updatedProduct;
+  }
+
+  // Sales
+  async getSales(limit = 50): Promise<(Sale & { client: Client; product?: Product })[]> {
+    return await db
+      .select({
+        id: sales.id,
+        clientId: sales.clientId,
+        productId: sales.productId,
+        productName: sales.productName,
+        totalAmount: sales.totalAmount,
+        paidAmount: sales.paidAmount,
+        status: sales.status,
+        saleDate: sales.saleDate,
+        travelDate: sales.travelDate,
+        notes: sales.notes,
+        salesUserId: sales.salesUserId,
+        createdAt: sales.createdAt,
+        updatedAt: sales.updatedAt,
+        client: clients,
+        product: products,
+      })
+      .from(sales)
+      .leftJoin(clients, eq(sales.clientId, clients.id))
+      .leftJoin(products, eq(sales.productId, products.id))
+      .orderBy(desc(sales.createdAt))
+      .limit(limit);
+  }
+
+  async getSale(id: number): Promise<(Sale & { client: Client; product?: Product; payments: Payment[] }) | undefined> {
+    const [sale] = await db
+      .select({
+        id: sales.id,
+        clientId: sales.clientId,
+        productId: sales.productId,
+        productName: sales.productName,
+        totalAmount: sales.totalAmount,
+        paidAmount: sales.paidAmount,
+        status: sales.status,
+        saleDate: sales.saleDate,
+        travelDate: sales.travelDate,
+        notes: sales.notes,
+        salesUserId: sales.salesUserId,
+        createdAt: sales.createdAt,
+        updatedAt: sales.updatedAt,
+        client: clients,
+        product: products,
+      })
+      .from(sales)
+      .leftJoin(clients, eq(sales.clientId, clients.id))
+      .leftJoin(products, eq(sales.productId, products.id))
+      .where(eq(sales.id, id));
+
+    if (!sale) return undefined;
+
+    const salePayments = await this.getPayments(id);
+    
+    return {
+      ...sale,
+      payments: salePayments,
+    };
+  }
+
+  async createSale(sale: InsertSale): Promise<Sale> {
+    const [newSale] = await db.insert(sales).values(sale).returning();
+    return newSale;
+  }
+
+  async updateSale(id: number, sale: Partial<InsertSale>): Promise<Sale> {
+    const [updatedSale] = await db
+      .update(sales)
+      .set({ ...sale, updatedAt: new Date() })
+      .where(eq(sales.id, id))
+      .returning();
+    return updatedSale;
+  }
+
+  async getSalesByClient(clientId: number): Promise<Sale[]> {
+    return await db.select().from(sales).where(eq(sales.clientId, clientId));
+  }
+
+  async getSalesStats(): Promise<{
+    totalSales: number;
+    monthlySales: number;
+    pendingPayments: number;
+    weeklyTrips: number;
+  }> {
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const weekStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+    const [totalResult] = await db
+      .select({ count: count() })
+      .from(sales);
+
+    const [monthlyResult] = await db
+      .select({ count: count() })
+      .from(sales)
+      .where(gte(sales.createdAt, monthStart));
+
+    const [pendingResult] = await db
+      .select({ total: sum(sql`${sales.totalAmount} - ${sales.paidAmount}`) })
+      .from(sales)
+      .where(sql`${sales.totalAmount} > ${sales.paidAmount}`);
+
+    const [weeklyResult] = await db
+      .select({ count: count() })
+      .from(sales)
+      .where(and(
+        gte(sales.travelDate, weekStart),
+        lte(sales.travelDate, now)
+      ));
+
+    return {
+      totalSales: totalResult.count,
+      monthlySales: monthlyResult.count,
+      pendingPayments: Number(pendingResult.total) || 0,
+      weeklyTrips: weeklyResult.count,
+    };
+  }
+
+  // Payments
+  async getPayments(saleId?: number): Promise<Payment[]> {
+    const query = db.select().from(payments);
+    
+    if (saleId) {
+      return await query.where(eq(payments.saleId, saleId)).orderBy(desc(payments.paymentDate));
+    }
+    
+    return await query.orderBy(desc(payments.paymentDate));
+  }
+
+  async createPayment(payment: InsertPayment): Promise<Payment> {
+    const [newPayment] = await db.insert(payments).values(payment).returning();
+    
+    // Update sale paid amount
+    const [totalPaid] = await db
+      .select({ total: sum(payments.amount) })
+      .from(payments)
+      .where(eq(payments.saleId, payment.saleId));
+
+    await db
+      .update(sales)
+      .set({ paidAmount: totalPaid.total })
+      .where(eq(sales.id, payment.saleId));
+
+    return newPayment;
+  }
+
+  // Payment Plans
+  async getPaymentPlans(saleId: number): Promise<PaymentPlan[]> {
+    return await db
+      .select()
+      .from(paymentPlans)
+      .where(eq(paymentPlans.saleId, saleId))
+      .orderBy(paymentPlans.installmentNumber);
+  }
+
+  async createPaymentPlan(plan: InsertPaymentPlan): Promise<PaymentPlan> {
+    const [newPlan] = await db.insert(paymentPlans).values(plan).returning();
+    return newPlan;
+  }
+
+  async updatePaymentPlan(id: number, plan: Partial<InsertPaymentPlan>): Promise<PaymentPlan> {
+    const [updatedPlan] = await db
+      .update(paymentPlans)
+      .set(plan)
+      .where(eq(paymentPlans.id, id))
+      .returning();
+    return updatedPlan;
+  }
+
+  // Itineraries
+  async getItineraries(saleId?: number): Promise<Itinerary[]> {
+    const query = db.select().from(itineraries);
+    
+    if (saleId) {
+      return await query.where(eq(itineraries.saleId, saleId));
+    }
+    
+    return await query.orderBy(desc(itineraries.startDate));
+  }
+
+  async createItinerary(itinerary: InsertItinerary): Promise<Itinerary> {
+    const [newItinerary] = await db.insert(itineraries).values(itinerary).returning();
+    return newItinerary;
+  }
+
+  async updateItinerary(id: number, itinerary: Partial<InsertItinerary>): Promise<Itinerary> {
+    const [updatedItinerary] = await db
+      .update(itineraries)
+      .set({ ...itinerary, updatedAt: new Date() })
+      .where(eq(itineraries.id, id))
+      .returning();
+    return updatedItinerary;
+  }
+
+  // Documents
+  async getDocuments(clientId?: number, saleId?: number): Promise<Document[]> {
+    let query = db.select().from(documents);
+    
+    if (clientId && saleId) {
+      query = query.where(and(eq(documents.clientId, clientId), eq(documents.saleId, saleId)));
+    } else if (clientId) {
+      query = query.where(eq(documents.clientId, clientId));
+    } else if (saleId) {
+      query = query.where(eq(documents.saleId, saleId));
+    }
+    
+    return await query.orderBy(desc(documents.createdAt));
+  }
+
+  async createDocument(document: InsertDocument): Promise<Document> {
+    const [newDocument] = await db.insert(documents).values(document).returning();
+    return newDocument;
+  }
+
+  async deleteDocument(id: number): Promise<void> {
+    await db.delete(documents).where(eq(documents.id, id));
+  }
+
+  // Reminders
+  async getReminders(limit = 50): Promise<(Reminder & { client?: Client; sale?: Sale })[]> {
+    return await db
+      .select({
+        id: reminders.id,
+        clientId: reminders.clientId,
+        saleId: reminders.saleId,
+        type: reminders.type,
+        title: reminders.title,
+        description: reminders.description,
+        reminderDate: reminders.reminderDate,
+        isCompleted: reminders.isCompleted,
+        completedAt: reminders.completedAt,
+        assignedUserId: reminders.assignedUserId,
+        createdAt: reminders.createdAt,
+        client: clients,
+        sale: sales,
+      })
+      .from(reminders)
+      .leftJoin(clients, eq(reminders.clientId, clients.id))
+      .leftJoin(sales, eq(reminders.saleId, sales.id))
+      .orderBy(reminders.reminderDate)
+      .limit(limit);
+  }
+
+  async getUpcomingReminders(): Promise<(Reminder & { client?: Client; sale?: Sale })[]> {
+    const now = new Date();
+    const nextWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+    return await db
+      .select({
+        id: reminders.id,
+        clientId: reminders.clientId,
+        saleId: reminders.saleId,
+        type: reminders.type,
+        title: reminders.title,
+        description: reminders.description,
+        reminderDate: reminders.reminderDate,
+        isCompleted: reminders.isCompleted,
+        completedAt: reminders.completedAt,
+        assignedUserId: reminders.assignedUserId,
+        createdAt: reminders.createdAt,
+        client: clients,
+        sale: sales,
+      })
+      .from(reminders)
+      .leftJoin(clients, eq(reminders.clientId, clients.id))
+      .leftJoin(sales, eq(reminders.saleId, sales.id))
+      .where(
+        and(
+          eq(reminders.isCompleted, false),
+          lte(reminders.reminderDate, nextWeek)
+        )
+      )
+      .orderBy(reminders.reminderDate);
+  }
+
+  async createReminder(reminder: InsertReminder): Promise<Reminder> {
+    const [newReminder] = await db.insert(reminders).values(reminder).returning();
+    return newReminder;
+  }
+
+  async updateReminder(id: number, reminder: Partial<InsertReminder>): Promise<Reminder> {
+    const [updatedReminder] = await db
+      .update(reminders)
+      .set(reminder)
+      .where(eq(reminders.id, id))
+      .returning();
+    return updatedReminder;
+  }
+
+  async completeReminder(id: number): Promise<Reminder> {
+    const [completedReminder] = await db
+      .update(reminders)
+      .set({ isCompleted: true, completedAt: new Date() })
+      .where(eq(reminders.id, id))
+      .returning();
+    return completedReminder;
+  }
+
+  // Activity Logs
+  async createActivityLog(log: InsertActivityLog): Promise<ActivityLog> {
+    const [newLog] = await db.insert(activityLogs).values(log).returning();
+    return newLog;
+  }
+
+  async getActivityLogs(entityId?: number, entity?: string): Promise<ActivityLog[]> {
+    let query = db.select().from(activityLogs);
+    
+    if (entityId && entity) {
+      query = query.where(and(eq(activityLogs.entityId, entityId), eq(activityLogs.entity, entity)));
+    }
+    
+    return await query.orderBy(desc(activityLogs.createdAt));
+  }
+
+  // Dashboard Stats
+  async getDashboardStats(): Promise<{
+    activeClients: number;
+    monthlySales: string;
+    pendingPayments: string;
+    weeklyTrips: number;
+    recentSales: (Sale & { client: Client })[];
+    topProducts: { name: string; sales: number; revenue: string }[];
+  }> {
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const weekStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+    // Active clients count
+    const [clientsResult] = await db
+      .select({ count: count() })
+      .from(clients);
+
+    // Monthly sales total
+    const [monthlySalesResult] = await db
+      .select({ total: sum(sales.totalAmount) })
+      .from(sales)
+      .where(gte(sales.createdAt, monthStart));
+
+    // Pending payments total
+    const [pendingResult] = await db
+      .select({ total: sum(sql`${sales.totalAmount} - ${sales.paidAmount}`) })
+      .from(sales)
+      .where(sql`${sales.totalAmount} > ${sales.paidAmount}`);
+
+    // Weekly trips
+    const [weeklyTripsResult] = await db
+      .select({ count: count() })
+      .from(sales)
+      .where(and(
+        gte(sales.travelDate, weekStart),
+        lte(sales.travelDate, now)
+      ));
+
+    // Recent sales
+    const recentSalesResult = await db
+      .select({
+        id: sales.id,
+        clientId: sales.clientId,
+        productId: sales.productId,
+        productName: sales.productName,
+        totalAmount: sales.totalAmount,
+        paidAmount: sales.paidAmount,
+        status: sales.status,
+        saleDate: sales.saleDate,
+        travelDate: sales.travelDate,
+        notes: sales.notes,
+        salesUserId: sales.salesUserId,
+        createdAt: sales.createdAt,
+        updatedAt: sales.updatedAt,
+        client: clients,
+      })
+      .from(sales)
+      .leftJoin(clients, eq(sales.clientId, clients.id))
+      .orderBy(desc(sales.createdAt))
+      .limit(5);
+
+    // Top products
+    const topProductsResult = await db
+      .select({
+        name: sales.productName,
+        sales: count(),
+        revenue: sum(sales.totalAmount),
+      })
+      .from(sales)
+      .groupBy(sales.productName)
+      .orderBy(desc(count()))
+      .limit(3);
+
+    return {
+      activeClients: clientsResult.count,
+      monthlySales: (Number(monthlySalesResult.total) || 0).toFixed(2),
+      pendingPayments: (Number(pendingResult.total) || 0).toFixed(2),
+      weeklyTrips: weeklyTripsResult.count,
+      recentSales: recentSalesResult,
+      topProducts: topProductsResult.map(p => ({
+        name: p.name,
+        sales: p.sales,
+        revenue: (Number(p.revenue) || 0).toFixed(2),
+      })),
+    };
+  }
+}
+
+export const storage = new DatabaseStorage();

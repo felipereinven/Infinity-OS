@@ -1,0 +1,137 @@
+# Travel Agency CRM System
+
+## Overview
+
+This is a specialized CRM (Customer Relationship Management) system designed exclusively for travel agencies. The application provides comprehensive client management, sales tracking, payment processing, itinerary management, and automated reminder systems with an integrated AI assistant for quick data queries.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Build Tool**: Vite for fast development and optimized production builds
+- **UI Framework**: Shadcn/ui components built on Radix UI primitives
+- **Styling**: Tailwind CSS with custom design tokens
+- **Routing**: Wouter for lightweight client-side routing
+- **State Management**: TanStack Query (React Query) for server state management
+- **Form Handling**: React Hook Form with Zod validation
+
+### Backend Architecture
+- **Runtime**: Node.js with Express.js framework
+- **Language**: TypeScript with ES modules
+- **Database**: PostgreSQL with Drizzle ORM
+- **Database Provider**: Neon Database (serverless PostgreSQL)
+- **File Uploads**: Multer middleware for document management
+- **AI Integration**: OpenAI GPT-4o for intelligent assistant features
+
+### Design System
+- **Component Library**: Custom components based on Shadcn/ui
+- **Theme**: New York style with neutral base colors
+- **Responsive Design**: Mobile-first approach with breakpoint-based layouts
+- **Color Palette**: Professional blue primary with success, warning, and danger variants
+
+## Key Components
+
+### Client Management Module
+- Comprehensive client profiles with customizable fields
+- Document storage (passport, ID, contracts, receipts)
+- Travel preferences and social media contact tracking
+- Client assignment to sales representatives
+- Advanced search and filtering capabilities
+
+### Sales Management Module  
+- Multi-product sales tracking (tours, flights, hotels, packages)
+- Sales status workflow (pending, paid, in process, cancelled)
+- Revenue analytics and performance metrics
+- Client purchase history integration
+
+### Payment & Collection System
+- Flexible payment plan configuration
+- Multiple payment method support (cash, card, transfer, check)
+- Automated payment reminders
+- Outstanding balance tracking
+- Payment receipt generation
+
+### Automated Reminder System
+- Payment due date notifications
+- Travel date reminders (check-in, departure)
+- Follow-up task scheduling
+- Email automation for client communications
+- Customizable reminder templates
+
+### Document Management
+- Secure file upload and storage
+- Document categorization (receipts, invoices, tickets, passports)
+- Client and sale association
+- File type validation and size limits
+- Download and viewing capabilities
+
+### AI Assistant Integration
+- Natural language query processing
+- Real-time data insights ("Who has payments due today?")
+- Sales statistics and client information retrieval
+- Contextual responses based on current data
+
+## Data Flow
+
+1. **Client Onboarding**: New clients are registered with comprehensive profile data
+2. **Sales Creation**: Sales representatives create sales records linked to clients and products
+3. **Payment Processing**: Payments are recorded and tracked against sales with automated reminders
+4. **Document Association**: Related documents are uploaded and linked to clients or sales
+5. **Reporting & Analytics**: Dashboard provides real-time metrics and trends
+6. **AI Assistance**: Natural language queries provide instant access to system data
+
+## External Dependencies
+
+### Core Framework Dependencies
+- **React Ecosystem**: React 18, React DOM, React Hook Form
+- **UI Components**: Radix UI primitives (@radix-ui/react-*)
+- **Data Fetching**: TanStack React Query
+- **Validation**: Zod schema validation
+- **Styling**: Tailwind CSS, class-variance-authority, clsx
+
+### Backend Dependencies
+- **Database**: Drizzle ORM, @neondatabase/serverless
+- **Server**: Express.js, Node.js types
+- **File Processing**: Multer for uploads
+- **AI Services**: OpenAI SDK
+- **Email**: Nodemailer for notifications
+- **Utilities**: date-fns for date manipulation
+
+### Development Tools
+- **Build**: Vite, esbuild for production builds
+- **TypeScript**: Full type safety across frontend and backend
+- **Database Migrations**: Drizzle Kit for schema management
+
+## Deployment Strategy
+
+### Development Environment
+- Vite dev server with HMR for frontend development
+- Express server with TypeScript compilation via tsx
+- Database schema synchronization with `drizzle-kit push`
+- Environment-based configuration for database and API keys
+
+### Production Build Process
+1. Frontend assets built with Vite and output to `dist/public`
+2. Backend compiled with esbuild to `dist/index.js`
+3. Static assets served by Express in production
+4. Database migrations applied during deployment
+
+### Environment Variables Required
+- `DATABASE_URL`: PostgreSQL connection string
+- `OPENAI_API_KEY`: For AI assistant functionality
+- `SMTP_*`: Email configuration for automated notifications
+
+### Hosting Considerations
+- Node.js runtime environment
+- PostgreSQL database (Neon Database recommended)
+- File storage for document uploads
+- HTTPS required for secure client data handling
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## Changelog
+
+Changelog:
+- June 30, 2025. Initial setup

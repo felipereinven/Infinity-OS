@@ -1,0 +1,288 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { insertClientSchema, insertSaleSchema, insertPaymentSchema, insertReminderSchema, insertDocumentSchema } from "@shared/schema";
+import { aiAssistant } from "./services/aiAssistant";
+import { uploadMiddleware } from "./middleware/upload";
+import path from "path";
+import fs from "fs";
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Clients endpoints
+  app.get("/api/clients", async (req, res) => {
+    try {
+      const clients = await storage.getClients();
+      res.json(clients);
+    } catch (error) {
+      console.error("Error fetching clients:", error);
+      res.status(500).json({ message: "Failed to fetch clients" });
+    }
+  });
+
+  app.get("/api/clients/:id", async (req, res) => {
+    try {
+      const client = await storage.getClient(parseInt(req.params.id));
+      if (!client) {
+        return res.status(404).json({ message: "Client not found" });
+      }
+      res.json(client);
+    } catch (error) {
+      console.error("Error fetching client:", error);
+      res.status(500).json({ message: "Failed to fetch client" });
+    }
+  });
+
+  app.post("/api/clients", async (req, res) => {
+    try {
+      const validatedData = insertClientSchema.parse(req.body);
+      const client = await storage.createClient(validatedData);
+      res.status(201).json(client);
+    } catch (error) {
+      console.error("Error creating client:", error);
+      res.status(400).json({ message: "Invalid client data" });
+    }
+  });
+
+  app.put("/api/clients/:id", async (req, res) => {
+    try {
+      const validatedData = insertClientSchema.partial().parse(req.body);
+      const client = await storage.updateClient(parseInt(req.params.id), validatedData);
+      res.json(client);
+    } catch (error) {
+      console.error("Error updating client:", error);
+      res.status(400).json({ message: "Failed to update client" });
+    }
+  });
+
+  app.delete("/api/clients/:id", async (req, res) => {
+    try {
+      await storage.deleteClient(parseInt(req.params.id));
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting client:", error);
+      res.status(500).json({ message: "Failed to delete client" });
+    }
+  });
+
+  app.get("/api/clients/search/:query", async (req, res) => {
+    try {
+      const clients = await storage.searchClients(req.params.query);
+      res.json(clients);
+    } catch (error) {
+      console.error("Error searching clients:", error);
+      res.status(500).json({ message: "Failed to search clients" });
+    }
+  });
+
+  // Products endpoints
+  app.get("/api/products", async (req, res) => {
+    try {
+      const products = await storage.getProducts();
+      res.json(products);
+    } catch (error) {
+      console.error("Error fetching products:", error);
+      res.status(500).json({ message: "Failed to fetch products" });
+    }
+  });
+
+  // Sales endpoints
+  app.get("/api/sales", async (req, res) => {
+    try {
+      const sales = await storage.getSales();
+      res.json(sales);
+    } catch (error) {
+      console.error("Error fetching sales:", error);
+      res.status(500).json({ message: "Failed to fetch sales" });
+    }
+  });
+
+  app.get("/api/sales/:id", async (req, res) => {
+    try {
+      const sale = await storage.getSale(parseInt(req.params.id));
+      if (!sale) {
+        return res.status(404).json({ message: "Sale not found" });
+      }
+      res.json(sale);
+    } catch (error) {
+      console.error("Error fetching sale:", error);
+      res.status(500).json({ message: "Failed to fetch sale" });
+    }
+  });
+
+  app.post("/api/sales", async (req, res) => {
+    try {
+      const validatedData = insertSaleSchema.parse(req.body);
+      const sale = await storage.createSale(validatedData);
+      res.status(201).json(sale);
+    } catch (error) {
+      console.error("Error creating sale:", error);
+      res.status(400).json({ message: "Invalid sale data" });
+    }
+  });
+
+  app.put("/api/sales/:id", async (req, res) => {
+    try {
+      const validatedData = insertSaleSchema.partial().parse(req.body);
+      const sale = await storage.updateSale(parseInt(req.params.id), validatedData);
+      res.json(sale);
+    } catch (error) {
+      console.error("Error updating sale:", error);
+      res.status(400).json({ message: "Failed to update sale" });
+    }
+  });
+
+  // Payments endpoints
+  app.get("/api/payments", async (req, res) => {
+    try {
+      const saleId = req.query.saleId ? parseInt(req.query.saleId as string) : undefined;
+      const payments = await storage.getPayments(saleId);
+      res.json(payments);
+    } catch (error) {
+      console.error("Error fetching payments:", error);
+      res.status(500).json({ message: "Failed to fetch payments" });
+    }
+  });
+
+  app.post("/api/payments", async (req, res) => {
+    try {
+      const validatedData = insertPaymentSchema.parse(req.body);
+      const payment = await storage.createPayment(validatedData);
+      res.status(201).json(payment);
+    } catch (error) {
+      console.error("Error creating payment:", error);
+      res.status(400).json({ message: "Invalid payment data" });
+    }
+  });
+
+  // Reminders endpoints
+  app.get("/api/reminders", async (req, res) => {
+    try {
+      const reminders = await storage.getReminders();
+      res.json(reminders);
+    } catch (error) {
+      console.error("Error fetching reminders:", error);
+      res.status(500).json({ message: "Failed to fetch reminders" });
+    }
+  });
+
+  app.get("/api/reminders/upcoming", async (req, res) => {
+    try {
+      const reminders = await storage.getUpcomingReminders();
+      res.json(reminders);
+    } catch (error) {
+      console.error("Error fetching upcoming reminders:", error);
+      res.status(500).json({ message: "Failed to fetch upcoming reminders" });
+    }
+  });
+
+  app.post("/api/reminders", async (req, res) => {
+    try {
+      const validatedData = insertReminderSchema.parse(req.body);
+      const reminder = await storage.createReminder(validatedData);
+      res.status(201).json(reminder);
+    } catch (error) {
+      console.error("Error creating reminder:", error);
+      res.status(400).json({ message: "Invalid reminder data" });
+    }
+  });
+
+  app.put("/api/reminders/:id/complete", async (req, res) => {
+    try {
+      const reminder = await storage.completeReminder(parseInt(req.params.id));
+      res.json(reminder);
+    } catch (error) {
+      console.error("Error completing reminder:", error);
+      res.status(400).json({ message: "Failed to complete reminder" });
+    }
+  });
+
+  // Documents endpoints
+  app.get("/api/documents", async (req, res) => {
+    try {
+      const clientId = req.query.clientId ? parseInt(req.query.clientId as string) : undefined;
+      const saleId = req.query.saleId ? parseInt(req.query.saleId as string) : undefined;
+      const documents = await storage.getDocuments(clientId, saleId);
+      res.json(documents);
+    } catch (error) {
+      console.error("Error fetching documents:", error);
+      res.status(500).json({ message: "Failed to fetch documents" });
+    }
+  });
+
+  app.post("/api/documents/upload", uploadMiddleware.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      const documentData = {
+        fileName: req.file.filename,
+        originalName: req.file.originalname,
+        fileType: req.file.mimetype,
+        fileSize: req.file.size,
+        filePath: req.file.path,
+        documentType: req.body.documentType || 'general',
+        clientId: req.body.clientId ? parseInt(req.body.clientId) : undefined,
+        saleId: req.body.saleId ? parseInt(req.body.saleId) : undefined,
+        uploadedBy: req.body.uploadedBy ? parseInt(req.body.uploadedBy) : undefined,
+      };
+
+      const document = await storage.createDocument(documentData);
+      res.status(201).json(document);
+    } catch (error) {
+      console.error("Error uploading document:", error);
+      res.status(500).json({ message: "Failed to upload document" });
+    }
+  });
+
+  app.delete("/api/documents/:id", async (req, res) => {
+    try {
+      await storage.deleteDocument(parseInt(req.params.id));
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting document:", error);
+      res.status(500).json({ message: "Failed to delete document" });
+    }
+  });
+
+  // Dashboard stats endpoint
+  app.get("/api/dashboard/stats", async (req, res) => {
+    try {
+      const stats = await storage.getDashboardStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching dashboard stats:", error);
+      res.status(500).json({ message: "Failed to fetch dashboard stats" });
+    }
+  });
+
+  // AI Assistant endpoint
+  app.post("/api/ai/query", async (req, res) => {
+    try {
+      const { query } = req.body;
+      if (!query) {
+        return res.status(400).json({ message: "Query is required" });
+      }
+
+      const response = await aiAssistant.processQuery(query, storage);
+      res.json({ response });
+    } catch (error) {
+      console.error("Error processing AI query:", error);
+      res.status(500).json({ message: "Failed to process query" });
+    }
+  });
+
+  // Export endpoints
+  app.get("/api/export/sales", async (req, res) => {
+    try {
+      // This would generate an Excel/CSV file with sales data
+      res.json({ message: "Export functionality would be implemented here" });
+    } catch (error) {
+      console.error("Error exporting sales:", error);
+      res.status(500).json({ message: "Failed to export sales" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}
