@@ -12,6 +12,8 @@ import {
   Settings
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface SidebarProps {
   isMobileMenuOpen: boolean;
@@ -32,6 +34,7 @@ const navigation = [
 
 export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen, setIsSettingsPanelOpen }: SidebarProps) {
   const [location] = useLocation();
+  const { data: currentUser, isLoading: isLoadingUser } = useCurrentUser();
 
   return (
     <>
@@ -83,25 +86,44 @@ export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen, setIsSe
           {/* User info */}
           <div className="flex-shrink-0 flex border-t border-gray-200 p-4">
             <div className="flex items-center w-full">
-              <div>
-                <img 
-                  className="inline-block h-9 w-9 rounded-full object-cover" 
-                  src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=150&h=150" 
-                  alt="Usuario administrador" 
-                />
-              </div>
-              <div className="ml-3 flex-1">
-                <p className="text-sm font-medium text-gray-700">Tomas</p>
-                <p className="text-xs font-medium text-gray-500">Administrador</p>
-              </div>
-              <div className="ml-auto">
-                <button 
-                  className="p-1 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 transition-colors"
-                  onClick={() => setIsSettingsPanelOpen(true)}
-                >
-                  <Settings className="h-5 w-5" />
-                </button>
-              </div>
+              {isLoadingUser ? (
+                <div className="flex items-center w-full">
+                  <Skeleton className="h-9 w-9 rounded-full" />
+                  <div className="ml-3 flex-1">
+                    <Skeleton className="h-4 w-20 mb-1" />
+                    <Skeleton className="h-3 w-16" />
+                  </div>
+                  <div className="ml-auto">
+                    <Skeleton className="h-6 w-6 rounded-md" />
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <img 
+                      className="inline-block h-9 w-9 rounded-full object-cover" 
+                      src={currentUser?.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=150&h=150"} 
+                      alt={`${currentUser?.firstName || 'Usuario'} ${currentUser?.lastName || 'administrador'}`} 
+                    />
+                  </div>
+                  <div className="ml-3 flex-1">
+                    <p className="text-sm font-medium text-gray-700">
+                      {currentUser?.firstName || 'Usuario'} {currentUser?.lastName || ''}
+                    </p>
+                    <p className="text-xs font-medium text-gray-500">
+                      {currentUser?.role || 'Administrador'}
+                    </p>
+                  </div>
+                  <div className="ml-auto">
+                    <button 
+                      className="p-1 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 transition-colors"
+                      onClick={() => setIsSettingsPanelOpen(true)}
+                    >
+                      <Settings className="h-5 w-5" />
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
