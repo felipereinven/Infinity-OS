@@ -24,7 +24,7 @@ export default function AIAssistant({ isOpen, onClose }: AIAssistantProps) {
     {
       id: "1",
       type: "assistant",
-      content: "¡Hola! Soy tu asistente IA. Puedo ayudarte con información sobre tus clientes, ventas, pagos y más. ¿En qué puedo ayudarte?",
+      content: "¡Hola! Soy COSMOS AI, tu asistente inteligente. Puedo ayudarte con información sobre tus clientes, ventas, pagos y más. ¿En qué puedo ayudarte?",
       timestamp: new Date(),
     },
   ]);
@@ -95,7 +95,7 @@ export default function AIAssistant({ isOpen, onClose }: AIAssistantProps) {
                     <Bot className="text-white h-6 w-6" />
                   </div>
                   <div>
-                    <h2 className="text-lg font-medium text-white">Asistente IA</h2>
+                    <h2 className="text-lg font-medium text-white">COSMOS AI</h2>
                     <p className="text-sm text-blue-100">Pregúntame sobre tus datos</p>
                   </div>
                 </div>

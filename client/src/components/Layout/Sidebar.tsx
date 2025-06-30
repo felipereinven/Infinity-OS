@@ -55,7 +55,7 @@ export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen, setIsSe
           {/* Logo */}
           <div className="flex items-center flex-shrink-0 px-4 py-5">
             <Plane className="w-8 h-8 text-primary-500 mr-3" />
-            <h1 className="text-xl font-bold text-gray-900">TravelCRM</h1>
+            <h1 className="text-xl font-bold text-gray-900">COSMOS CRM</h1>
           </div>
 
           {/* Navigation */}

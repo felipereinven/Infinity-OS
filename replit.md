@@ -1,8 +1,8 @@
-# Travel Agency CRM System
+# COSMOS CRM - Travel Agency Management System
 
 ## Overview
 
-This is a specialized CRM (Customer Relationship Management) system designed exclusively for travel agencies. The application provides comprehensive client management, sales tracking, payment processing, itinerary management, and automated reminder systems with an integrated AI assistant for quick data queries.
+COSMOS CRM is a specialized Customer Relationship Management system designed exclusively for travel agencies. The application provides comprehensive client management, sales tracking, payment processing, itinerary management, and automated reminder systems with an integrated AI assistant (COSMOS AI) for quick data queries and intelligent insights.
 
 ## System Architecture
 
@@ -135,3 +135,4 @@ Preferred communication style: Simple, everyday language.
 
 Changelog:
 - June 30, 2025. Initial setup
+- June 30, 2025. Sistema renombrado a "COSMOS CRM" y asistente AI a "COSMOS AI"

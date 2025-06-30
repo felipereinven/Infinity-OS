@@ -48,7 +48,7 @@ export default function TopBar({
             className="bg-primary-500 hover:bg-primary-600 text-white"
           >
             <Bot className="h-4 w-4 mr-2" />
-            Asistente IA
+            COSMOS AI
           </Button>
 
           {/* Notifications */}

@@ -25,7 +25,7 @@ class EmailService {
   async sendEmail(options: EmailOptions): Promise<boolean> {
     try {
       await this.transporter.sendMail({
-        from: process.env.SMTP_FROM || process.env.EMAIL_FROM || "noreply@travelcrm.com",
+        from: process.env.SMTP_FROM || process.env.EMAIL_FROM || "noreply@cosmoscrm.com",
         to: options.to,
         subject: options.subject,
         html: options.html,
