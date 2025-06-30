@@ -90,11 +90,19 @@ export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen }: Sideb
                 />
               </div>
               <div className="ml-3 flex-1">
-                <p className="text-sm font-medium text-gray-700">María González</p>
+                <p className="text-sm font-medium text-gray-700">Tomas</p>
                 <p className="text-xs font-medium text-gray-500">Administrador</p>
               </div>
               <div className="ml-auto">
-                <Settings className="h-5 w-5 text-gray-400 hover:text-gray-500 cursor-pointer" />
+                <button 
+                  className="p-1 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 transition-colors"
+                  onClick={() => {
+                    // Aquí se puede agregar la funcionalidad de configuración
+                    console.log('Abrir configuración');
+                  }}
+                >
+                  <Settings className="h-5 w-5" />
+                </button>
               </div>
             </div>
           </div>
