@@ -13,7 +13,7 @@ export function useUpdateCurrentUser() {
 
   return useMutation({
     mutationFn: async (userData: Partial<User>) => {
-      const response = await apiRequest("PUT", "/api/user/1", userData);
+      const response = await apiRequest("PUT", "/api/user/4", userData);
       return response.json();
     },
     onSuccess: () => {
