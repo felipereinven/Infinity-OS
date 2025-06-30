@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatCurrency, getStatusColor, getStatusText } from "@/lib/formatters";
 
 interface Sale {
   id: number;
@@ -20,39 +21,7 @@ export default function RecentSales() {
     queryKey: ["/api/sales"],
   });
 
-  const getStatusColor = (status: string) => {
-    switch (status.toLowerCase()) {
-      case "paid":
-      case "pagado":
-        return "bg-success-100 text-success-800";
-      case "pending":
-      case "pendiente":
-        return "bg-warning-100 text-warning-800";
-      case "in_process":
-      case "en proceso":
-        return "bg-blue-100 text-blue-800";
-      case "cancelled":
-      case "cancelado":
-        return "bg-gray-100 text-gray-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
 
-  const getStatusText = (status: string) => {
-    switch (status.toLowerCase()) {
-      case "paid":
-        return "Pagado";
-      case "pending":
-        return "Pendiente";
-      case "in_process":
-        return "En proceso";
-      case "cancelled":
-        return "Cancelado";
-      default:
-        return status;
-    }
-  };
 
   if (isLoading) {
     return (
@@ -124,7 +93,7 @@ export default function RecentSales() {
                       {sale.productName}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      ${sale.totalAmount}
+                      {formatCurrency(sale.totalAmount)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <Badge className={`${getStatusColor(sale.status)} text-xs font-semibold px-2 py-1`} variant="secondary">

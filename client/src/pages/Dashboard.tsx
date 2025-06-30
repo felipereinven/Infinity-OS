@@ -7,6 +7,7 @@ import SalesChart from "@/components/Dashboard/SalesChart";
 import TopProducts from "@/components/Dashboard/TopProducts";
 import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatCurrency } from "@/lib/formatters";
 
 interface DashboardStats {
   activeClients: number;
@@ -66,7 +67,7 @@ export default function Dashboard() {
               />
               <StatsCard
                 title="Ventas del Mes"
-                value={`$${stats?.monthlySales || "0"}`}
+                value={formatCurrency(stats?.monthlySales || "0")}
                 change="+8%"
                 changeType="positive"
                 icon={DollarSign}
@@ -75,7 +76,7 @@ export default function Dashboard() {
               />
               <StatsCard
                 title="Cobros Pendientes"
-                value={`$${stats?.pendingPayments || "0"}`}
+                value={formatCurrency(stats?.pendingPayments || "0")}
                 change="15 facturas"
                 changeType="warning"
                 icon={Clock}
