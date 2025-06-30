@@ -229,7 +229,7 @@ export default function Sales() {
 
         {/* Payment Dialog */}
         <Dialog open={!!paymentSale} onOpenChange={() => setPaymentSale(undefined)}>
-          <DialogContent className="max-w-lg">
+          <DialogContent className="max-w-lg" aria-describedby="payment-dialog">
             {paymentSale && (
               <PaymentForm
                 saleId={paymentSale.id}
