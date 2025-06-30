@@ -1,0 +1,624 @@
+import { db } from "./db";
+import { 
+  users, clients, products, sales, payments, paymentPlans, 
+  itineraries, documents, reminders, activityLogs 
+} from "../shared/schema";
+
+export async function seedDatabase() {
+  console.log("🌱 Empezando a poblar la base de datos...");
+
+  try {
+    // Limpiar datos existentes (opcional)
+    console.log("🧹 Limpiando datos existentes...");
+    await db.delete(activityLogs);
+    await db.delete(reminders);
+    await db.delete(documents);
+    await db.delete(itineraries);
+    await db.delete(paymentPlans);
+    await db.delete(payments);
+    await db.delete(sales);
+    await db.delete(products);
+    await db.delete(clients);
+    await db.delete(users);
+
+    // 1. Usuarios
+    console.log("👥 Creando usuarios...");
+    const userData = [
+      {
+        username: "tomas",
+        email: "tomas@viajesmundo.com",
+        password: "admin123",
+        firstName: "Tomás",
+        lastName: "García",
+        role: "admin",
+        isActive: true
+      },
+      {
+        username: "maria",
+        email: "maria@viajesmundo.com",
+        password: "maria123", 
+        firstName: "María",
+        lastName: "López",
+        role: "sales",
+        isActive: true
+      },
+      {
+        username: "carlos",
+        email: "carlos@viajesmundo.com",
+        password: "carlos123",
+        firstName: "Carlos",
+        lastName: "Mendoza", 
+        role: "sales",
+        isActive: true
+      }
+    ];
+
+    const createdUsers = await db.insert(users).values(userData).returning();
+    console.log(`✅ ${createdUsers.length} usuarios creados`);
+
+    // 2. Productos/Servicios
+    console.log("🎯 Creando productos y servicios...");
+    const productData = [
+      {
+        name: "Paquete Europa Clásica",
+        type: "package",
+        basePrice: "2500.00",
+        description: "Tour de 15 días por las principales ciudades europeas: París, Roma, Barcelona, Amsterdam",
+        isActive: true
+      },
+      {
+        name: "Vuelo Miami-Bogotá",
+        type: "flight",
+        basePrice: "450.00",
+        description: "Vuelo directo Miami-Bogotá con Avianca",
+        isActive: true
+      },
+      {
+        name: "Hotel Marriott Cartagena",
+        type: "hotel",
+        basePrice: "180.00",
+        description: "Hotel 5 estrellas en el centro histórico de Cartagena, 3 noches",
+        isActive: true
+      },
+      {
+        name: "Crucero Caribe",
+        type: "cruise",
+        basePrice: "1200.00",
+        description: "Crucero de 7 días por el Caribe visitando Jamaica, Cozumel y Bahamas",
+        isActive: true
+      },
+      {
+        name: "Safari Kenya",
+        type: "tour",
+        basePrice: "3500.00",
+        description: "Safari de 10 días en Kenya con alojamiento en lodges de lujo",
+        isActive: true
+      },
+      {
+        name: "Vuelo Bogotá-Madrid",
+        type: "flight", 
+        basePrice: "680.00",
+        description: "Vuelo directo Bogotá-Madrid con Iberia",
+        isActive: true
+      }
+    ];
+
+    const createdProducts = await db.insert(products).values(productData).returning();
+    console.log(`✅ ${createdProducts.length} productos creados`);
+
+    // 3. Clientes
+    console.log("👤 Creando clientes...");
+    const clientData = [
+      {
+        firstName: "Ana",
+        lastName: "Rodríguez",
+        email: "ana.rodriguez@email.com",
+        phone: "+57 300 123 4567",
+        document: "52.123.456-7",
+        documentType: "Cédula",
+        address: "Calle 85 #15-20",
+        city: "Bogotá",
+        country: "Colombia",
+        dateOfBirth: new Date("1985-03-15"),
+        preferences: { destinos: ["Europa", "Playa"], presupuesto: "medio-alto" },
+        socialMedia: "Instagram: @ana_travels",
+        assignedUserId: createdUsers[1].id
+      },
+      {
+        firstName: "Roberto",
+        lastName: "Martínez",
+        email: "roberto.martinez@email.com",
+        phone: "+57 301 987 6543",
+        document: "98.765.432-1",
+        documentType: "Cédula",
+        address: "Carrera 11 #93-45",
+        city: "Bogotá",
+        country: "Colombia", 
+        dateOfBirth: new Date("1978-07-22"),
+        preferences: { destinos: ["Aventura", "Safari"], presupuesto: "alto" },
+        socialMedia: "Facebook: Roberto Martinez",
+        assignedUserId: createdUsers[2].id
+      },
+      {
+        firstName: "Carolina",
+        lastName: "Vega",
+        email: "carolina.vega@email.com",
+        phone: "+57 302 555 7890",
+        document: "74.852.963-4",
+        documentType: "Cédula",
+        address: "Avenida 19 #104-50",
+        city: "Bogotá",
+        country: "Colombia",
+        dateOfBirth: new Date("1990-11-08"),
+        preferences: { destinos: ["Cruceros", "Caribe"], presupuesto: "medio" },
+        socialMedia: "WhatsApp: +57 302 555 7890",
+        assignedUserId: createdUsers[1].id
+      },
+      {
+        firstName: "Luis",
+        lastName: "Herrera",
+        email: "luis.herrera@email.com",
+        phone: "+57 304 111 2233",
+        document: "36.147.258-9",
+        documentType: "Cédula",
+        address: "Calle 127 #5-67",  
+        city: "Bogotá",
+        country: "Colombia",
+        birthDate: new Date("1982-05-30"),
+        preferences: { destinos: ["Europa", "Cultura"], presupuesto: "alto" },
+        socialMedia: "LinkedIn: Luis Herrera",
+        assignedUserId: createdUsers[2].id
+      },
+      {
+        firstName: "Isabella",
+        lastName: "Jiménez",
+        email: "isabella.jimenez@email.com",
+        phone: "+57 305 444 5566",
+        document: "15.975.384-2",
+        documentType: "Cédula",
+        address: "Carrera 15 #85-12",
+        city: "Medellín",
+        country: "Colombia",
+        birthDate: new Date("1987-12-03"),
+        preferences: { destinos: ["Playa", "Romance"], presupuesto: "medio" },
+        socialMedia: "Instagram: @isa_wanderlust",
+        assignedUserId: createdUsers[1].id
+      },
+      {
+        firstName: "Miguel",
+        lastName: "Torres",
+        email: "miguel.torres@email.com",
+        phone: "+57 306 777 8899",
+        document: "63.258.147-5",
+        documentType: "Cédula", 
+        address: "Calle 72 #10-25",
+        city: "Cali",
+        country: "Colombia",
+        birthDate: new Date("1975-09-18"),
+        preferences: { destinos: ["Negocios", "Urbano"], presupuesto: "alto" },
+        socialMedia: "Twitter: @miguel_biz",
+        assignedUserId: createdUsers[2].id
+      }
+    ];
+
+    const createdClients = await db.insert(clients).values(clientData).returning();
+    console.log(`✅ ${createdClients.length} clientes creados`);
+
+    // 4. Ventas
+    console.log("💰 Creando ventas...");
+    const salesData = [
+      {
+        clientId: createdClients[0].id,
+        productId: createdProducts[0].id,
+        productName: "Paquete Europa Clásica",
+        totalAmount: "2500.00",
+        paidAmount: "1500.00",
+        status: "En Proceso",
+        saleDate: new Date("2024-12-15"),
+        travelDate: new Date("2025-02-20"),
+        notes: "Cliente muy entusiasmada, primera vez en Europa",
+        assignedUserId: createdUsers[1].id
+      },
+      {
+        clientId: createdClients[1].id,
+        productId: createdProducts[4].id,
+        productName: "Safari Kenya",
+        totalAmount: "3500.00", 
+        paidAmount: "3500.00",
+        status: "Pagado",
+        saleDate: new Date("2024-11-20"),
+        travelDate: new Date("2025-01-15"),
+        notes: "Viaje de aniversario, muy exigente con los detalles",
+        assignedUserId: createdUsers[2].id
+      },
+      {
+        clientId: createdClients[2].id,
+        productId: createdProducts[3].id,
+        productName: "Crucero Caribe",
+        totalAmount: "1200.00",
+        paidAmount: "600.00",
+        status: "Pendiente",
+        saleDate: new Date("2024-12-01"),
+        travelDate: new Date("2025-03-10"),
+        notes: "Esperando confirmación de fechas exactas",
+        assignedUserId: createdUsers[1].id
+      },
+      {
+        clientId: createdClients[3].id,
+        productId: createdProducts[0].id,
+        productName: "Paquete Europa Clásica",
+        totalAmount: "2500.00",
+        paidAmount: "0.00",
+        status: "Cotización",
+        saleDate: new Date("2024-12-28"),
+        travelDate: new Date("2025-04-15"),
+        notes: "Interesado pero evaluando presupuesto",
+        assignedUserId: createdUsers[2].id
+      },
+      {
+        clientId: createdClients[4].id,
+        productId: createdProducts[2].id,
+        productName: "Hotel Marriott Cartagena",
+        totalAmount: "540.00",
+        paidAmount: "540.00", 
+        status: "Pagado",
+        saleDate: new Date("2024-12-10"),
+        travelDate: new Date("2025-01-05"),
+        notes: "Luna de miel, solicita room upgrade",
+        assignedUserId: createdUsers[1].id
+      },
+      {
+        clientId: createdClients[5].id,
+        productId: createdProducts[1].id,
+        productName: "Vuelo Miami-Bogotá",
+        totalAmount: "450.00",
+        paidAmount: "225.00",
+        status: "En Proceso",
+        saleDate: new Date("2024-12-22"),
+        travelDate: new Date("2025-02-01"),
+        notes: "Viaje de negocios, posible cambio de fechas",
+        assignedUserId: createdUsers[2].id
+      }
+    ];
+
+    const createdSales = await db.insert(sales).values(salesData).returning();  
+    console.log(`✅ ${createdSales.length} ventas creadas`);
+
+    // 5. Pagos
+    console.log("💳 Creando pagos...");
+    const paymentsData = [
+      {
+        saleId: createdSales[0].id,
+        amount: "1000.00",
+        paymentMethod: "Transferencia",
+        paymentDate: new Date("2024-12-15"),
+        reference: "TRF001234",
+        notes: "Primer pago - 40%"
+      },
+      {
+        saleId: createdSales[0].id,
+        amount: "500.00", 
+        paymentMethod: "Tarjeta de Crédito",
+        paymentDate: new Date("2024-12-20"),
+        reference: "TC567890",
+        notes: "Segundo pago - 20%"
+      },
+      {
+        saleId: createdSales[1].id,
+        amount: "2000.00",
+        paymentMethod: "Efectivo",
+        paymentDate: new Date("2024-11-20"),
+        reference: "EF001",
+        notes: "Anticipo"
+      },
+      {
+        saleId: createdSales[1].id,
+        amount: "1500.00",
+        paymentMethod: "Cheque",
+        paymentDate: new Date("2024-12-01"),
+        reference: "CH123456",
+        notes: "Pago final"
+      },
+      {
+        saleId: createdSales[2].id,
+        amount: "600.00",
+        paymentMethod: "Transferencia",
+        paymentDate: new Date("2024-12-01"),
+        reference: "TRF002468",
+        notes: "Anticipo 50%"
+      },
+      {
+        saleId: createdSales[4].id,
+        amount: "540.00",
+        paymentMethod: "Tarjeta de Crédito",
+        paymentDate: new Date("2024-12-10"),
+        reference: "TC111222",
+        notes: "Pago completo"
+      },
+      {
+        saleId: createdSales[5].id,
+        amount: "225.00",
+        paymentMethod: "Transferencia",
+        paymentDate: new Date("2024-12-22"),
+        reference: "TRF003691",
+        notes: "Anticipo 50%"
+      }
+    ];
+
+    const createdPayments = await db.insert(payments).values(paymentsData).returning();
+    console.log(`✅ ${createdPayments.length} pagos creados`);
+
+    // 6. Planes de Pago
+    console.log("📅 Creando planes de pago...");
+    const paymentPlanData = [
+      {
+        saleId: createdSales[0].id,
+        installmentNumber: 3,
+        amount: "1000.00",
+        dueDate: new Date("2025-01-15"),
+        status: "Pendiente",
+        notes: "Pago final antes del viaje"
+      },
+      {
+        saleId: createdSales[2].id,
+        installmentNumber: 2,
+        amount: "600.00",
+        dueDate: new Date("2025-02-01"),
+        status: "Pendiente", 
+        notes: "Pago final 30 días antes"
+      },
+      {
+        saleId: createdSales[5].id,
+        installmentNumber: 2,
+        amount: "225.00",
+        dueDate: new Date("2025-01-20"),
+        status: "Pendiente",
+        notes: "Pago final antes de emitir boleto"
+      }
+    ];
+
+    const createdPaymentPlans = await db.insert(paymentPlans).values(paymentPlanData).returning();
+    console.log(`✅ ${createdPaymentPlans.length} planes de pago creados`);
+
+    // 7. Itinerarios
+    console.log("🗺️ Creando itinerarios...");
+    const itineraryData = [
+      {
+        saleId: createdSales[0].id,
+        day: 1,
+        date: new Date("2025-02-20"),
+        city: "París",
+        country: "Francia",
+        activities: "Llegada, Check-in hotel, Torre Eiffel",
+        accommodation: "Hotel Marriott Champs-Élysées",
+        meals: "Cena incluida",
+        transportation: "Transfer aeropuerto-hotel",
+        notes: "Llegada temprano, día libre para explorar"
+      },
+      {
+        saleId: createdSales[0].id,
+        day: 2,
+        date: new Date("2025-02-21"),
+        city: "París",
+        country: "Francia", 
+        activities: "Louvre, Crucero por el Sena, Montmartre",
+        accommodation: "Hotel Marriott Champs-Élysées",
+        meals: "Desayuno y almuerzo incluidos",
+        transportation: "Metro París",
+        notes: "Día completo de turismo"
+      },
+      {
+        saleId: createdSales[1].id,
+        day: 1,
+        date: new Date("2025-01-15"),
+        city: "Nairobi",
+        country: "Kenya",
+        activities: "Llegada, Safari Parque Nacional Nairobi",
+        accommodation: "Safari Park Hotel",
+        meals: "Todas las comidas incluidas",
+        transportation: "Vehículo 4x4 con guía",
+        notes: "Primer contacto con la fauna africana"
+      },
+      {
+        saleId: createdSales[2].id,
+        day: 1,
+        date: new Date("2025-03-10"),
+        city: "Miami",
+        country: "Estados Unidos",
+        activities: "Embarque en crucero",
+        accommodation: "Camarote Balcón - Deck 8",
+        meals: "Todas las comidas incluidas",
+        transportation: "Transfer aeropuerto-puerto",
+        notes: "Embarque a las 4:00 PM"
+      }
+    ];
+
+    const createdItineraries = await db.insert(itineraries).values(itineraryData).returning();
+    console.log(`✅ ${createdItineraries.length} itinerarios creados`);
+
+    // 8. Documentos
+    console.log("📄 Creando documentos...");
+    const documentsData = [
+      {
+        clientId: createdClients[0].id,
+        saleId: createdSales[0].id,
+        type: "Pasaporte",
+        fileName: "pasaporte_ana_rodriguez.pdf",
+        originalName: "Pasaporte Ana Rodríguez.pdf",
+        fileSize: 2048576,
+        mimeType: "application/pdf",
+        uploadedBy: createdUsers[1].id
+      },
+      {
+        clientId: createdClients[0].id,
+        saleId: createdSales[0].id,
+        type: "Comprobante de Pago",
+        fileName: "comprobante_pago_1000.pdf",
+        originalName: "Comprobante Transferencia 1000.pdf", 
+        fileSize: 1024000,
+        mimeType: "application/pdf",
+        uploadedBy: createdUsers[1].id
+      },
+      {
+        clientId: createdClients[1].id,
+        saleId: createdSales[1].id,
+        type: "Contrato",
+        fileName: "contrato_safari_kenya.pdf",
+        originalName: "Contrato Safari Kenya.pdf",
+        fileSize: 3072000,
+        mimeType: "application/pdf",
+        uploadedBy: createdUsers[2].id
+      },
+      {
+        clientId: createdClients[2].id,
+        type: "Cédula",
+        fileName: "cedula_carolina_vega.jpg",
+        originalName: "Cédula Carolina Vega.jpg",
+        fileSize: 512000,
+        mimeType: "image/jpeg",
+        uploadedBy: createdUsers[1].id
+      },
+      {
+        clientId: createdClients[4].id,
+        saleId: createdSales[4].id,
+        type: "Voucher",
+        fileName: "voucher_hotel_cartagena.pdf",
+        originalName: "Voucher Hotel Marriott Cartagena.pdf",
+        fileSize: 1536000,
+        mimeType: "application/pdf",
+        uploadedBy: createdUsers[1].id
+      }
+    ];
+
+    const createdDocuments = await db.insert(documents).values(documentsData).returning();
+    console.log(`✅ ${createdDocuments.length} documentos creados`);
+
+    // 9. Recordatorios
+    console.log("⏰ Creando recordatorios...");
+    const remindersData = [
+      {
+        clientId: createdClients[0].id,
+        saleId: createdSales[0].id,
+        type: "Pago",
+        title: "Pago final Europa Clásica",
+        description: "Recordar cobrar el pago final de $1,000 USD para el viaje de Ana Rodríguez",
+        reminderDate: new Date("2025-01-10"),
+        isCompleted: false,
+        assignedUserId: createdUsers[1].id
+      },
+      {
+        clientId: createdClients[2].id,
+        saleId: createdSales[2].id,
+        type: "Pago",
+        title: "Pago pendiente crucero",
+        description: "Carolina Vega debe $600 USD del crucero por el Caribe",
+        reminderDate: new Date("2025-01-25"),
+        isCompleted: false,
+        assignedUserId: createdUsers[1].id
+      },
+      {
+        clientId: createdClients[1].id,
+        saleId: createdSales[1].id,
+        type: "Viaje", 
+        title: "Salida Safari Kenya",
+        description: "Roberto Martínez viaja mañana a Kenya - verificar documentos",
+        reminderDate: new Date("2025-01-14"),
+        isCompleted: false,
+        assignedUserId: createdUsers[2].id
+      },
+      {
+        clientId: createdClients[4].id,
+        saleId: createdSales[4].id,
+        type: "Viaje",
+        title: "Check-in Hotel Cartagena",
+        description: "Isabella Jiménez - confirmar room upgrade para luna de miel",
+        reminderDate: new Date("2025-01-04"),
+        isCompleted: false,
+        assignedUserId: createdUsers[1].id
+      },
+      {
+        clientId: createdClients[5].id,
+        saleId: createdSales[5].id,
+        type: "Pago",
+        title: "Pago final vuelo Miami",
+        description: "Miguel Torres debe pagar $225 USD restantes del vuelo",
+        reminderDate: new Date("2025-01-15"),
+        isCompleted: false,
+        assignedUserId: createdUsers[2].id
+      },
+      {
+        clientId: createdClients[3].id,
+        saleId: createdSales[3].id,
+        type: "Seguimiento",
+        title: "Seguimiento cotización Europa",
+        description: "Luis Herrera está evaluando la cotización del paquete Europa",
+        reminderDate: new Date("2025-01-08"),
+        isCompleted: false,
+        assignedUserId: createdUsers[2].id
+      }
+    ];
+
+    const createdReminders = await db.insert(reminders).values(remindersData).returning();
+    console.log(`✅ ${createdReminders.length} recordatorios creados`);
+
+    // 10. Logs de Actividad
+    console.log("📋 Creando logs de actividad...");
+    const activityLogData = [
+      {
+        entity: "sale",
+        entityId: createdSales[0].id,
+        action: "created",
+        description: "Venta creada para Ana Rodríguez - Paquete Europa Clásica",
+        userId: createdUsers[1].id
+      },
+      {
+        entity: "payment",
+        entityId: createdPayments[0].id,
+        action: "created",
+        description: "Pago registrado: $1,000 USD por transferencia",
+        userId: createdUsers[1].id
+      },
+      {
+        entity: "client",
+        entityId: createdClients[1].id,
+        action: "updated",
+        description: "Información de contacto actualizada para Roberto Martínez",
+        userId: createdUsers[2].id
+      },
+      {
+        entity: "document",
+        entityId: createdDocuments[0].id,
+        action: "uploaded",
+        description: "Pasaporte subido para Ana Rodríguez",
+        userId: createdUsers[1].id
+      },
+      {
+        entity: "sale",
+        entityId: createdSales[1].id,
+        action: "completed",
+        description: "Venta completada - Safari Kenya totalmente pagado",
+        userId: createdUsers[2].id
+      }
+    ];
+
+    const createdActivityLogs = await db.insert(activityLogs).values(activityLogData).returning();
+    console.log(`✅ ${createdActivityLogs.length} logs de actividad creados`);
+
+    console.log("\n🎉 ¡Base de datos poblada exitosamente!");
+    console.log("📊 Resumen:");
+    console.log(`   - ${createdUsers.length} usuarios`);
+    console.log(`   - ${createdProducts.length} productos`);
+    console.log(`   - ${createdClients.length} clientes`);
+    console.log(`   - ${createdSales.length} ventas`);
+    console.log(`   - ${createdPayments.length} pagos`);
+    console.log(`   - ${createdPaymentPlans.length} planes de pago`);
+    console.log(`   - ${createdItineraries.length} itinerarios`);
+    console.log(`   - ${createdDocuments.length} documentos`);
+    console.log(`   - ${createdReminders.length} recordatorios`);
+    console.log(`   - ${createdActivityLogs.length} logs de actividad`);
+
+  } catch (error) {
+    console.error("❌ Error poblando la base de datos:", error);
+    throw error;
+  }
+}

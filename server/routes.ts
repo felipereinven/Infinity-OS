@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { insertClientSchema, insertSaleSchema, insertPaymentSchema, insertReminderSchema, insertDocumentSchema } from "@shared/schema";
 import { aiAssistant } from "./services/aiAssistant";
 import { uploadMiddleware } from "./middleware/upload";
+import { seedDatabase } from "./seedData";
 import path from "path";
 import fs from "fs";
 
