@@ -12,8 +12,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // User endpoints
   app.get("/api/user/current", async (req, res) => {
     try {
-      // For now, return the admin user (ID 1) - in a real app this would come from session/auth
-      const user = await storage.getUser(1);
+      // For now, return the admin user (Tomás) - in a real app this would come from session/auth
+      const user = await storage.getUserByUsername("tomas");
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
@@ -311,36 +311,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // User endpoints
-  app.get("/api/user/current", async (req, res) => {
-    try {
-      // For now, we'll return the first admin user (Tomás)
-      // In a production app, this would check the session/auth token
-      console.log("Looking for user: tomas");
-      const user = await storage.getUserByUsername("tomas");
-      console.log("Found user:", user);
-      if (!user) {
-        return res.status(404).json({ message: "User not found" });
-      }
-      res.json(user);
-    } catch (error) {
-      console.error("Error getting current user:", error);
-      res.status(500).json({ message: "Failed to get current user" });
-    }
-  });
 
-  app.put("/api/user/:id", async (req, res) => {
-    try {
-      const userId = parseInt(req.params.id);
-      const userData = req.body;
-      
-      const updatedUser = await storage.updateUser(userId, userData);
-      res.json(updatedUser);
-    } catch (error) {
-      console.error("Error updating user:", error);
-      res.status(500).json({ message: "Failed to update user" });
-    }
-  });
 
   // Seed database endpoint
   app.post("/api/seed-database", async (req, res) => {
