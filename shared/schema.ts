@@ -11,6 +11,7 @@ export const users = pgTable("users", {
   password: text("password").notNull(),
   firstName: text("first_name"),
   lastName: text("last_name"),
+  avatar: text("avatar"), // URL del avatar del usuario
   role: text("role").notNull().default("sales"), // admin, sales, accounting, customer_service
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow(),
