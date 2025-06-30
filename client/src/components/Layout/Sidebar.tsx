@@ -61,21 +61,19 @@ export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen }: Sideb
               const Icon = item.icon;
               
               return (
-                <Link key={item.name} href={item.href}>
-                  <a className={cn(
-                    "group flex items-center px-2 py-2 text-sm font-medium rounded-md transition-colors",
+                <Link key={item.name} href={item.href} className={cn(
+                  "group flex items-center px-2 py-2 text-sm font-medium rounded-md transition-colors",
+                  isActive
+                    ? "bg-primary-50 border-r-4 border-primary-500 text-primary-700"
+                    : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                )}>
+                  <Icon className={cn(
+                    "mr-3 flex-shrink-0 h-5 w-5",
                     isActive
-                      ? "bg-primary-50 border-r-4 border-primary-500 text-primary-700"
-                      : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-                  )}>
-                    <Icon className={cn(
-                      "mr-3 flex-shrink-0 h-5 w-5",
-                      isActive
-                        ? "text-primary-500"
-                        : "text-gray-400 group-hover:text-gray-500"
-                    )} />
-                    {item.name}
-                  </a>
+                      ? "text-primary-500"
+                      : "text-gray-400 group-hover:text-gray-500"
+                  )} />
+                  {item.name}
                 </Link>
               );
             })}

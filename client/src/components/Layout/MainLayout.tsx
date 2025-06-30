@@ -14,20 +14,20 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-screen bg-gray-50">
       <Sidebar 
         isMobileMenuOpen={isMobileMenuOpen} 
         setIsMobileMenuOpen={setIsMobileMenuOpen} 
       />
       
-      <div className="md:pl-64 flex flex-col flex-1">
+      <div className="flex-1 flex flex-col overflow-hidden">
         <TopBar 
           setIsAIAssistantOpen={setIsAIAssistantOpen}
           setIsNotificationPanelOpen={setIsNotificationPanelOpen}
           setIsMobileMenuOpen={setIsMobileMenuOpen}
         />
         
-        <main className="flex-1 relative overflow-y-auto focus:outline-none bg-slate-50">
+        <main className="flex-1 overflow-y-auto bg-slate-50">
           {children}
         </main>
       </div>
