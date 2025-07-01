@@ -75,6 +75,17 @@ export default function UpcomingReminders() {
     return `En ${diffDays} días`;
   };
 
+  const formatFullDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('es-ES', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
   if (isLoading) {
     return (
       <Card className="bg-white border border-gray-200">
@@ -112,14 +123,21 @@ export default function UpcomingReminders() {
           <p className="text-center text-gray-500 py-4">No hay recordatorios próximos</p>
         ) : (
           upcomingReminders.map((reminder) => (
-            <div key={reminder.id} className="flex items-start space-x-3">
+            <div key={reminder.id} className="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
               <div className="flex-shrink-0 mt-0.5">
                 <div className={`w-2 h-2 ${getPriorityColor(reminder.type)} rounded-full`} />
               </div>
               <div className="flex-1">
-                <p className="text-sm font-medium text-gray-900">{reminder.title}</p>
-                <p className="text-sm text-gray-500">{reminder.description}</p>
-                <p className="text-xs text-gray-400 mt-1">{formatDate(reminder.reminderDate)}</p>
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-gray-900">{reminder.title}</p>
+                    <p className="text-sm text-gray-500">{reminder.description}</p>
+                  </div>
+                  <div className="text-right ml-2">
+                    <p className="text-xs font-medium text-blue-600">{formatDate(reminder.reminderDate)}</p>
+                    <p className="text-xs text-gray-500">{formatFullDate(reminder.reminderDate)}</p>
+                  </div>
+                </div>
               </div>
               <div className="flex-shrink-0">
                 <Button
