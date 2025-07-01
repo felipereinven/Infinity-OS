@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { TrophyIcon, TrendingUpIcon, UsersIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { TrophyIcon, TrendingUpIcon, UsersIcon, UserPlusIcon, TargetIcon } from "lucide-react";
 
 interface SalesRankingData {
   userId: number;
@@ -68,11 +69,23 @@ export default function SalesAdvisors() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Ranking de Asesores de Venta</h1>
-        <p className="text-muted-foreground">
-          Desempeño y estadísticas de los asesores comerciales
-        </p>
+      <div className="flex justify-between items-start">
+        <div>
+          <h1 className="text-3xl font-bold">Ranking de Asesores de Venta</h1>
+          <p className="text-muted-foreground">
+            Desempeño y estadísticas de los asesores comerciales
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" className="flex items-center gap-2">
+            <UserPlusIcon className="h-4 w-4" />
+            Agregar Asesor
+          </Button>
+          <Button className="flex items-center gap-2">
+            <TargetIcon className="h-4 w-4" />
+            Establecer Metas
+          </Button>
+        </div>
       </div>
 
       {/* Filtros */}
