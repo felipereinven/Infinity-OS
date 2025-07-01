@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertClientSchema, insertSaleSchema, insertPaymentSchema, insertReminderSchema, insertDocumentSchema, insertSalesTargetSchema, insertSalesAchievementSchema, insertSalesCommissionSchema } from "@shared/schema";
+import { insertClientSchema, insertSaleSchema, insertPaymentSchema, insertReminderSchema, insertDocumentSchema, insertSalesTargetSchema, insertSalesAchievementSchema, insertSalesCommissionSchema, insertUserSchema } from "@shared/schema";
 import { aiAssistant } from "./services/aiAssistant";
 import { uploadMiddleware } from "./middleware/upload";
 import { seedDatabase } from "./seedData";
@@ -21,6 +21,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching current user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  app.post("/api/users", async (req, res) => {
+    try {
+      const result = insertUserSchema.safeParse(req.body);
+      if (!result.success) {
+        return res.status(400).json({ error: "Invalid user data", details: result.error.issues });
+      }
+
+      const user = await storage.createUser(result.data);
+      res.status(201).json(user);
+    } catch (error) {
+      console.error("Error creating user:", error);
+      res.status(500).json({ error: "Failed to create user" });
     }
   });
 

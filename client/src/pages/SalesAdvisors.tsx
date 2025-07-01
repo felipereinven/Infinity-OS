@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TrophyIcon, TrendingUpIcon, UsersIcon, UserPlusIcon, TargetIcon } from "lucide-react";
 import { Link } from "wouter";
+import { AddAdvisorDialog } from "@/components/Advisors/AddAdvisorDialog";
+import { SetGoalsDialog } from "@/components/Advisors/SetGoalsDialog";
 
 interface SalesRankingData {
   userId: number;
@@ -26,6 +28,8 @@ export default function SalesAdvisors() {
   const [selectedPeriod, setSelectedPeriod] = useState<'monthly' | 'yearly'>('monthly');
   const [selectedYear, setSelectedYear] = useState('2024');
   const [selectedMonth, setSelectedMonth] = useState('12');
+  const [showAddAdvisor, setShowAddAdvisor] = useState(false);
+  const [showSetGoals, setShowSetGoals] = useState(false);
 
   const { data: ranking = [], isLoading } = useQuery<SalesRankingData[]>({
     queryKey: ["/api/sales-ranking", selectedPeriod, selectedYear, selectedMonth],
@@ -79,11 +83,18 @@ export default function SalesAdvisors() {
             </p>
           </div>
           <div className="mt-4 flex md:mt-0 md:ml-4 space-x-3">
-            <Button variant="outline" className="flex items-center">
+            <Button 
+              variant="outline" 
+              className="flex items-center"
+              onClick={() => setShowAddAdvisor(true)}
+            >
               <UserPlusIcon className="h-4 w-4 mr-2" />
               Agregar Asesor
             </Button>
-            <Button className="flex items-center">
+            <Button 
+              className="flex items-center"
+              onClick={() => setShowSetGoals(true)}
+            >
               <TargetIcon className="h-4 w-4 mr-2" />
               Establecer Metas
             </Button>
@@ -252,6 +263,17 @@ export default function SalesAdvisors() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Diálogos */}
+      <AddAdvisorDialog
+        open={showAddAdvisor}
+        onOpenChange={setShowAddAdvisor}
+      />
+      
+      <SetGoalsDialog
+        open={showSetGoals}
+        onOpenChange={setShowSetGoals}
+      />
     </div>
   );
 }
