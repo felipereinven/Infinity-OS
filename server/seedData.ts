@@ -55,6 +55,33 @@ export async function seedDatabase() {
         lastName: "Mendoza", 
         role: "sales",
         isActive: true
+      },
+      {
+        username: "laura",
+        email: "laura@viajesmundo.com",
+        password: "laura123",
+        firstName: "Laura",
+        lastName: "Silva",
+        role: "sales",
+        isActive: true
+      },
+      {
+        username: "ana",
+        email: "ana@viajesmundo.com",
+        password: "ana123",
+        firstName: "Ana",
+        lastName: "Torres",
+        role: "sales",
+        isActive: true
+      },
+      {
+        username: "diego",
+        email: "diego@viajesmundo.com",
+        password: "diego123",
+        firstName: "Diego",
+        lastName: "Morales",
+        role: "sales",
+        isActive: true
       }
     ];
 
@@ -817,4 +844,15 @@ export async function seedDatabase() {
     console.error("❌ Error poblando la base de datos:", error);
     throw error;
   }
+}
+
+// Ejecutar el seeder si este archivo se ejecuta directamente
+if (import.meta.url === `file://${process.argv[1]}`) {
+  seedDatabase().then(() => {
+    console.log("✅ Seeder ejecutado exitosamente");
+    process.exit(0);
+  }).catch((error) => {
+    console.error("❌ Error ejecutando seeder:", error);
+    process.exit(1);
+  });
 }
