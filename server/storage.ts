@@ -83,6 +83,45 @@ export interface IStorage {
     recentSales: (Sale & { client: Client })[];
     topProducts: { name: string; sales: number; revenue: string }[];
   }>;
+
+  // Sales Targets - Metas de venta
+  getSalesTargets(userId?: number): Promise<(SalesTarget & { user: User })[]>;
+  getSalesTarget(id: number): Promise<(SalesTarget & { user: User }) | undefined>;
+  createSalesTarget(target: InsertSalesTarget): Promise<SalesTarget>;
+  updateSalesTarget(id: number, target: Partial<InsertSalesTarget>): Promise<SalesTarget>;
+  deleteSalesTarget(id: number): Promise<void>;
+
+  // Sales Achievements - Logros de venta
+  getSalesAchievements(userId?: number): Promise<(SalesAchievement & { user: User })[]>;
+  createSalesAchievement(achievement: InsertSalesAchievement): Promise<SalesAchievement>;
+  updateSalesAchievement(id: number, achievement: Partial<InsertSalesAchievement>): Promise<SalesAchievement>;
+
+  // Sales Commissions - Comisiones
+  getSalesCommissions(userId?: number): Promise<(SalesCommission & { user: User; sale: Sale })[]>;
+  createSalesCommission(commission: InsertSalesCommission): Promise<SalesCommission>;
+  updateSalesCommission(id: number, commission: Partial<InsertSalesCommission>): Promise<SalesCommission>;
+
+  // Sales Analytics - Ranking y estadísticas
+  getSalesRanking(period: 'monthly' | 'quarterly' | 'yearly', year: number, month?: number, quarter?: number): Promise<{
+    userId: number;
+    user: User;
+    targetAmount: string;
+    achievedAmount: string;
+    completionPercentage: string;
+    ranking: number;
+    salesCount: number;
+  }[]>;
+
+  getUserSalesStats(userId: number, year: number, month?: number): Promise<{
+    targetAmount: string;
+    achievedAmount: string;
+    completionPercentage: string;
+    ranking: number;
+    salesCount: number;
+    commissionsEarned: string;
+  }>;
+
+  calculateSalesAchievements(year: number, month?: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -578,6 +617,348 @@ export class DatabaseStorage implements IStorage {
         revenue: (Number(p.revenue) || 0).toFixed(2),
       })),
     };
+  }
+
+  // Sales Targets - Metas de venta
+  async getSalesTargets(userId?: number): Promise<(SalesTarget & { user: User })[]> {
+    const query = db
+      .select({
+        id: salesTargets.id,
+        userId: salesTargets.userId,
+        targetPeriod: salesTargets.targetPeriod,
+        year: salesTargets.year,
+        month: salesTargets.month,
+        quarter: salesTargets.quarter,
+        targetAmount: salesTargets.targetAmount,
+        targetSalesCount: salesTargets.targetSalesCount,
+        description: salesTargets.description,
+        isActive: salesTargets.isActive,
+        createdAt: salesTargets.createdAt,
+        updatedAt: salesTargets.updatedAt,
+        user: users,
+      })
+      .from(salesTargets)
+      .leftJoin(users, eq(salesTargets.userId, users.id))
+      .orderBy(desc(salesTargets.createdAt));
+
+    if (userId) {
+      return await query.where(eq(salesTargets.userId, userId));
+    }
+    return await query;
+  }
+
+  async getSalesTarget(id: number): Promise<(SalesTarget & { user: User }) | undefined> {
+    const [result] = await db
+      .select({
+        id: salesTargets.id,
+        userId: salesTargets.userId,
+        targetPeriod: salesTargets.targetPeriod,
+        year: salesTargets.year,
+        month: salesTargets.month,
+        quarter: salesTargets.quarter,
+        targetAmount: salesTargets.targetAmount,
+        targetSalesCount: salesTargets.targetSalesCount,
+        description: salesTargets.description,
+        isActive: salesTargets.isActive,
+        createdAt: salesTargets.createdAt,
+        updatedAt: salesTargets.updatedAt,
+        user: users,
+      })
+      .from(salesTargets)
+      .leftJoin(users, eq(salesTargets.userId, users.id))
+      .where(eq(salesTargets.id, id));
+
+    return result || undefined;
+  }
+
+  async createSalesTarget(target: InsertSalesTarget): Promise<SalesTarget> {
+    const [newTarget] = await db.insert(salesTargets).values(target).returning();
+    return newTarget;
+  }
+
+  async updateSalesTarget(id: number, target: Partial<InsertSalesTarget>): Promise<SalesTarget> {
+    const [updatedTarget] = await db
+      .update(salesTargets)
+      .set({ ...target, updatedAt: new Date() })
+      .where(eq(salesTargets.id, id))
+      .returning();
+    return updatedTarget;
+  }
+
+  async deleteSalesTarget(id: number): Promise<void> {
+    await db.delete(salesTargets).where(eq(salesTargets.id, id));
+  }
+
+  // Sales Achievements - Logros de venta
+  async getSalesAchievements(userId?: number): Promise<(SalesAchievement & { user: User })[]> {
+    const query = db
+      .select({
+        id: salesAchievements.id,
+        userId: salesAchievements.userId,
+        targetId: salesAchievements.targetId,
+        period: salesAchievements.period,
+        year: salesAchievements.year,
+        month: salesAchievements.month,
+        quarter: salesAchievements.quarter,
+        achievedAmount: salesAchievements.achievedAmount,
+        achievedSalesCount: salesAchievements.achievedSalesCount,
+        completionPercentage: salesAchievements.completionPercentage,
+        ranking: salesAchievements.ranking,
+        createdAt: salesAchievements.createdAt,
+        updatedAt: salesAchievements.updatedAt,
+        user: users,
+      })
+      .from(salesAchievements)
+      .leftJoin(users, eq(salesAchievements.userId, users.id))
+      .orderBy(desc(salesAchievements.createdAt));
+
+    if (userId) {
+      return await query.where(eq(salesAchievements.userId, userId));
+    }
+    return await query;
+  }
+
+  async createSalesAchievement(achievement: InsertSalesAchievement): Promise<SalesAchievement> {
+    const [newAchievement] = await db.insert(salesAchievements).values(achievement).returning();
+    return newAchievement;
+  }
+
+  async updateSalesAchievement(id: number, achievement: Partial<InsertSalesAchievement>): Promise<SalesAchievement> {
+    const [updatedAchievement] = await db
+      .update(salesAchievements)
+      .set({ ...achievement, updatedAt: new Date() })
+      .where(eq(salesAchievements.id, id))
+      .returning();
+    return updatedAchievement;
+  }
+
+  // Sales Commissions - Comisiones
+  async getSalesCommissions(userId?: number): Promise<(SalesCommission & { user: User; sale: Sale })[]> {
+    const query = db
+      .select({
+        id: salesCommissions.id,
+        userId: salesCommissions.userId,
+        saleId: salesCommissions.saleId,
+        commissionRate: salesCommissions.commissionRate,
+        commissionAmount: salesCommissions.commissionAmount,
+        isPaid: salesCommissions.isPaid,
+        paidAt: salesCommissions.paidAt,
+        notes: salesCommissions.notes,
+        createdAt: salesCommissions.createdAt,
+        user: users,
+        sale: sales,
+      })
+      .from(salesCommissions)
+      .leftJoin(users, eq(salesCommissions.userId, users.id))
+      .leftJoin(sales, eq(salesCommissions.saleId, sales.id))
+      .orderBy(desc(salesCommissions.createdAt));
+
+    if (userId) {
+      return await query.where(eq(salesCommissions.userId, userId));
+    }
+    return await query;
+  }
+
+  async createSalesCommission(commission: InsertSalesCommission): Promise<SalesCommission> {
+    const [newCommission] = await db.insert(salesCommissions).values(commission).returning();
+    return newCommission;
+  }
+
+  async updateSalesCommission(id: number, commission: Partial<InsertSalesCommission>): Promise<SalesCommission> {
+    const [updatedCommission] = await db
+      .update(salesCommissions)
+      .set(commission)
+      .where(eq(salesCommissions.id, id))
+      .returning();
+    return updatedCommission;
+  }
+
+  // Sales Analytics - Ranking y estadísticas
+  async getSalesRanking(period: 'monthly' | 'quarterly' | 'yearly', year: number, month?: number, quarter?: number): Promise<{
+    userId: number;
+    user: User;
+    targetAmount: string;
+    achievedAmount: string;
+    completionPercentage: string;
+    ranking: number;
+    salesCount: number;
+  }[]> {
+    // Construir condiciones de fecha
+    let conditions = [eq(salesAchievements.year, year), eq(salesAchievements.period, period)];
+    
+    if (period === 'monthly' && month) {
+      conditions.push(eq(salesAchievements.month, month));
+    }
+    if (period === 'quarterly' && quarter) {
+      conditions.push(eq(salesAchievements.quarter, quarter));
+    }
+
+    const result = await db
+      .select({
+        userId: salesAchievements.userId,
+        user: users,
+        targetAmount: salesAchievements.targetAmount,
+        achievedAmount: salesAchievements.achievedAmount,
+        completionPercentage: salesAchievements.completionPercentage,
+        ranking: salesAchievements.ranking,
+        salesCount: salesAchievements.salesCount,
+      })
+      .from(salesAchievements)
+      .leftJoin(users, eq(salesAchievements.userId, users.id))
+      .where(and(...conditions))
+      .orderBy(salesAchievements.ranking);
+
+    return result;
+  }
+
+  async getUserSalesStats(userId: number, year: number, month?: number): Promise<{
+    targetAmount: string;
+    achievedAmount: string;
+    completionPercentage: string;
+    ranking: number;
+    salesCount: number;
+    commissionsEarned: string;
+  }> {
+    // Obtener logros del usuario
+    let achievementConditions = [eq(salesAchievements.userId, userId), eq(salesAchievements.year, year)];
+    
+    if (month) {
+      achievementConditions.push(eq(salesAchievements.month, month));
+      achievementConditions.push(eq(salesAchievements.period, 'monthly'));
+    } else {
+      achievementConditions.push(eq(salesAchievements.period, 'yearly'));
+    }
+
+    const [achievement] = await db
+      .select()
+      .from(salesAchievements)
+      .where(and(...achievementConditions))
+      .limit(1);
+
+    // Obtener comisiones ganadas
+    const commissionsResult = await db
+      .select({
+        total: sum(salesCommissions.commissionAmount),
+      })
+      .from(salesCommissions)
+      .where(eq(salesCommissions.userId, userId));
+
+    return {
+      targetAmount: achievement?.targetAmount || "0.00",
+      achievedAmount: achievement?.achievedAmount || "0.00", 
+      completionPercentage: achievement?.completionPercentage || "0.00",
+      ranking: achievement?.ranking || 0,
+      salesCount: achievement?.salesCount || 0,
+      commissionsEarned: (Number(commissionsResult[0]?.total) || 0).toFixed(2),
+    };
+  }
+
+  async calculateSalesAchievements(year: number, month?: number): Promise<void> {
+    // Obtener todos los usuarios
+    const allUsers = await db.select().from(users);
+    
+    for (const user of allUsers) {
+      // Calcular ventas del período
+      let salesConditions = [eq(sales.salesUserId, user.id)];
+      
+      if (month) {
+        const startDate = new Date(year, month - 1, 1);
+        const endDate = new Date(year, month, 0, 23, 59, 59);
+        salesConditions.push(gte(sales.saleDate, startDate));
+        salesConditions.push(lte(sales.saleDate, endDate));
+      } else {
+        const startDate = new Date(year, 0, 1);
+        const endDate = new Date(year, 11, 31, 23, 59, 59);
+        salesConditions.push(gte(sales.saleDate, startDate));
+        salesConditions.push(lte(sales.saleDate, endDate));
+      }
+
+      const salesResult = await db
+        .select({
+          total: sum(sales.totalAmount),
+          count: count(),
+        })
+        .from(sales)
+        .where(and(...salesConditions));
+
+      const achievedAmount = Number(salesResult[0]?.total) || 0;
+      const salesCount = salesResult[0]?.count || 0;
+
+      // Obtener meta del usuario para el período
+      let targetConditions = [eq(salesTargets.userId, user.id), eq(salesTargets.year, year)];
+      
+      if (month) {
+        targetConditions.push(eq(salesTargets.month, month));
+        targetConditions.push(eq(salesTargets.period, 'monthly'));
+      } else {
+        targetConditions.push(eq(salesTargets.period, 'yearly'));
+      }
+
+      const [target] = await db
+        .select()
+        .from(salesTargets)
+        .where(and(...targetConditions))
+        .limit(1);
+
+      const targetAmount = Number(target?.targetAmount) || 0;
+      const completionPercentage = targetAmount > 0 ? (achievedAmount / targetAmount) * 100 : 0;
+
+      // Crear o actualizar logro
+      const existingAchievement = await db
+        .select()
+        .from(salesAchievements)
+        .where(and(
+          eq(salesAchievements.userId, user.id),
+          eq(salesAchievements.year, year),
+          month ? eq(salesAchievements.month, month) : eq(salesAchievements.period, 'yearly')
+        ))
+        .limit(1);
+
+      const achievementData = {
+        userId: user.id,
+        period: month ? 'monthly' as const : 'yearly' as const,
+        year,
+        month,
+        targetAmount: targetAmount.toFixed(2),
+        achievedAmount: achievedAmount.toFixed(2),
+        completionPercentage: completionPercentage.toFixed(2),
+        salesCount,
+        ranking: 0, // Se calculará después
+      };
+
+      if (existingAchievement.length > 0) {
+        await db
+          .update(salesAchievements)
+          .set({ ...achievementData, updatedAt: new Date() })
+          .where(eq(salesAchievements.id, existingAchievement[0].id));
+      } else {
+        await db.insert(salesAchievements).values(achievementData);
+      }
+    }
+
+    // Calcular rankings ordenando por porcentaje de cumplimiento 
+    let rankingConditions = [eq(salesAchievements.year, year)];
+    
+    if (month) {
+      rankingConditions.push(eq(salesAchievements.month, month));
+      rankingConditions.push(eq(salesAchievements.period, 'monthly'));
+    } else {
+      rankingConditions.push(eq(salesAchievements.period, 'yearly'));
+    }
+
+    const achievements = await db
+      .select()
+      .from(salesAchievements)
+      .where(and(...rankingConditions))
+      .orderBy(desc(sql`CAST(${salesAchievements.completionPercentage} AS DECIMAL)`));
+
+    // Actualizar rankings
+    for (let i = 0; i < achievements.length; i++) {
+      await db
+        .update(salesAchievements)
+        .set({ ranking: i + 1, updatedAt: new Date() })
+        .where(eq(salesAchievements.id, achievements[i].id));
+    }
   }
 }
 

@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertClientSchema, insertSaleSchema, insertPaymentSchema, insertReminderSchema, insertDocumentSchema } from "@shared/schema";
+import { insertClientSchema, insertSaleSchema, insertPaymentSchema, insertReminderSchema, insertDocumentSchema, insertSalesTargetSchema, insertSalesAchievementSchema, insertSalesCommissionSchema } from "@shared/schema";
 import { aiAssistant } from "./services/aiAssistant";
 import { uploadMiddleware } from "./middleware/upload";
 import { seedDatabase } from "./seedData";
