@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TrophyIcon, TrendingUpIcon, UsersIcon, UserPlusIcon, TargetIcon } from "lucide-react";
+import { Link } from "wouter";
 
 interface SalesRankingData {
   userId: number;
@@ -203,10 +204,9 @@ export default function SalesAdvisors() {
             ) : (
               <div className="space-y-4">
                 {ranking.map((advisor) => (
-                  <div
-                    key={advisor.userId}
-                    className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50"
-                  >
+                  <Link key={advisor.userId} href={`/advisor/${advisor.userId}`}>
+                    <div className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50 cursor-pointer transition-colors"
+                    >
                     <div className="flex items-center space-x-4">
                       <div className="flex items-center space-x-2">
                         <span className="font-bold text-lg">#{advisor.ranking}</span>
@@ -244,7 +244,8 @@ export default function SalesAdvisors() {
                         </p>
                       </div>
                     </div>
-                  </div>
+                    </div>
+                  </Link>
                 ))}
               </div>
             )}

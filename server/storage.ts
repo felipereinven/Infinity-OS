@@ -295,6 +295,67 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(sales).where(eq(sales.clientId, clientId));
   }
 
+  async getSalesByAdvisor(userId: number): Promise<(Sale & { client: Client; product?: Product })[]> {
+    return await db
+      .select({
+        id: sales.id,
+        clientId: sales.clientId,
+        productId: sales.productId,
+        productName: sales.productName,
+        totalAmount: sales.totalAmount,
+        paidAmount: sales.paidAmount,
+        status: sales.status,
+        saleDate: sales.saleDate,
+        travelDate: sales.travelDate,
+        notes: sales.notes,
+        assignedUserId: sales.assignedUserId,
+        createdAt: sales.createdAt,
+        updatedAt: sales.updatedAt,
+        client: clients,
+        product: products,
+      })
+      .from(sales)
+      .leftJoin(clients, eq(sales.clientId, clients.id))
+      .leftJoin(products, eq(sales.productId, products.id))
+      .where(eq(sales.assignedUserId, userId))
+      .orderBy(desc(sales.createdAt));
+  }
+
+  async getSalesStatsByAdvisor(userId: number): Promise<{
+    totalSales: number;
+    totalRevenue: string;
+    totalClients: number;
+    averageSaleAmount: string;
+    completedSales: number;
+    pendingSales: number;
+  }> {
+    const salesData = await db
+      .select({
+        id: sales.id,
+        totalAmount: sales.totalAmount,
+        status: sales.status,
+        clientId: sales.clientId,
+      })
+      .from(sales)
+      .where(eq(sales.assignedUserId, userId));
+
+    const totalSales = salesData.length;
+    const totalRevenue = salesData.reduce((acc, sale) => acc + Number(sale.totalAmount), 0);
+    const uniqueClients = new Set(salesData.map(sale => sale.clientId)).size;
+    const completedSales = salesData.filter(sale => sale.status === 'paid' || sale.status === 'pagado').length;
+    const pendingSales = salesData.filter(sale => sale.status === 'pending' || sale.status === 'pendiente').length;
+    const averageSaleAmount = totalSales > 0 ? totalRevenue / totalSales : 0;
+
+    return {
+      totalSales,
+      totalRevenue: totalRevenue.toString(),
+      totalClients: uniqueClients,
+      averageSaleAmount: averageSaleAmount.toString(),
+      completedSales,
+      pendingSales,
+    };
+  }
+
   async getSalesStats(): Promise<{
     totalSales: number;
     monthlySales: number;

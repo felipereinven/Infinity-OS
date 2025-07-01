@@ -13,6 +13,7 @@ import Reminders from "@/pages/Reminders";
 import Documents from "@/pages/Documents";
 import Reports from "@/pages/Reports";
 import SalesAdvisors from "@/pages/SalesAdvisors";
+import AdvisorDetails from "@/pages/AdvisorDetails";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -28,6 +29,7 @@ function Router() {
         <Route path="/documents" component={Documents} />
         <Route path="/reports" component={Reports} />
         <Route path="/sales-advisors" component={SalesAdvisors} />
+        <Route path="/advisor/:id" component={AdvisorDetails} />
         <Route component={NotFound} />
       </Switch>
     </MainLayout>
