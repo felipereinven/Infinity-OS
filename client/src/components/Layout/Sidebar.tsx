@@ -9,7 +9,8 @@ import {
   FileText, 
   BarChart3,
   Plane,
-  Settings
+  Settings,
+  Trophy
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
@@ -30,6 +31,7 @@ const navigation = [
   { name: "Recordatorios", href: "/reminders", icon: Bell },
   { name: "Documentos", href: "/documents", icon: FileText },
   { name: "Reportes", href: "/reports", icon: BarChart3 },
+  { name: "Asesores", href: "/sales-advisors", icon: Trophy },
 ];
 
 export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen, setIsSettingsPanelOpen }: SidebarProps) {

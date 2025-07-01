@@ -27,6 +27,7 @@ function Router() {
         <Route path="/reminders" component={Reminders} />
         <Route path="/documents" component={Documents} />
         <Route path="/reports" component={Reports} />
+        <Route path="/sales-advisors" component={SalesAdvisors} />
         <Route component={NotFound} />
       </Switch>
     </MainLayout>
