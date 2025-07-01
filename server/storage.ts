@@ -308,7 +308,8 @@ export class DatabaseStorage implements IStorage {
         saleDate: sales.saleDate,
         travelDate: sales.travelDate,
         notes: sales.notes,
-        assignedUserId: sales.assignedUserId,
+        salesUserId: sales.salesUserId,
+        assignedUserId: sales.salesUserId,
         createdAt: sales.createdAt,
         updatedAt: sales.updatedAt,
         client: clients,
@@ -317,7 +318,7 @@ export class DatabaseStorage implements IStorage {
       .from(sales)
       .leftJoin(clients, eq(sales.clientId, clients.id))
       .leftJoin(products, eq(sales.productId, products.id))
-      .where(eq(sales.assignedUserId, userId))
+      .where(eq(sales.salesUserId, userId))
       .orderBy(desc(sales.createdAt));
   }
 
@@ -337,7 +338,7 @@ export class DatabaseStorage implements IStorage {
         clientId: sales.clientId,
       })
       .from(sales)
-      .where(eq(sales.assignedUserId, userId));
+      .where(eq(sales.salesUserId, userId));
 
     const totalSales = salesData.length;
     const totalRevenue = salesData.reduce((acc, sale) => acc + Number(sale.totalAmount), 0);

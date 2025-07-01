@@ -390,6 +390,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get individual user/advisor endpoint
+  app.get("/api/users/:id", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Get sales by advisor endpoint
+  app.get("/api/sales/advisor/:id", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      const sales = await storage.getSalesByAdvisor(userId);
+      res.json(sales);
+    } catch (error) {
+      console.error("Error fetching advisor sales:", error);
+      res.status(500).json({ message: "Failed to fetch advisor sales" });
+    }
+  });
+
+  // Get sales statistics by advisor endpoint
+  app.get("/api/sales/advisor/:id/stats", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      const stats = await storage.getSalesStatsByAdvisor(userId);
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching advisor sales stats:", error);
+      res.status(500).json({ message: "Failed to fetch advisor sales stats" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
