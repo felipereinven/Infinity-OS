@@ -1,7 +1,8 @@
 import { db } from "./db";
 import { 
   users, clients, products, sales, payments, paymentPlans, 
-  itineraries, documents, reminders, activityLogs 
+  itineraries, documents, reminders, activityLogs,
+  salesTargets, salesAchievements, salesCommissions
 } from "../shared/schema";
 
 export async function seedDatabase() {
@@ -10,6 +11,9 @@ export async function seedDatabase() {
   try {
     // Limpiar datos existentes (opcional)
     console.log("🧹 Limpiando datos existentes...");
+    await db.delete(salesCommissions);
+    await db.delete(salesAchievements);
+    await db.delete(salesTargets);
     await db.delete(activityLogs);
     await db.delete(reminders);
     await db.delete(documents);
@@ -626,6 +630,173 @@ export async function seedDatabase() {
     const createdActivityLogs = await db.insert(activityLogs).values(activityLogData).returning();
     console.log(`✅ ${createdActivityLogs.length} logs de actividad creados`);
 
+    // 11. Metas de Ventas
+    console.log("🎯 Creando metas de ventas...");
+    const salesTargetsData = [
+      {
+        userId: createdUsers[1].id, // María López
+        targetPeriod: "monthly",
+        year: 2024,
+        month: 12,
+        targetAmount: "15000000.00", // 15 millones COP
+        targetSalesCount: 8,
+        description: "Meta de diciembre 2024"
+      },
+      {
+        userId: createdUsers[2].id, // Carlos Mendoza
+        targetPeriod: "monthly", 
+        year: 2024,
+        month: 12,
+        targetAmount: "12000000.00", // 12 millones COP
+        targetSalesCount: 6,
+        description: "Meta de diciembre 2024"
+      },
+      {
+        userId: createdUsers[3].id, // Laura Silva
+        targetPeriod: "monthly",
+        year: 2024,
+        month: 12,
+        targetAmount: "10000000.00", // 10 millones COP
+        targetSalesCount: 5,
+        description: "Meta de diciembre 2024"
+      },
+      {
+        userId: createdUsers[1].id, // María López - meta anual
+        targetPeriod: "yearly",
+        year: 2024,
+        targetAmount: "180000000.00", // 180 millones COP
+        targetSalesCount: 96,
+        description: "Meta anual 2024"
+      },
+      {
+        userId: createdUsers[2].id, // Carlos Mendoza - meta anual
+        targetPeriod: "yearly",
+        year: 2024,
+        targetAmount: "144000000.00", // 144 millones COP
+        targetSalesCount: 72,
+        description: "Meta anual 2024"
+      },
+      {
+        userId: createdUsers[3].id, // Laura Silva - meta anual
+        targetPeriod: "yearly",
+        year: 2024,
+        targetAmount: "120000000.00", // 120 millones COP
+        targetSalesCount: 60,
+        description: "Meta anual 2024"
+      }
+    ];
+
+    const createdSalesTargets = await db.insert(salesTargets).values(salesTargetsData).returning();
+    console.log(`✅ ${createdSalesTargets.length} metas de ventas creadas`);
+
+    // 12. Logros de Ventas
+    console.log("🏆 Creando logros de ventas...");
+    const salesAchievementsData = [
+      {
+        userId: createdUsers[1].id, // María López
+        targetId: createdSalesTargets[0].id,
+        period: "monthly",
+        year: 2024,
+        month: 12,
+        achievedAmount: "18500000.00", // 18.5 millones - superó la meta
+        achievedSalesCount: 10,
+        completionPercentage: "123.33",
+        ranking: 1
+      },
+      {
+        userId: createdUsers[2].id, // Carlos Mendoza
+        targetId: createdSalesTargets[1].id,
+        period: "monthly",
+        year: 2024,
+        month: 12,
+        achievedAmount: "11200000.00", // 11.2 millones - casi alcanzó la meta
+        achievedSalesCount: 5,
+        completionPercentage: "93.33",
+        ranking: 2
+      },
+      {
+        userId: createdUsers[3].id, // Laura Silva
+        targetId: createdSalesTargets[2].id,
+        period: "monthly",
+        year: 2024,
+        month: 12,
+        achievedAmount: "8750000.00", // 8.75 millones - no alcanzó la meta
+        achievedSalesCount: 4,
+        completionPercentage: "87.50",
+        ranking: 3
+      },
+      {
+        userId: createdUsers[1].id, // María López - logro anual
+        targetId: createdSalesTargets[3].id,
+        period: "yearly",
+        year: 2024,
+        achievedAmount: "195000000.00", // 195 millones - superó la meta anual
+        achievedSalesCount: 105,
+        completionPercentage: "108.33",
+        ranking: 1
+      },
+      {
+        userId: createdUsers[2].id, // Carlos Mendoza - logro anual
+        targetId: createdSalesTargets[4].id,
+        period: "yearly",
+        year: 2024,
+        achievedAmount: "138000000.00", // 138 millones - casi alcanzó la meta anual
+        achievedSalesCount: 68,
+        completionPercentage: "95.83",
+        ranking: 2
+      },
+      {
+        userId: createdUsers[3].id, // Laura Silva - logro anual
+        targetId: createdSalesTargets[5].id,
+        period: "yearly",
+        year: 2024,
+        achievedAmount: "112000000.00", // 112 millones - no alcanzó la meta anual
+        achievedSalesCount: 58,
+        completionPercentage: "93.33",
+        ranking: 3
+      }
+    ];
+
+    const createdSalesAchievements = await db.insert(salesAchievements).values(salesAchievementsData).returning();
+    console.log(`✅ ${createdSalesAchievements.length} logros de ventas creados`);
+
+    // 13. Comisiones de Ventas
+    console.log("💰 Creando comisiones de ventas...");
+    const salesCommissionsData = [
+      {
+        userId: createdUsers[1].id, // María López
+        saleId: createdSales[0].id,
+        commissionType: "percentage",
+        commissionRate: "5.00", // 5%
+        commissionAmount: "250000.00", // 5% de 5 millones
+        status: "paid",
+        paidAt: new Date('2024-12-15'),
+        notes: "Comisión por venta Crucero Mediterráneo"
+      },
+      {
+        userId: createdUsers[2].id, // Carlos Mendoza
+        saleId: createdSales[1].id,
+        commissionType: "percentage",
+        commissionRate: "5.00", // 5%
+        commissionAmount: "375000.00", // 5% de 7.5 millones
+        status: "paid",
+        paidAt: new Date('2024-12-20'),
+        notes: "Comisión por venta Safari Kenya"
+      },
+      {
+        userId: createdUsers[3].id, // Laura Silva
+        saleId: createdSales[2].id,
+        commissionType: "percentage",
+        commissionRate: "4.50", // 4.5%
+        commissionAmount: "135000.00", // 4.5% de 3 millones
+        status: "pending",
+        notes: "Comisión por venta Tour Machu Picchu"
+      }
+    ];
+
+    const createdSalesCommissions = await db.insert(salesCommissions).values(salesCommissionsData).returning();
+    console.log(`✅ ${createdSalesCommissions.length} comisiones de ventas creadas`);
+
     console.log("\n🎉 ¡Base de datos poblada exitosamente!");
     console.log("📊 Resumen:");
     console.log(`   - ${createdUsers.length} usuarios`);
@@ -638,6 +809,9 @@ export async function seedDatabase() {
     console.log(`   - ${createdDocuments.length} documentos`);
     console.log(`   - ${createdReminders.length} recordatorios`);
     console.log(`   - ${createdActivityLogs.length} logs de actividad`);
+    console.log(`   - ${createdSalesTargets.length} metas de ventas`);
+    console.log(`   - ${createdSalesAchievements.length} logros de ventas`);
+    console.log(`   - ${createdSalesCommissions.length} comisiones de ventas`);
 
   } catch (error) {
     console.error("❌ Error poblando la base de datos:", error);

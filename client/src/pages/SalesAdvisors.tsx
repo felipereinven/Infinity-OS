@@ -67,14 +67,12 @@ export default function SalesAdvisors() {
   };
 
   return (
-    <div className="container mx-auto py-6">
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <h1 className="text-3xl font-bold">Ranking de Asesores de Venta</h1>
-          <p className="text-muted-foreground">
-            Desempeño y estadísticas de los asesores comerciales
-          </p>
-        </div>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold">Ranking de Asesores de Venta</h1>
+        <p className="text-muted-foreground">
+          Desempeño y estadísticas de los asesores comerciales
+        </p>
       </div>
 
       {/* Filtros */}
