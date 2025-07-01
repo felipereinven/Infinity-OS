@@ -146,6 +146,53 @@ export const activityLogs = pgTable("activity_logs", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Sales targets table - metas de venta para asesores
+export const salesTargets = pgTable("sales_targets", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  targetPeriod: text("target_period").notNull(), // monthly, quarterly, yearly
+  year: integer("year").notNull(),
+  month: integer("month"), // null for quarterly/yearly targets
+  quarter: integer("quarter"), // null for monthly/yearly targets
+  targetAmount: decimal("target_amount", { precision: 12, scale: 2 }).notNull(),
+  targetSalesCount: integer("target_sales_count"),
+  description: text("description"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Sales achievements table - logros reales de ventas
+export const salesAchievements = pgTable("sales_achievements", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  targetId: integer("target_id").references(() => salesTargets.id),
+  period: text("period").notNull(), // monthly, quarterly, yearly
+  year: integer("year").notNull(),
+  month: integer("month"), // null for quarterly/yearly
+  quarter: integer("quarter"), // null for monthly/yearly
+  achievedAmount: decimal("achieved_amount", { precision: 12, scale: 2 }).notNull().default('0'),
+  achievedSalesCount: integer("achieved_sales_count").notNull().default(0),
+  completionPercentage: decimal("completion_percentage", { precision: 5, scale: 2 }),
+  ranking: integer("ranking"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Sales commissions table - comisiones de ventas
+export const salesCommissions = pgTable("sales_commissions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  saleId: integer("sale_id").references(() => sales.id).notNull(),
+  commissionType: text("commission_type").notNull(), // fixed, percentage
+  commissionRate: decimal("commission_rate", { precision: 5, scale: 2 }), // percentage
+  commissionAmount: decimal("commission_amount", { precision: 10, scale: 2 }).notNull(),
+  status: text("status").notNull().default('pending'), // pending, paid, cancelled
+  paidAt: timestamp("paid_at"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   clients: many(clients),
@@ -153,6 +200,9 @@ export const usersRelations = relations(users, ({ many }) => ({
   documents: many(documents),
   reminders: many(reminders),
   activityLogs: many(activityLogs),
+  salesTargets: many(salesTargets),
+  salesAchievements: many(salesAchievements),
+  salesCommissions: many(salesCommissions),
 }));
 
 export const clientsRelations = relations(clients, ({ one, many }) => ({
@@ -247,6 +297,36 @@ export const activityLogsRelations = relations(activityLogs, ({ one }) => ({
   }),
 }));
 
+export const salesTargetsRelations = relations(salesTargets, ({ one, many }) => ({
+  user: one(users, {
+    fields: [salesTargets.userId],
+    references: [users.id],
+  }),
+  achievements: many(salesAchievements),
+}));
+
+export const salesAchievementsRelations = relations(salesAchievements, ({ one }) => ({
+  user: one(users, {
+    fields: [salesAchievements.userId],
+    references: [users.id],
+  }),
+  target: one(salesTargets, {
+    fields: [salesAchievements.targetId],
+    references: [salesTargets.id],
+  }),
+}));
+
+export const salesCommissionsRelations = relations(salesCommissions, ({ one }) => ({
+  user: one(users, {
+    fields: [salesCommissions.userId],
+    references: [users.id],
+  }),
+  sale: one(sales, {
+    fields: [salesCommissions.saleId],
+    references: [sales.id],
+  }),
+}));
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
@@ -302,6 +382,23 @@ export const insertActivityLogSchema = createInsertSchema(activityLogs).omit({
   createdAt: true,
 });
 
+export const insertSalesTargetSchema = createInsertSchema(salesTargets).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertSalesAchievementSchema = createInsertSchema(salesAchievements).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertSalesCommissionSchema = createInsertSchema(salesCommissions).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -323,3 +420,9 @@ export type Reminder = typeof reminders.$inferSelect;
 export type InsertReminder = z.infer<typeof insertReminderSchema>;
 export type ActivityLog = typeof activityLogs.$inferSelect;
 export type InsertActivityLog = z.infer<typeof insertActivityLogSchema>;
+export type SalesTarget = typeof salesTargets.$inferSelect;
+export type InsertSalesTarget = z.infer<typeof insertSalesTargetSchema>;
+export type SalesAchievement = typeof salesAchievements.$inferSelect;
+export type InsertSalesAchievement = z.infer<typeof insertSalesAchievementSchema>;
+export type SalesCommission = typeof salesCommissions.$inferSelect;
+export type InsertSalesCommission = z.infer<typeof insertSalesCommissionSchema>;

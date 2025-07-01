@@ -1,9 +1,11 @@
 import {
   users, clients, products, sales, payments, paymentPlans, itineraries, documents, reminders, activityLogs,
+  salesTargets, salesAchievements, salesCommissions,
   type User, type InsertUser, type Client, type InsertClient, type Product, type InsertProduct,
   type Sale, type InsertSale, type Payment, type InsertPayment, type PaymentPlan, type InsertPaymentPlan,
   type Itinerary, type InsertItinerary, type Document, type InsertDocument, type Reminder, type InsertReminder,
-  type ActivityLog, type InsertActivityLog
+  type ActivityLog, type InsertActivityLog, type SalesTarget, type InsertSalesTarget,
+  type SalesAchievement, type InsertSalesAchievement, type SalesCommission, type InsertSalesCommission
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, gte, lte, sum, count, sql } from "drizzle-orm";
