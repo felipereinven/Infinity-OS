@@ -324,6 +324,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Sales Targets endpoints - Gestión de metas de venta
+  app.get("/api/sales-targets", async (req, res) => {
+    try {
+      const userId = req.query.userId ? parseInt(req.query.userId as string) : undefined;
+      const targets = await storage.getSalesTargets(userId);
+      res.json(targets);
+    } catch (error) {
+      console.error("Error fetching sales targets:", error);
+      res.status(500).json({ message: "Failed to fetch sales targets" });
+    }
+  });
+
+  app.post("/api/sales-targets", async (req, res) => {
+    try {
+      const validatedData = insertSalesTargetSchema.parse(req.body);
+      const target = await storage.createSalesTarget(validatedData);
+      res.status(201).json(target);
+    } catch (error) {
+      console.error("Error creating sales target:", error);
+      res.status(500).json({ message: "Failed to create sales target" });
+    }
+  });
+
+  // Sales Achievements endpoints - Logros de venta
+  app.get("/api/sales-achievements", async (req, res) => {
+    try {
+      const userId = req.query.userId ? parseInt(req.query.userId as string) : undefined;
+      const achievements = await storage.getSalesAchievements(userId);
+      res.json(achievements);
+    } catch (error) {
+      console.error("Error fetching sales achievements:", error);
+      res.status(500).json({ message: "Failed to fetch sales achievements" });
+    }
+  });
+
+  // Sales Ranking endpoint - Ranking de asesores
+  app.get("/api/sales-ranking", async (req, res) => {
+    try {
+      const period = req.query.period as 'monthly' | 'quarterly' | 'yearly';
+      const year = parseInt(req.query.year as string);
+      const month = req.query.month ? parseInt(req.query.month as string) : undefined;
+      const quarter = req.query.quarter ? parseInt(req.query.quarter as string) : undefined;
+      
+      const ranking = await storage.getSalesRanking(period, year, month, quarter);
+      res.json(ranking);
+    } catch (error) {
+      console.error("Error fetching sales ranking:", error);
+      res.status(500).json({ message: "Failed to fetch sales ranking" });
+    }
+  });
+
+  // User Sales Stats endpoint - Estadísticas individuales de asesor
+  app.get("/api/users/:id/sales-stats", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      const year = parseInt(req.query.year as string);
+      const month = req.query.month ? parseInt(req.query.month as string) : undefined;
+      
+      const stats = await storage.getUserSalesStats(userId, year, month);
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching user sales stats:", error);
+      res.status(500).json({ message: "Failed to fetch user sales stats" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

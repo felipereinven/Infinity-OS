@@ -12,6 +12,7 @@ import Itineraries from "@/pages/Itineraries";
 import Reminders from "@/pages/Reminders";
 import Documents from "@/pages/Documents";
 import Reports from "@/pages/Reports";
+import SalesAdvisors from "@/pages/SalesAdvisors";
 import NotFound from "@/pages/not-found";
 
 function Router() {
