@@ -75,7 +75,7 @@ export default function Payments() {
       key: "amount",
       title: "Monto",
       render: (value: string) => (
-        <div className="font-medium text-gray-900">{formatCurrency(value)}</div>
+        <div className="font-medium text-gray-900 dark:text-gray-100">{formatCurrency(value)}</div>
       ),
       sortable: true,
     },
@@ -97,8 +97,8 @@ export default function Payments() {
         <div>
           {payment.sale ? (
             <>
-              <div className="font-medium text-gray-900">{payment.sale.productName}</div>
-              <div className="text-sm text-gray-500">
+              <div className="font-medium text-gray-900 dark:text-gray-100">{payment.sale.productName}</div>
+              <div className="text-sm text-gray-500 dark:text-gray-300">
                 {payment.sale.client && formatFullName(payment.sale.client.firstName, payment.sale.client.lastName)}
               </div>
             </>
@@ -112,7 +112,7 @@ export default function Payments() {
       key: "notes",
       title: "Notas",
       render: (value: string) => value ? (
-        <span className="text-sm text-gray-600">{value.substring(0, 50)}{value.length > 50 ? "..." : ""}</span>
+        <span className="text-sm text-gray-600 dark:text-gray-300">{value.substring(0, 50)}{value.length > 50 ? "..." : ""}</span>
       ) : "-",
     },
   ];
@@ -138,10 +138,10 @@ export default function Payments() {
         {/* Page header */}
         <div className="md:flex md:items-center md:justify-between mb-8">
           <div className="flex-1 min-w-0">
-            <h2 className="text-2xl font-bold leading-7 text-gray-900 sm:text-3xl sm:truncate">
+            <h2 className="text-2xl font-bold leading-7 text-gray-900 dark:text-gray-100 sm:text-3xl sm:truncate">
               Cobros y Pagos
             </h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
               Gestiona todos los pagos recibidos de los clientes
             </p>
           </div>

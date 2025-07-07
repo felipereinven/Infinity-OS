@@ -107,12 +107,12 @@ export default function DataTable<T extends { id: number }>({
   };
 
   return (
-    <Card className="bg-white border border-gray-200">
-      <CardHeader className="px-6 py-4 border-b border-gray-200">
+    <Card className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+      <CardHeader className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-medium text-gray-900">{title}</h3>
+          <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">{title}</h3>
           {onAdd && (
-            <Button onClick={onAdd} className="bg-primary-500 hover:bg-primary-600">
+            <Button onClick={onAdd} className="bg-primary-500 hover:bg-primary-600 text-white">
               {addButtonText}
             </Button>
           )}
@@ -159,12 +159,12 @@ export default function DataTable<T extends { id: number }>({
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
-              <TableRow className="bg-gray-50">
+              <TableRow className="bg-gray-50 dark:bg-gray-800">
                 {columns.map((column) => (
                   <TableHead
                     key={column.key as string}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${
-                      column.sortable ? "cursor-pointer hover:bg-gray-100" : ""
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider ${
+                      column.sortable ? "cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700" : ""
                     }`}
                     onClick={() => column.sortable && handleSort(column.key as string)}
                   >
@@ -179,7 +179,7 @@ export default function DataTable<T extends { id: number }>({
                   </TableHead>
                 ))}
                 {actions.length > 0 && (
-                  <TableHead className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <TableHead className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                     Acciones
                   </TableHead>
                 )}
@@ -188,21 +188,21 @@ export default function DataTable<T extends { id: number }>({
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={columns.length + (actions.length > 0 ? 1 : 0)} className="text-center py-8">
+                  <TableCell colSpan={columns.length + (actions.length > 0 ? 1 : 0)} className="text-center py-8 text-gray-500 dark:text-gray-400">
                     Cargando...
                   </TableCell>
                 </TableRow>
               ) : sortedData.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={columns.length + (actions.length > 0 ? 1 : 0)} className="text-center py-8 text-gray-500">
+                  <TableCell colSpan={columns.length + (actions.length > 0 ? 1 : 0)} className="text-center py-8 text-gray-500 dark:text-gray-400">
                     No se encontraron resultados
                   </TableCell>
                 </TableRow>
               ) : (
                 sortedData.map((item) => (
-                  <TableRow key={item.id} className="hover:bg-gray-50">
+                  <TableRow key={item.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
                     {columns.map((column) => (
-                      <TableCell key={`${item.id}-${column.key as string}`} className="px-6 py-4">
+                      <TableCell key={`${item.id}-${column.key as string}`} className="px-6 py-4 text-gray-900 dark:text-gray-100">
                         {column.render
                           ? column.render(getValue(item, column.key as string), item)
                           : getValue(item, column.key as string)}
@@ -212,11 +212,11 @@ export default function DataTable<T extends { id: number }>({
                       <TableCell className="px-6 py-4 text-right">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="sm">
+                            <Button variant="ghost" size="sm" className="text-gray-600 dark:text-gray-300">
                               <MoreHorizontal className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
+                          <DropdownMenuContent align="end" className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                             {actions.map((action, index) => (
                               <DropdownMenuItem
                                 key={index}

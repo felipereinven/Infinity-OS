@@ -98,10 +98,10 @@ export default function Itineraries() {
         {/* Page header */}
         <div className="md:flex md:items-center md:justify-between mb-8">
           <div className="flex-1 min-w-0">
-            <h2 className="text-2xl font-bold leading-7 text-gray-900 sm:text-3xl sm:truncate">
+            <h2 className="text-2xl font-bold leading-7 text-gray-900 dark:text-gray-100 sm:text-3xl sm:truncate">
               Itinerarios
             </h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
               Gestiona los itinerarios y planes de viaje de los clientes
             </p>
           </div>
@@ -185,12 +185,12 @@ export default function Itineraries() {
         {/* Itineraries Grid */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {itineraries.map((itinerary) => (
-            <Card key={itinerary.id} className="hover:shadow-md transition-shadow">
+            <Card key={itinerary.id} className="hover:shadow-md transition-shadow bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
               <CardHeader>
                 <div className="flex items-start justify-between">
                   <div>
-                    <CardTitle className="text-lg">{itinerary.title}</CardTitle>
-                    <p className="text-sm text-gray-600 mt-1">
+                    <CardTitle className="text-lg text-gray-900 dark:text-gray-100">{itinerary.title}</CardTitle>
+                    <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
                       {formatFullName(itinerary.client.firstName, itinerary.client.lastName)}
                     </p>
                   </div>
@@ -205,7 +205,7 @@ export default function Itineraries() {
                   <div className="flex items-center space-x-4">
                     <div className="flex items-center space-x-2">
                       <Calendar className="h-4 w-4 text-gray-400" />
-                      <span className="text-sm text-gray-600">
+                      <span className="text-sm text-gray-600 dark:text-gray-300">
                         {formatDate(itinerary.startDate)} - {formatDate(itinerary.endDate)}
                       </span>
                     </div>
@@ -213,7 +213,7 @@ export default function Itineraries() {
 
                   {/* Destinations */}
                   <div>
-                    <h4 className="text-sm font-medium text-gray-900 mb-2">Destinos</h4>
+                    <h4 className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-2">Destinos</h4>
                     <div className="flex flex-wrap gap-1">
                       {itinerary.details.destinations.map((destination, index) => (
                         <Badge key={index} variant="outline" className="text-xs">
@@ -225,8 +225,8 @@ export default function Itineraries() {
 
                   {/* Hotels */}
                   <div>
-                    <h4 className="text-sm font-medium text-gray-900 mb-2">Alojamiento</h4>
-                    <ul className="text-sm text-gray-600 space-y-1">
+                    <h4 className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-2">Alojamiento</h4>
+                    <ul className="text-sm text-gray-600 dark:text-gray-300 space-y-1">
                       {itinerary.details.hotels.slice(0, 2).map((hotel, index) => (
                         <li key={index} className="flex items-center space-x-2">
                           <div className="w-1 h-1 bg-gray-400 rounded-full"></div>
@@ -243,7 +243,7 @@ export default function Itineraries() {
 
                   {/* Activities */}
                   <div>
-                    <h4 className="text-sm font-medium text-gray-900 mb-2">Actividades</h4>
+                    <h4 className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-2">Actividades</h4>
                     <div className="flex flex-wrap gap-1">
                       {itinerary.details.activities.slice(0, 3).map((activity, index) => (
                         <Badge key={index} variant="secondary" className="text-xs">

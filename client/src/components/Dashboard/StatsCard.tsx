@@ -27,7 +27,7 @@ export default function StatsCard({
     : "text-gray-500";
 
   return (
-    <Card className="bg-white overflow-hidden border border-gray-200">
+    <Card className="bg-white dark:bg-gray-800 overflow-hidden border border-gray-200 dark:border-gray-700">
       <CardContent className="p-5">
         <div className="flex items-center">
           <div className="flex-shrink-0">
@@ -37,15 +37,15 @@ export default function StatsCard({
           </div>
           <div className="ml-5 w-0 flex-1">
             <dl>
-              <dt className="text-sm font-medium text-gray-500 truncate">{title}</dt>
-              <dd className="text-lg font-semibold text-gray-900">{value}</dd>
+              <dt className="text-sm font-medium text-gray-500 dark:text-gray-300 truncate">{title}</dt>
+              <dd className="text-lg font-semibold text-gray-900 dark:text-gray-100">{value}</dd>
             </dl>
           </div>
         </div>
         <div className="mt-3">
           <div className="flex items-center text-sm">
             <span className={`font-medium ${changeColorClass}`}>{change}</span>
-            <span className="text-gray-500 ml-2">vs mes anterior</span>
+            <span className="text-gray-500 dark:text-gray-400 ml-2">vs mes anterior</span>
           </div>
         </div>
       </CardContent>
