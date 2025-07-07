@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
-import { useCurrentUser, useUpdateCurrentUser } from "@/hooks/useCurrentUser";
+import { useCurrentUser, useUpdateUser } from "@/hooks/useCurrentUser";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -20,7 +20,7 @@ interface SettingsPanelProps {
 export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
   const { toast } = useToast();
   const { data: currentUser, isLoading } = useCurrentUser();
-  const updateUserMutation = useUpdateCurrentUser();
+  const updateUserMutation = useUpdateUser();
   const queryClient = useQueryClient();
   
   // Estados para los datos del usuario - inicializado con datos reales
@@ -63,12 +63,22 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
 
   const handleSaveUserInfo = async () => {
     try {
+      console.log("Saving user info:", userInfo);
+      console.log("Current user:", currentUser);
+      
+      if (!currentUser?.id) {
+        throw new Error("No current user found");
+      }
+
       await updateUserMutation.mutateAsync({
-        firstName: userInfo.firstName,
-        lastName: userInfo.lastName,
-        email: userInfo.email,
-        avatar: userInfo.avatar,
-        role: userInfo.position,
+        userId: currentUser.id,
+        userData: {
+          firstName: userInfo.firstName,
+          lastName: userInfo.lastName,
+          email: userInfo.email,
+          avatar: userInfo.avatar,
+          role: userInfo.position,
+        }
       });
       
       toast({
@@ -76,9 +86,10 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
         description: "Los datos del usuario han sido guardados correctamente.",
       });
     } catch (error) {
+      console.error("Error updating user:", error);
       toast({
         title: "Error",
-        description: "No se pudo actualizar la información del usuario.",
+        description: `No se pudo actualizar la información del usuario: ${error instanceof Error ? error.message : 'Error desconocido'}`,
         variant: "destructive",
       });
     }

@@ -8,12 +8,12 @@ export function useCurrentUser() {
   });
 }
 
-export function useUpdateCurrentUser() {
+export function useUpdateUser() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (userData: Partial<User>) => {
-      const response = await apiRequest("PUT", "/api/user/4", userData);
+    mutationFn: async ({ userId, userData }: { userId: number; userData: Partial<User> }) => {
+      const response = await apiRequest("PUT", `/api/user/${userId}`, userData);
       return response.json();
     },
     onSuccess: () => {
