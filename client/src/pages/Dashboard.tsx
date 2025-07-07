@@ -30,7 +30,7 @@ export default function Dashboard() {
             <h2 className="text-2xl font-bold leading-7 text-gray-900 dark:text-gray-100 sm:text-3xl sm:truncate">
               Dashboard
             </h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
               Resumen de actividades y métricas de la agencia
             </p>
           </div>

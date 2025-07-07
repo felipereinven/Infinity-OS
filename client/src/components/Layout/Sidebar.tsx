@@ -14,7 +14,7 @@ import {
   Shield
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
+
 import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -129,7 +129,6 @@ export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen, setIsSe
                     </p>
                   </div>
                   <div className="ml-auto flex space-x-1">
-                    <ThemeToggle />
                     <Link href="/admin" className="p-1 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 dark:text-gray-300 dark:hover:text-gray-200 dark:hover:bg-gray-800 transition-colors" title="Administración del Sistema">
                       <Shield className="h-5 w-5" />
                     </Link>

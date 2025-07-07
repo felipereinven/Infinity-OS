@@ -16,7 +16,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
 
   return (
-    <div className="flex h-screen bg-gray-50">
+    <div className="flex h-screen bg-gray-50 dark:bg-gray-900">
       <Sidebar 
         isMobileMenuOpen={isMobileMenuOpen} 
         setIsMobileMenuOpen={setIsMobileMenuOpen}
@@ -30,7 +30,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
           setIsMobileMenuOpen={setIsMobileMenuOpen}
         />
         
-        <main className="flex-1 overflow-y-auto bg-slate-50">
+        <main className="flex-1 overflow-y-auto bg-slate-50 dark:bg-gray-900">
           {children}
         </main>
       </div>
