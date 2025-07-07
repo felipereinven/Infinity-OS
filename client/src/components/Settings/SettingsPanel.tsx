@@ -214,9 +214,14 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                       <div className="flex items-center space-x-6">
                     <div className="relative">
                       <Avatar className="w-24 h-24">
-                        <AvatarImage src={userInfo.avatar} alt="Avatar" />
-                        <AvatarFallback>
-                          {userInfo.firstName.charAt(0)}{userInfo.lastName.charAt(0) || "U"}
+                        <AvatarImage 
+                          src={userInfo.avatar || currentUser?.avatar} 
+                          alt="Avatar" 
+                          className="object-cover"
+                        />
+                        <AvatarFallback className="bg-primary-100 text-primary-600 text-xl font-semibold">
+                          {(userInfo.firstName || currentUser?.firstName || "U").charAt(0)}
+                          {(userInfo.lastName || currentUser?.lastName || "").charAt(0)}
                         </AvatarFallback>
                       </Avatar>
                       <button

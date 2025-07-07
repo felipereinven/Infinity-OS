@@ -101,8 +101,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Optimize image for avatar use
           const optimizedPath = await optimizeImage(req.file.path);
           
-          // Create avatar URL for the user
-          const avatarUrl = `/api/files/avatars/${req.file.filename}`;
+          // Get the optimized filename (it adds _optimized suffix)
+          const optimizedFilename = path.basename(optimizedPath);
+          
+          // Create avatar URL for the user using the optimized filename
+          const avatarUrl = `/api/files/avatars/${optimizedFilename}`;
           
           // Update user with new avatar URL
           const user = await storage.updateUser(userId, { avatar: avatarUrl });

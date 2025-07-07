@@ -13,6 +13,7 @@ import {
   Trophy,
   Shield
 } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -106,11 +107,17 @@ export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen, setIsSe
               ) : (
                 <>
                   <div>
-                    <img 
-                      className="inline-block h-9 w-9 rounded-full object-cover" 
-                      src={currentUser?.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=150&h=150"} 
-                      alt={`${currentUser?.firstName || 'Usuario'} ${currentUser?.lastName || 'administrador'}`} 
-                    />
+                    <Avatar className="h-9 w-9">
+                      <AvatarImage 
+                        src={currentUser?.avatar} 
+                        alt={`${currentUser?.firstName || 'Usuario'} ${currentUser?.lastName || 'administrador'}`}
+                        className="object-cover"
+                      />
+                      <AvatarFallback className="bg-primary-100 text-primary-600 font-semibold text-sm">
+                        {(currentUser?.firstName || 'U').charAt(0)}
+                        {(currentUser?.lastName || '').charAt(0)}
+                      </AvatarFallback>
+                    </Avatar>
                   </div>
                   <div className="ml-3 flex-1">
                     <p className="text-sm font-medium text-gray-700">
