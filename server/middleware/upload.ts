@@ -9,8 +9,9 @@ const uploadsDir = path.join(process.cwd(), "uploads");
 const imagesDir = path.join(uploadsDir, "images");
 const documentsDir = path.join(uploadsDir, "documents");
 const thumbnailsDir = path.join(uploadsDir, "thumbnails");
+const avatarsDir = path.join(uploadsDir, "avatars");
 
-[uploadsDir, imagesDir, documentsDir, thumbnailsDir].forEach(dir => {
+[uploadsDir, imagesDir, documentsDir, thumbnailsDir, avatarsDir].forEach(dir => {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }

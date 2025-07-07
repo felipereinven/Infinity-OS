@@ -10,6 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
 import { useCurrentUser, useUpdateCurrentUser } from "@/hooks/useCurrentUser";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 interface SettingsPanelProps {
   isOpen: boolean;
@@ -20,6 +21,7 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
   const { toast } = useToast();
   const { data: currentUser, isLoading } = useCurrentUser();
   const updateUserMutation = useUpdateCurrentUser();
+  const queryClient = useQueryClient();
   
   // Estados para los datos del usuario - inicializado con datos reales
   const [userInfo, setUserInfo] = useState({
@@ -50,9 +52,6 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
     newPassword: "",
     confirmPassword: ""
   });
-
-  const [showAvatarCrop, setShowAvatarCrop] = useState(false);
-  const [selectedImage, setSelectedImage] = useState<File | null>(null);
 
   const handleUserInfoChange = (field: string, value: string) => {
     setUserInfo(prev => ({ ...prev, [field]: value }));
@@ -117,27 +116,51 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
     });
   };
 
-  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file) {
-      setSelectedImage(file);
-      setShowAvatarCrop(true);
+    if (!file) return;
+    
+    if (!currentUser) {
+      toast({
+        title: "Error",
+        description: "Usuario no encontrado.",
+        variant: "destructive",
+      });
+      return;
     }
-  };
 
-  const handleAvatarSave = () => {
-    if (selectedImage) {
-      // Aquí se implementaría la lógica para subir y procesar la imagen
-      const imageUrl = URL.createObjectURL(selectedImage);
-      setUserInfo(prev => ({ ...prev, avatar: imageUrl }));
+    try {
+      const formData = new FormData();
+      formData.append('avatar', file);
+
+      const response = await fetch(`/api/user/${currentUser.id}/avatar`, {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to upload avatar');
+      }
+
+      const data = await response.json();
+      
+      // Update local state with new avatar URL
+      setUserInfo(prev => ({ ...prev, avatar: data.avatarUrl }));
+      
+      // Invalidate the current user query to refresh the data
+      queryClient.invalidateQueries({ queryKey: ['/api/user/current'] });
       
       toast({
-        title: "Avatar actualizado",
-        description: "Tu foto de perfil ha sido actualizada correctamente.",
+        title: "Imagen actualizada",
+        description: "La foto de perfil ha sido actualizada correctamente.",
       });
-      
-      setShowAvatarCrop(false);
-      setSelectedImage(null);
+    } catch (error) {
+      console.error('Error uploading avatar:', error);
+      toast({
+        title: "Error",
+        description: "No se pudo actualizar la imagen de perfil.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -378,35 +401,6 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
               </Card>
             </TabsContent>
           </Tabs>
-        </DialogContent>
-      </Dialog>
-
-      {/* Avatar Crop Modal */}
-      <Dialog open={showAvatarCrop} onOpenChange={setShowAvatarCrop}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Ajustar Foto de Perfil</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            {selectedImage && (
-              <div className="flex justify-center">
-                <img 
-                  src={URL.createObjectURL(selectedImage)} 
-                  alt="Preview" 
-                  className="w-48 h-48 object-cover rounded-full border-4 border-gray-200"
-                />
-              </div>
-            )}
-            <div className="flex space-x-2">
-              <Button onClick={handleAvatarSave} className="flex-1">
-                <Save className="h-4 w-4 mr-2" />
-                Guardar
-              </Button>
-              <Button variant="outline" onClick={() => setShowAvatarCrop(false)} className="flex-1">
-                Cancelar
-              </Button>
-            </div>
-          </div>
         </DialogContent>
       </Dialog>
     </>

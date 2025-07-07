@@ -9,6 +9,7 @@ import { createDatabaseBackup, createDataExport, cleanupOldBackups } from "./uti
 import { validateDataIntegrity, cleanupOldData } from "./utils/dbOptimization";
 import path from "path";
 import fs from "fs";
+import multer from "multer";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // User endpoints
@@ -50,6 +51,75 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating user:", error);
       res.status(500).json({ message: "Failed to update user" });
+    }
+  });
+
+  // User profile image upload endpoint with optimized storage
+  app.post("/api/user/:id/avatar", async (req, res) => {
+    try {
+      // Custom multer configuration for avatars
+      const avatarStorage = multer.diskStorage({
+        destination: (req, file, cb) => {
+          const avatarsDir = path.join(process.cwd(), "uploads", "avatars");
+          cb(null, avatarsDir);
+        },
+        filename: (req, file, cb) => {
+          const userId = req.params.id;
+          const extension = path.extname(file.originalname);
+          cb(null, `user-${userId}-${Date.now()}${extension}`);
+        }
+      });
+
+      const avatarUpload = multer({ 
+        storage: avatarStorage,
+        limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit for avatars
+        fileFilter: (req, file, cb) => {
+          const allowedTypes = /jpeg|jpg|png|gif|webp/;
+          const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
+          const mimetype = allowedTypes.test(file.mimetype);
+          
+          if (mimetype && extname) {
+            return cb(null, true);
+          } else {
+            cb(new Error('Only image files are allowed for avatars'));
+          }
+        }
+      }).single('avatar');
+
+      avatarUpload(req, res, async (err) => {
+        if (err) {
+          return res.status(400).json({ message: err.message });
+        }
+
+        if (!req.file) {
+          return res.status(400).json({ message: "No file uploaded" });
+        }
+
+        const userId = parseInt(req.params.id);
+        
+        try {
+          // Optimize image for avatar use
+          const optimizedPath = await optimizeImage(req.file.path);
+          
+          // Create avatar URL for the user
+          const avatarUrl = `/api/files/avatars/${req.file.filename}`;
+          
+          // Update user with new avatar URL
+          const user = await storage.updateUser(userId, { avatar: avatarUrl });
+          
+          res.json({ 
+            message: "Avatar uploaded successfully",
+            avatarUrl: avatarUrl,
+            user: user 
+          });
+        } catch (error) {
+          console.error("Error processing avatar:", error);
+          res.status(500).json({ message: "Failed to process avatar" });
+        }
+      });
+    } catch (error) {
+      console.error("Error uploading avatar:", error);
+      res.status(500).json({ message: "Failed to upload avatar" });
     }
   });
 
@@ -308,6 +378,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           break;
         case 'thumbnails':
           filePath = path.join(process.cwd(), 'uploads', 'thumbnails', filename);
+          break;
+        case 'avatars':
+          filePath = path.join(process.cwd(), 'uploads', 'avatars', filename);
           break;
         default:
           return res.status(400).json({ message: "Invalid file type" });
