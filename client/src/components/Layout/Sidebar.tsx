@@ -10,7 +10,8 @@ import {
   BarChart3,
   Globe,
   Settings,
-  Trophy
+  Trophy,
+  Shield
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
@@ -120,12 +121,13 @@ export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen, setIsSe
                     </p>
                   </div>
                   <div className="ml-auto flex space-x-1">
-                    <Link href="/admin" className="p-1 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 transition-colors">
-                      <Settings className="h-5 w-5" />
+                    <Link href="/admin" className="p-1 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 transition-colors" title="Administración del Sistema">
+                      <Shield className="h-5 w-5" />
                     </Link>
                     <button 
                       className="p-1 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 transition-colors"
                       onClick={() => setIsSettingsPanelOpen(true)}
+                      title="Configuración Personal"
                     >
                       <Settings className="h-5 w-5" />
                     </button>

@@ -147,6 +147,7 @@ Changelog:
 - January 08, 2025. Sistema renombrado a "Infinity TravelOS" y asistente AI a "Infinity AI"
 - January 08, 2025. Icono del sistema actualizado con Globe animado para representar viajes globales infinitos
 - January 08, 2025. Corregido error DOM en componente RecentSales (elementos <a> anidados)
+- January 08, 2025. Corregido iconos duplicados en sidebar (administración con escudo, configuración con settings)
 - January 08, 2025. Sistema de almacenamiento optimizado implementado:
   • Almacenamiento de imágenes con compresión automática usando Sharp
   • Generación automática de thumbnails para imágenes
