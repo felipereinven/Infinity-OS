@@ -137,3 +137,5 @@ Changelog:
 - June 30, 2025. Initial setup
 - June 30, 2025. Sistema renombrado a "COSMOS CRM" y asistente AI a "COSMOS AI"
 - January 08, 2025. Sistema renombrado a "Infinity TravelOS" y asistente AI a "Infinity AI"
+- January 08, 2025. Icono del sistema actualizado con Globe animado para representar viajes globales infinitos
+- January 08, 2025. Corregido error DOM en componente RecentSales (elementos <a> anidados)
