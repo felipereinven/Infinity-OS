@@ -1,8 +1,8 @@
-# COSMOS CRM - Travel Agency Management System
+# Infinity TravelOS - Travel Agency Operating System
 
 ## Overview
 
-COSMOS CRM is a specialized Customer Relationship Management system designed exclusively for travel agencies. The application provides comprehensive client management, sales tracking, payment processing, itinerary management, and automated reminder systems with an integrated AI assistant (COSMOS AI) for quick data queries and intelligent insights.
+Infinity TravelOS is a comprehensive Operating System designed exclusively for travel agencies. The application provides complete client management, sales tracking, payment processing, itinerary management, and automated reminder systems with an integrated AI assistant (Infinity AI) for quick data queries and intelligent insights.
 
 ## System Architecture
 
@@ -136,3 +136,4 @@ Preferred communication style: Simple, everyday language.
 Changelog:
 - June 30, 2025. Initial setup
 - June 30, 2025. Sistema renombrado a "COSMOS CRM" y asistente AI a "COSMOS AI"
+- January 08, 2025. Sistema renombrado a "Infinity TravelOS" y asistente AI a "Infinity AI"

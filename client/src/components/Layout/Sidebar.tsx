@@ -8,7 +8,7 @@ import {
   Bell, 
   FileText, 
   BarChart3,
-  Plane,
+  Globe,
   Settings,
   Trophy
 } from "lucide-react";
@@ -56,8 +56,11 @@ export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen, setIsSe
         <div className="flex flex-col h-full">
           {/* Logo */}
           <div className="flex items-center flex-shrink-0 px-4 py-5">
-            <Plane className="w-8 h-8 text-primary-500 mr-3" />
-            <h1 className="text-xl font-bold text-gray-900">COSMOS CRM</h1>
+            <div className="relative w-8 h-8 mr-3">
+              <Globe className="w-8 h-8 text-primary-500" />
+              <div className="absolute -top-1 -right-1 w-3 h-3 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full animate-pulse"></div>
+            </div>
+            <h1 className="text-xl font-bold text-gray-900">Infinity TravelOS</h1>
           </div>
 
           {/* Navigation */}

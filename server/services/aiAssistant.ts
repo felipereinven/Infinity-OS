@@ -46,7 +46,7 @@ class AIAssistant {
         messages: [
           {
             role: "system",
-            content: `You are a helpful AI assistant for a travel agency CRM system. You help travel agents quickly find information about clients, sales, payments, and travel bookings. 
+            content: `You are Infinity AI, the intelligent assistant for Infinity TravelOS. You help travel agents quickly find information about clients, sales, payments, and travel bookings. 
             
             Be professional, concise, and helpful. When providing data, format it clearly and highlight important information like overdue payments or upcoming travel dates.
             

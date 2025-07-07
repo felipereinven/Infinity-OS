@@ -25,7 +25,7 @@ class EmailService {
   async sendEmail(options: EmailOptions): Promise<boolean> {
     try {
       await this.transporter.sendMail({
-        from: process.env.SMTP_FROM || process.env.EMAIL_FROM || "noreply@cosmoscrm.com",
+        from: process.env.SMTP_FROM || process.env.EMAIL_FROM || "noreply@infinity-travelos.com",
         to: options.to,
         subject: options.subject,
         html: options.html,
@@ -46,13 +46,13 @@ class EmailService {
         <p>Le recordamos que tiene un pago pendiente por <strong>$${amount}</strong> con vencimiento el <strong>${dueDate}</strong>.</p>
         <p>Por favor, póngase en contacto con nosotros para coordinar el pago.</p>
         <p>Gracias por confiar en nuestros servicios.</p>
-        <p>Atentamente,<br>Equipo de COSMOS CRM</p>
+        <p>Atentamente,<br>Equipo de Infinity TravelOS</p>
       </div>
     `;
 
     return await this.sendEmail({
       to: clientEmail,
-      subject: "Recordatorio de Pago - COSMOS CRM",
+      subject: "Recordatorio de Pago - Infinity TravelOS",
       html,
       text: `Estimado/a ${clientName}, le recordamos que tiene un pago pendiente por $${amount} con vencimiento el ${dueDate}.`,
     });
@@ -71,13 +71,13 @@ class EmailService {
           <li>Llevar los documentos de viaje</li>
         </ul>
         <p>¡Que tengan un excelente viaje!</p>
-        <p>Atentamente,<br>Equipo de COSMOS CRM</p>
+        <p>Atentamente,<br>Equipo de Infinity TravelOS</p>
       </div>
     `;
 
     return await this.sendEmail({
       to: clientEmail,
-      subject: "Recordatorio de Viaje - COSMOS CRM",
+      subject: "Recordatorio de Viaje - Infinity TravelOS",
       html,
       text: `Estimado/a ${clientName}, le recordamos que su viaje a ${destination} está programado para el ${travelDate}.`,
     });
