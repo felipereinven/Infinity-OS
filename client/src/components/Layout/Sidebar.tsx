@@ -119,7 +119,10 @@ export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen, setIsSe
                       {currentUser?.role || 'Administrador'}
                     </p>
                   </div>
-                  <div className="ml-auto">
+                  <div className="ml-auto flex space-x-1">
+                    <Link href="/admin" className="p-1 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 transition-colors">
+                      <Settings className="h-5 w-5" />
+                    </Link>
                     <button 
                       className="p-1 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 transition-colors"
                       onClick={() => setIsSettingsPanelOpen(true)}

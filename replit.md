@@ -59,11 +59,12 @@ Infinity TravelOS is a comprehensive Operating System designed exclusively for t
 - Customizable reminder templates
 
 ### Document Management
-- Secure file upload and storage
+- Secure file upload and storage with optimized directory structure
+- Automatic image optimization and thumbnail generation
 - Document categorization (receipts, invoices, tickets, passports)
 - Client and sale association
 - File type validation and size limits
-- Download and viewing capabilities
+- Download and viewing capabilities with cache optimization
 
 ### AI Assistant Integration
 - Natural language query processing
@@ -91,11 +92,18 @@ Infinity TravelOS is a comprehensive Operating System designed exclusively for t
 
 ### Backend Dependencies
 - **Database**: Drizzle ORM, @neondatabase/serverless
-- **Server**: Express.js, Node.js types
-- **File Processing**: Multer for uploads
+- **Server**: Express.js, Node.js types, compression
+- **File Processing**: Multer for uploads, Sharp for image optimization
 - **AI Services**: OpenAI SDK
 - **Email**: Nodemailer for notifications
-- **Utilities**: date-fns for date manipulation
+- **Utilities**: date-fns for date manipulation, UUID for unique IDs
+
+### Performance Optimizations
+- **Compression**: Gzip compression enabled for responses > 1KB
+- **Image Processing**: Sharp for automatic image optimization and thumbnail generation
+- **Database**: Optimized indexes for frequently queried columns
+- **Caching**: ETags and cache headers for static file serving
+- **Backup System**: Automated backups every 6 hours with cleanup of old files
 
 ### Development Tools
 - **Build**: Vite, esbuild for production builds
@@ -139,3 +147,12 @@ Changelog:
 - January 08, 2025. Sistema renombrado a "Infinity TravelOS" y asistente AI a "Infinity AI"
 - January 08, 2025. Icono del sistema actualizado con Globe animado para representar viajes globales infinitos
 - January 08, 2025. Corregido error DOM en componente RecentSales (elementos <a> anidados)
+- January 08, 2025. Sistema de almacenamiento optimizado implementado:
+  • Almacenamiento de imágenes con compresión automática usando Sharp
+  • Generación automática de thumbnails para imágenes
+  • Separación de archivos por tipo (imágenes/documentos)
+  • Sistema de cache con ETags y headers optimizados
+  • Compresión Gzip habilitada para mejor rendimiento
+  • Índices de base de datos optimizados para consultas frecuentes
+  • Sistema de backup automático cada 6 horas
+  • Panel de administración del sistema agregado (/admin)

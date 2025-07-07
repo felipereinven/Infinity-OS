@@ -3,8 +3,10 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertClientSchema, insertSaleSchema, insertPaymentSchema, insertReminderSchema, insertDocumentSchema, insertSalesTargetSchema, insertSalesAchievementSchema, insertSalesCommissionSchema, insertUserSchema } from "@shared/schema";
 import { aiAssistant } from "./services/aiAssistant";
-import { uploadMiddleware } from "./middleware/upload";
+import { uploadMiddleware, optimizeImage } from "./middleware/upload";
 import { seedDatabase } from "./seedData";
+import { createDatabaseBackup, createDataExport, cleanupOldBackups } from "./utils/backupSystem";
+import { validateDataIntegrity, cleanupOldData } from "./utils/dbOptimization";
 import path from "path";
 import fs from "fs";
 
@@ -258,12 +260,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "No file uploaded" });
       }
 
+      // Optimize image if it's an image file
+      const optimizedPath = await optimizeImage(req.file.path);
+      
       const documentData = {
         fileName: req.file.filename,
         originalName: req.file.originalname,
         fileType: req.file.mimetype,
         fileSize: req.file.size,
-        filePath: req.file.path,
+        filePath: optimizedPath,
         documentType: req.body.documentType || 'general',
         clientId: req.body.clientId ? parseInt(req.body.clientId) : undefined,
         saleId: req.body.saleId ? parseInt(req.body.saleId) : undefined,
@@ -285,6 +290,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting document:", error);
       res.status(500).json({ message: "Failed to delete document" });
+    }
+  });
+
+  // Serve uploaded files with optimized caching
+  app.get("/api/files/:type/:filename", (req, res) => {
+    try {
+      const { type, filename } = req.params;
+      let filePath: string;
+      
+      switch (type) {
+        case 'images':
+          filePath = path.join(process.cwd(), 'uploads', 'images', filename);
+          break;
+        case 'documents':
+          filePath = path.join(process.cwd(), 'uploads', 'documents', filename);
+          break;
+        case 'thumbnails':
+          filePath = path.join(process.cwd(), 'uploads', 'thumbnails', filename);
+          break;
+        default:
+          return res.status(400).json({ message: "Invalid file type" });
+      }
+      
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ message: "File not found" });
+      }
+      
+      // Set cache headers for better performance
+      const stats = fs.statSync(filePath);
+      const etag = `"${stats.mtime.getTime()}-${stats.size}"`;
+      
+      // Check if file has been modified
+      if (req.headers['if-none-match'] === etag) {
+        return res.status(304).end();
+      }
+      
+      // Set cache headers
+      res.set({
+        'Cache-Control': 'public, max-age=31536000', // 1 year
+        'ETag': etag,
+        'Last-Modified': stats.mtime.toUTCString(),
+      });
+      
+      res.sendFile(filePath);
+    } catch (error) {
+      console.error("Error serving file:", error);
+      res.status(500).json({ message: "Failed to serve file" });
     }
   });
 
@@ -336,6 +388,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error seeding database:", error);
       res.status(500).json({ message: "Error poblando la base de datos", error: error.message });
+    }
+  });
+
+  // Admin endpoints for system management
+  app.post("/api/admin/backup", async (req, res) => {
+    try {
+      const backupFile = await createDatabaseBackup();
+      res.json({ message: "Backup created successfully", file: backupFile });
+    } catch (error) {
+      console.error("Error creating backup:", error);
+      res.status(500).json({ message: "Failed to create backup" });
+    }
+  });
+
+  app.post("/api/admin/export", async (req, res) => {
+    try {
+      const exportFile = await createDataExport();
+      res.json({ message: "Data export created successfully", file: exportFile });
+    } catch (error) {
+      console.error("Error creating export:", error);
+      res.status(500).json({ message: "Failed to create export" });
+    }
+  });
+
+  app.post("/api/admin/cleanup", async (req, res) => {
+    try {
+      await cleanupOldData();
+      await cleanupOldBackups();
+      res.json({ message: "Cleanup completed successfully" });
+    } catch (error) {
+      console.error("Error during cleanup:", error);
+      res.status(500).json({ message: "Failed to complete cleanup" });
+    }
+  });
+
+  app.get("/api/admin/integrity", async (req, res) => {
+    try {
+      await validateDataIntegrity();
+      res.json({ message: "Data integrity validation completed" });
+    } catch (error) {
+      console.error("Error validating data integrity:", error);
+      res.status(500).json({ message: "Failed to validate data integrity" });
     }
   });
 
