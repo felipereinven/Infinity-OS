@@ -61,6 +61,12 @@ export default {
           border: "var(--sidebar-border)",
           ring: "var(--sidebar-ring)",
         },
+        "accent-orange": {
+          DEFAULT: "var(--accent-orange)",
+          foreground: "var(--accent-orange-foreground)",
+          light: "var(--accent-orange-light)",
+          dark: "var(--accent-orange-dark)",
+        },
       },
       keyframes: {
         "accordion-down": {

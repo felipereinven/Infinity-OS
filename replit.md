@@ -157,3 +157,10 @@ Changelog:
   • Índices de base de datos optimizados para consultas frecuentes
   • Sistema de backup automático cada 6 horas
   • Panel de administración del sistema agregado (/admin)
+- July 07, 2025. Sistema de modo oscuro implementado completamente:
+  • ThemeProvider con alternancia light/dark/system
+  • Botón de toggle de tema agregado al sidebar
+  • Paleta de colores actualizada para modo oscuro con azul profesional
+  • Colores de acento amarillo-naranja agregados para destacar elementos especiales
+  • Todos los componentes actualizados con clases dark: apropiadas
+  • Animaciones y efectos visuales optimizados para ambos modos
