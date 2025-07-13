@@ -57,11 +57,11 @@ export default function Clients() {
       title: "Nombre",
       render: (_, client: Client) => (
         <div>
-          <div className="font-medium text-gray-900">
+          <div className="font-medium text-gray-900 dark:text-gray-100">
             {formatFullName(client.firstName, client.lastName)}
           </div>
           {client.email && (
-            <div className="text-sm text-gray-500">{client.email}</div>
+            <div className="text-sm text-gray-500 dark:text-gray-300">{client.email}</div>
           )}
         </div>
       ),
@@ -79,9 +79,9 @@ export default function Clients() {
       title: "Documento",
       render: (value: string, client: Client) => (
         <div>
-          <div className="text-sm text-gray-900">{value}</div>
+          <div className="text-sm text-gray-900 dark:text-gray-100">{value}</div>
           {client.documentType && (
-            <div className="text-xs text-gray-500 uppercase">{client.documentType}</div>
+            <div className="text-xs text-gray-500 dark:text-gray-300 uppercase">{client.documentType}</div>
           )}
         </div>
       ),
@@ -91,8 +91,8 @@ export default function Clients() {
       title: "Ubicación",
       render: (value: string, client: Client) => (
         <div>
-          {value && <div className="text-sm text-gray-900">{value}</div>}
-          {client.country && <div className="text-xs text-gray-500">{client.country}</div>}
+          {value && <div className="text-sm text-gray-900 dark:text-gray-100">{value}</div>}
+          {client.country && <div className="text-xs text-gray-500 dark:text-gray-300">{client.country}</div>}
         </div>
       ),
       filterable: true,
@@ -130,10 +130,10 @@ export default function Clients() {
         {/* Page header */}
         <div className="md:flex md:items-center md:justify-between mb-8">
           <div className="flex-1 min-w-0">
-            <h2 className="text-2xl font-bold leading-7 text-gray-900 sm:text-3xl sm:truncate">
+            <h2 className="text-2xl font-bold leading-7 text-gray-900 dark:text-gray-100 sm:text-3xl sm:truncate">
               Clientes
             </h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
               Gestiona la base de datos de clientes de la agencia
             </p>
           </div>
