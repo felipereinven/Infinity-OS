@@ -164,3 +164,9 @@ Changelog:
   • Colores de acento amarillo-naranja agregados para destacar elementos especiales
   • Todos los componentes actualizados con clases dark: apropiadas
   • Animaciones y efectos visuales optimizados para ambos modos
+- July 13, 2025. Correcciones exhaustivas de modo oscuro:
+  • DataTable completamente actualizado con colores apropiados para ambos modos
+  • Componentes del Dashboard (StatsCard, RecentSales, UpcomingReminders) corregidos
+  • SalesChart y TopProducts adaptados para modo oscuro con gráficos responsivos
+  • Páginas principales (Payments, Itineraries, Reports) con contrastes mejorados
+  • Headers y texto de contenido con legibilidad optimizada en modo oscuro

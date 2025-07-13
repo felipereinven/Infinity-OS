@@ -23,10 +23,10 @@ export default function SalesChart() {
   const data = chartData || mockChartData;
 
   return (
-    <Card className="lg:col-span-2 bg-white border border-gray-200">
-      <CardHeader className="px-6 py-4 border-b border-gray-200">
-        <h3 className="text-lg font-medium text-gray-900">Tendencia de Ventas</h3>
-        <p className="text-sm text-gray-500">Últimos 6 meses</p>
+    <Card className="lg:col-span-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+      <CardHeader className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+        <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">Tendencia de Ventas</h3>
+        <p className="text-sm text-gray-500 dark:text-gray-400">Últimos 6 meses</p>
       </CardHeader>
       <CardContent className="p-6">
         {isLoading ? (
@@ -35,24 +35,27 @@ export default function SalesChart() {
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={data}>
-                <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                <CartesianGrid strokeDasharray="3 3" className="opacity-30" stroke="currentColor" />
                 <XAxis 
                   dataKey="month" 
-                  tick={{ fontSize: 12 }}
-                  tickLine={{ stroke: "#e5e7eb" }}
+                  tick={{ fontSize: 12, fill: "currentColor" }}
+                  tickLine={{ stroke: "currentColor" }}
+                  axisLine={{ stroke: "currentColor" }}
                 />
                 <YAxis 
-                  tick={{ fontSize: 12 }}
-                  tickLine={{ stroke: "#e5e7eb" }}
+                  tick={{ fontSize: 12, fill: "currentColor" }}
+                  tickLine={{ stroke: "currentColor" }}
+                  axisLine={{ stroke: "currentColor" }}
                   tickFormatter={(value) => `$${value / 1000}k`}
                 />
                 <Tooltip 
                   formatter={(value) => [`$${value.toLocaleString()}`, "Ventas"]}
-                  labelStyle={{ color: "#374151" }}
+                  labelStyle={{ color: "inherit" }}
                   contentStyle={{ 
-                    backgroundColor: "white", 
-                    border: "1px solid #e5e7eb",
-                    borderRadius: "6px"
+                    backgroundColor: "var(--background)", 
+                    border: "1px solid var(--border)",
+                    borderRadius: "6px",
+                    color: "var(--foreground)"
                   }}
                 />
                 <Line 

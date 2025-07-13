@@ -52,9 +52,9 @@ export default function TopProducts() {
 
   if (isLoading) {
     return (
-      <Card className="bg-white border border-gray-200">
-        <CardHeader className="px-6 py-4 border-b border-gray-200">
-          <h3 className="text-lg font-medium text-gray-900">Productos Más Vendidos</h3>
+      <Card className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+        <CardHeader className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+          <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">Productos Más Vendidos</h3>
         </CardHeader>
         <CardContent className="p-6">
           <div className="space-y-4">
@@ -71,14 +71,14 @@ export default function TopProducts() {
   const maxRevenue = Math.max(...topProducts.map(p => parseFloat(p.revenue)));
 
   return (
-    <Card className="bg-white border border-gray-200">
-      <CardHeader className="px-6 py-4 border-b border-gray-200">
-        <h3 className="text-lg font-medium text-gray-900">Productos Más Vendidos</h3>
+    <Card className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+      <CardHeader className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+        <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">Productos Más Vendidos</h3>
       </CardHeader>
       <CardContent className="p-6">
         <div className="space-y-4">
           {topProducts.length === 0 ? (
-            <p className="text-center text-gray-500 py-4">No hay datos de productos</p>
+            <p className="text-center text-gray-500 dark:text-gray-400 py-4">No hay datos de productos</p>
           ) : (
             topProducts.map((product, index) => (
               <div key={index} className="flex items-center justify-between">
@@ -87,13 +87,13 @@ export default function TopProducts() {
                     {getProductIcon(product.name)}
                   </div>
                   <div>
-                    <p className="text-sm font-medium text-gray-900">{product.name}</p>
-                    <p className="text-xs text-gray-500">{product.sales} ventas</p>
+                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{product.name}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{product.sales} ventas</p>
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-medium text-gray-900">{formatCurrency(product.revenue)}</p>
-                  <div className="w-20 bg-gray-200 rounded-full h-2 mt-1">
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{formatCurrency(product.revenue)}</p>
+                  <div className="w-20 bg-gray-200 dark:bg-gray-700 rounded-full h-2 mt-1">
                     <div 
                       className="bg-primary-500 h-2 rounded-full transition-all duration-300"
                       style={{ width: `${calculateProgress(product.revenue, maxRevenue)}%` }}
