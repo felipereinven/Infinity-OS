@@ -165,8 +165,8 @@ export default function Documents() {
             {getFileIcon(document.fileType, document.fileName)}
           </div>
           <div>
-            <div className="font-medium text-gray-900">{document.originalName}</div>
-            <div className="text-sm text-gray-500">{formatFileSize(document.fileSize)}</div>
+            <div className="font-medium text-gray-900 dark:text-gray-100">{document.originalName}</div>
+            <div className="text-sm text-gray-500 dark:text-gray-300">{formatFileSize(document.fileSize)}</div>
           </div>
         </div>
       ),
@@ -189,11 +189,11 @@ export default function Documents() {
       render: (_, document: Document) => {
         const client = getClientFromDocument(document);
         return client ? (
-          <div className="text-sm text-gray-900">
+          <div className="text-sm text-gray-900 dark:text-gray-100">
             {formatFullName(client.firstName, client.lastName)}
           </div>
         ) : (
-          <span className="text-gray-400">-</span>
+          <span className="text-gray-400 dark:text-gray-600">-</span>
         );
       },
     },
@@ -204,11 +204,11 @@ export default function Documents() {
         const sale = getSaleFromDocument(document);
         return sale ? (
           <div>
-            <div className="text-sm text-gray-900">{sale.productName}</div>
-            <div className="text-xs text-gray-500">ID: {sale.id}</div>
+            <div className="text-sm text-gray-900 dark:text-gray-100">{sale.productName}</div>
+            <div className="text-xs text-gray-500 dark:text-gray-300">ID: {sale.id}</div>
           </div>
         ) : (
-          <span className="text-gray-400">-</span>
+          <span className="text-gray-400 dark:text-gray-600">-</span>
         );
       },
     },
@@ -248,10 +248,10 @@ export default function Documents() {
         {/* Page header */}
         <div className="md:flex md:items-center md:justify-between mb-8">
           <div className="flex-1 min-w-0">
-            <h2 className="text-2xl font-bold leading-7 text-gray-900 sm:text-3xl sm:truncate">
+            <h2 className="text-2xl font-bold leading-7 text-gray-900 dark:text-gray-100 sm:text-3xl sm:truncate">
               Documentos
             </h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
               Gestiona los documentos y archivos de clientes y ventas
             </p>
           </div>
@@ -336,10 +336,10 @@ export default function Documents() {
             <CardContent>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                 {documentsByType.map((type) => (
-                  <div key={type.value} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                  <div key={type.value} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded-lg">
                     <div>
-                      <div className="text-sm font-medium text-gray-900">{type.label}</div>
-                      <div className="text-xs text-gray-500">{type.count} archivos</div>
+                      <div className="text-sm font-medium text-gray-900 dark:text-gray-100">{type.label}</div>
+                      <div className="text-xs text-gray-500 dark:text-gray-300">{type.count} archivos</div>
                     </div>
                     <Badge variant="secondary">{type.count}</Badge>
                   </div>

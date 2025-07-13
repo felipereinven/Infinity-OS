@@ -152,9 +152,9 @@ export default function Reminders() {
       title: "Título",
       render: (value: string, reminder: any) => (
         <div>
-          <div className="font-medium text-gray-900">{value}</div>
+          <div className="font-medium text-gray-900 dark:text-gray-100">{value}</div>
           {reminder.description && (
-            <div className="text-sm text-gray-500">
+            <div className="text-sm text-gray-500 dark:text-gray-300">
               {reminder.description.substring(0, 60)}{reminder.description.length > 60 ? "..." : ""}
             </div>
           )}
@@ -169,7 +169,7 @@ export default function Reminders() {
       render: (_, reminder: any) => (
         <div>
           {reminder.client ? (
-            <div className="text-sm text-gray-900">
+            <div className="text-sm text-gray-900 dark:text-gray-100">
               {formatFullName(reminder.client.firstName, reminder.client.lastName)}
             </div>
           ) : (
@@ -183,8 +183,8 @@ export default function Reminders() {
       title: "Fecha y Hora",
       render: (value: string) => (
         <div>
-          <div className="text-sm text-gray-900">{formatDateTime(value)}</div>
-          <div className="text-xs text-gray-500">{formatRelativeDate(value)}</div>
+          <div className="text-sm text-gray-900 dark:text-gray-100">{formatDateTime(value)}</div>
+          <div className="text-xs text-gray-500 dark:text-gray-300">{formatRelativeDate(value)}</div>
         </div>
       ),
       sortable: true,
@@ -208,10 +208,10 @@ export default function Reminders() {
         {/* Page header */}
         <div className="md:flex md:items-center md:justify-between mb-8">
           <div className="flex-1 min-w-0">
-            <h2 className="text-2xl font-bold leading-7 text-gray-900 sm:text-3xl sm:truncate">
+            <h2 className="text-2xl font-bold leading-7 text-gray-900 dark:text-gray-100 sm:text-3xl sm:truncate">
               Recordatorios
             </h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
               Gestiona recordatorios automáticos y manuales
             </p>
           </div>
