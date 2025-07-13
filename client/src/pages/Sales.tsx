@@ -79,11 +79,11 @@ export default function Sales() {
       title: "Cliente",
       render: (_, sale: any) => (
         <div>
-          <div className="font-medium text-gray-900">
+          <div className="font-medium text-gray-900 dark:text-gray-100">
             {formatFullName(sale.client?.firstName, sale.client?.lastName)}
           </div>
           {sale.client?.email && (
-            <div className="text-sm text-gray-500">{sale.client.email}</div>
+            <div className="text-sm text-gray-500 dark:text-gray-300">{sale.client.email}</div>
           )}
         </div>
       ),
@@ -95,9 +95,9 @@ export default function Sales() {
       title: "Producto/Servicio",
       render: (value: string, sale: any) => (
         <div>
-          <div className="font-medium text-gray-900">{value}</div>
+          <div className="font-medium text-gray-900 dark:text-gray-100">{value}</div>
           {sale.product?.type && (
-            <div className="text-sm text-gray-500 capitalize">{sale.product.type}</div>
+            <div className="text-sm text-gray-500 dark:text-gray-300 capitalize">{sale.product.type}</div>
           )}
         </div>
       ),
@@ -108,7 +108,7 @@ export default function Sales() {
       key: "totalAmount",
       title: "Monto Total",
       render: (value: string) => (
-        <div className="font-medium text-gray-900">{formatCurrency(value)}</div>
+        <div className="font-medium text-gray-900 dark:text-gray-100">{formatCurrency(value)}</div>
       ),
       sortable: true,
     },
@@ -117,8 +117,8 @@ export default function Sales() {
       title: "Pagado",
       render: (value: string, sale: any) => (
         <div>
-          <div className="font-medium text-gray-900">{formatCurrency(value)}</div>
-          <div className="text-sm text-gray-500">
+          <div className="font-medium text-gray-900 dark:text-gray-100">{formatCurrency(value)}</div>
+          <div className="text-sm text-gray-500 dark:text-gray-300">
             Pendiente: {formatCurrency(parseFloat(sale.totalAmount) - parseFloat(value))}
           </div>
         </div>
@@ -171,10 +171,10 @@ export default function Sales() {
         {/* Page header */}
         <div className="md:flex md:items-center md:justify-between mb-8">
           <div className="flex-1 min-w-0">
-            <h2 className="text-2xl font-bold leading-7 text-gray-900 sm:text-3xl sm:truncate">
+            <h2 className="text-2xl font-bold leading-7 text-gray-900 dark:text-gray-100 sm:text-3xl sm:truncate">
               Ventas
             </h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
               Gestiona las ventas y servicios de la agencia
             </p>
           </div>
