@@ -4,6 +4,8 @@ import { storage } from "./storage";
 import { insertClientSchema, insertSaleSchema, insertPaymentSchema, insertReminderSchema, insertDocumentSchema, insertSalesTargetSchema, insertSalesAchievementSchema, insertSalesCommissionSchema, insertUserSchema } from "@shared/schema";
 import { aiAssistant } from "./services/aiAssistant";
 import { uploadMiddleware, optimizeImage } from "./middleware/upload";
+import { hashPassword, comparePasswords, requireAuth, optionalAuth } from "./middleware/auth";
+import { setupSession } from "./middleware/session";
 import { seedDatabase } from "./seedData";
 import { createDatabaseBackup, createDataExport, cleanupOldBackups } from "./utils/backupSystem";
 import { validateDataIntegrity, cleanupOldData } from "./utils/dbOptimization";
@@ -12,15 +14,104 @@ import fs from "fs";
 import multer from "multer";
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // User endpoints
-  app.get("/api/user/current", async (req, res) => {
+  // Setup session middleware
+  setupSession(app);
+
+  // Authentication endpoints
+  app.post("/api/auth/register", async (req, res) => {
     try {
-      // For now, return the admin user (Tomás) - in a real app this would come from session/auth
-      const user = await storage.getUserByUsername("tomas");
-      if (!user) {
-        return res.status(404).json({ message: "User not found" });
+      const { email, password, firstName, lastName, username } = req.body;
+      
+      if (!email || !password || !firstName || !lastName) {
+        return res.status(400).json({ message: "Missing required fields" });
       }
-      res.json(user);
+
+      // Check if user already exists
+      const existingUser = await storage.getUserByEmail(email);
+      if (existingUser) {
+        return res.status(400).json({ message: "User already exists with this email" });
+      }
+
+      // Hash password
+      const hashedPassword = await hashPassword(password);
+
+      // Create user
+      const userData = {
+        email,
+        password: hashedPassword,
+        firstName,
+        lastName,
+        username: username || email.split('@')[0],
+        role: "admin" // Default role for now
+      };
+
+      const user = await storage.createUser(userData);
+      
+      // Create session
+      req.session.userId = user.id;
+
+      // Return user without password
+      const { password: _, ...userWithoutPassword } = user;
+      res.status(201).json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error in register:", error);
+      res.status(500).json({ message: "Failed to create user" });
+    }
+  });
+
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+      
+      if (!email || !password) {
+        return res.status(400).json({ message: "Email and password are required" });
+      }
+
+      // Find user by email
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+
+      // Check password
+      const isValidPassword = await comparePasswords(password, user.password);
+      if (!isValidPassword) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+
+      // Create session
+      req.session.userId = user.id;
+
+      // Return user without password
+      const { password: _, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error in login:", error);
+      res.status(500).json({ message: "Login failed" });
+    }
+  });
+
+  app.post("/api/auth/logout", (req, res) => {
+    req.session.destroy((err) => {
+      if (err) {
+        console.error("Error destroying session:", err);
+        return res.status(500).json({ message: "Logout failed" });
+      }
+      res.clearCookie("infinity.session");
+      res.json({ message: "Logged out successfully" });
+    });
+  });
+
+  // User endpoints
+  app.get("/api/user/current", optionalAuth, async (req, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      
+      // Return user without password
+      const { password: _, ...userWithoutPassword } = req.user;
+      res.json(userWithoutPassword);
     } catch (error) {
       console.error("Error fetching current user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
