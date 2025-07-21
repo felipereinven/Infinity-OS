@@ -38,8 +38,8 @@ export default function LandingPage() {
     },
     {
       icon: Calendar,
-      title: "Recordatorios Inteligentes",
-      description: "Notificaciones automáticas para fechas de viaje, pagos pendientes y seguimiento de clientes.",
+      title: "Notificaciones Automáticas",
+      description: "Sistema completo de recordatorios automáticos de pagos, cobros y emisiones para una gestión perfecta de tu agencia.",
       color: "from-purple-500 to-purple-600"
     },
     {
@@ -138,18 +138,15 @@ export default function LandingPage() {
             </h1>
             <p className="text-xl text-slate-600 dark:text-slate-300 mb-8 leading-relaxed max-w-3xl mx-auto">
               El único CRM que necesitas para gestionar clientes, ventas, pagos y operaciones. 
-              Con IA integrada y automatización inteligente que hace crecer tu negocio mientras duermes.
+              Con <strong>notificaciones automáticas</strong> de recordatorios de pagos, cobros y emisiones para una gestión perfecta de tu agencia.
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
+            <div className="flex justify-center">
               <Link href="/auth">
                 <Button size="lg" className="w-full sm:w-auto bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-8 py-3 text-lg shadow-xl">
-                  Prueba Gratis 30 Días
+                  Regístrate Ahora
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
               </Link>
-              <Button size="lg" variant="outline" className="w-full sm:w-auto border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 px-8 py-3 text-lg">
-                Ver Demo en Vivo
-              </Button>
             </div>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-4">
               No se requiere tarjeta de crédito • Configuración en 5 minutos • Soporte 24/7
@@ -281,7 +278,7 @@ export default function LandingPage() {
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link href="/auth">
                 <Button size="lg" className="w-full sm:w-auto bg-white text-blue-600 hover:bg-blue-50 px-8 py-3 text-lg font-semibold shadow-lg">
-                  Comenzar Prueba Gratis
+                  Regístrate Ahora
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
               </Link>
