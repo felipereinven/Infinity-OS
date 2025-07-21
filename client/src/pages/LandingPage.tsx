@@ -110,15 +110,10 @@ export default function LandingPage() {
                 Infinity TravelOS
               </span>
             </div>
-            <div className="flex items-center space-x-4">
-              <Link href="/auth">
-                <Button variant="ghost" className="text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400">
-                  Login
-                </Button>
-              </Link>
+            <div className="flex items-center">
               <Link href="/auth">
                 <Button className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-lg">
-                  Comenzar Gratis
+                  Login
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </Link>

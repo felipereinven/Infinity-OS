@@ -178,9 +178,11 @@ Changelog:
   • Validación de integridad de datos mejorada
   • Sistema completamente funcional y estable para producción
 - July 21, 2025. Sistema de autenticación personalizado implementado:
-  • Landing page profesional como página principal (/) con botón "Login" 
+  • Landing page profesional como página principal (/) con botón "Login" único
   • Página de autenticación moderna (/auth) con formularios de login y registro
+  • Header en auth page con botones "Inicio" y "Login" simplificados
   • Sistema de autenticación seguro con bcryptjs y sesiones Express
   • Usuario de prueba: admin@infinitytravel.com / admin123
   • Dashboard y rutas protegidas movidas a /dashboard, /clients, etc.
   • Redirección automática después de login/registro al dashboard
+  • Botón "Agendar Demo" mejorado con mejor contraste en landing page

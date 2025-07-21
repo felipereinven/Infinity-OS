@@ -193,18 +193,10 @@ export default function AuthPage() {
                 </Button>
               </Link>
               <Button 
-                variant={isLogin ? "default" : "ghost"} 
-                onClick={() => setIsLogin(true)}
-                className={isLogin ? "bg-blue-600 text-white hover:bg-blue-700" : "text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400"}
+                variant="default"
+                className="bg-blue-600 text-white hover:bg-blue-700"
               >
                 Login
-              </Button>
-              <Button 
-                variant={!isLogin ? "default" : "ghost"} 
-                onClick={() => setIsLogin(false)}
-                className={!isLogin ? "bg-blue-600 text-white hover:bg-blue-700" : "text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400"}
-              >
-                Registro
               </Button>
             </div>
           </div>
