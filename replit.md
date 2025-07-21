@@ -188,3 +188,6 @@ Changelog:
   • Landing page optimizada con botones "Regístrate Ahora" únicos
   • Eliminados botones "Prueba Gratis 30 Días", "Ver Demo en Vivo" y "Agendar Demo"
   • Destacadas notificaciones automáticas de pagos, cobros y emisiones
+  • Sistema de expiración de sesión configurado a 2 horas de inactividad
+  • Botón "Cerrar Sesión" agregado en panel de configuración personal (botón Settings en sidebar)
+  • Notificaciones automáticas de advertencia 10 minutos antes de expirar sesión

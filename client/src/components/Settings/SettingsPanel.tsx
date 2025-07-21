@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { X, User, Lock, Camera, Save, Upload } from "lucide-react";
+import { X, User, Lock, Camera, Save, Upload, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +11,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useCurrentUser, useUpdateUser } from "@/hooks/useCurrentUser";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "wouter";
+import { apiRequest } from "@/lib/queryClient";
 
 interface SettingsPanelProps {
   isOpen: boolean;
@@ -22,6 +24,7 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
   const { data: currentUser, isLoading } = useCurrentUser();
   const updateUserMutation = useUpdateUser();
   const queryClient = useQueryClient();
+  const [, setLocation] = useLocation();
   
   // Estados para los datos del usuario - inicializado con datos reales
   const [userInfo, setUserInfo] = useState({
@@ -125,6 +128,34 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
       newPassword: "",
       confirmPassword: ""
     });
+  };
+
+  const logoutMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", "/api/auth/logout");
+      return response;
+    },
+    onSuccess: () => {
+      queryClient.clear(); // Clear all cached data
+      toast({
+        title: "Sesión cerrada",
+        description: "Has cerrado sesión correctamente.",
+      });
+      onClose(); // Close settings panel
+      setLocation("/auth"); // Redirect to auth page
+    },
+    onError: (error: any) => {
+      console.error("Error en logout:", error);
+      toast({
+        title: "Error",
+        description: "No se pudo cerrar la sesión. Intenta de nuevo.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleLogout = () => {
+    logoutMutation.mutate();
   };
 
   const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -369,11 +400,23 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                 <CardHeader>
                   <CardTitle>Información de Seguridad</CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <div className="space-y-3 text-sm text-gray-600">
-                    <p>• Último acceso: Hoy a las 10:30 AM</p>
-                    <p>• Dispositivo: Chrome en Windows</p>
-                    <p>• IP: 192.168.1.100</p>
+                <CardContent className="space-y-4">
+                  <div className="space-y-3 text-sm text-gray-600 dark:text-gray-400">
+                    <p>• Las sesiones expiran automáticamente después de 2 horas de inactividad</p>
+                    <p>• Tu contraseña está encriptada con algoritmos de seguridad avanzados</p>
+                    <p>• Todas las comunicaciones utilizan conexión segura HTTPS</p>
+                  </div>
+                  
+                  <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+                    <Button 
+                      onClick={handleLogout}
+                      variant="destructive"
+                      className="w-full"
+                      disabled={logoutMutation.isPending}
+                    >
+                      <LogOut className="h-4 w-4 mr-2" />
+                      {logoutMutation.isPending ? "Cerrando sesión..." : "Cerrar Sesión"}
+                    </Button>
                   </div>
                 </CardContent>
               </Card>

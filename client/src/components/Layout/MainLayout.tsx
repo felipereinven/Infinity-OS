@@ -4,6 +4,7 @@ import TopBar from "./TopBar";
 import AIAssistant from "@/components/AIAssistant/AIAssistant";
 import NotificationPanel from "@/components/Notifications/NotificationPanel";
 import SettingsPanel from "@/components/Settings/SettingsPanel";
+import { useSessionTimeout } from "@/hooks/useSessionTimeout";
 
 interface MainLayoutProps {
   children: React.ReactNode;
@@ -14,6 +15,9 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const [isNotificationPanelOpen, setIsNotificationPanelOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
+  
+  // Initialize session timeout tracking
+  useSessionTimeout();
 
   return (
     <div className="flex h-screen bg-gray-50 dark:bg-gray-900">

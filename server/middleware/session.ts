@@ -9,7 +9,7 @@ export const sessionConfig = {
   cookie: {
     secure: process.env.NODE_ENV === "production", // HTTPS in production
     httpOnly: true,
-    maxAge: 24 * 60 * 60 * 1000, // 24 hours
+    maxAge: 2 * 60 * 60 * 1000, // 2 hours
     sameSite: "lax" as const
   },
   name: "infinity.session"
