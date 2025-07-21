@@ -182,7 +182,7 @@ Changelog:
   • Página de autenticación moderna (/auth) con formularios de login y registro
   • Header en auth page con botones "Inicio" y "Login" simplificados
   • Sistema de autenticación seguro con bcryptjs y sesiones Express
-  • Usuario de prueba: admin@infinitytravel.com / admin123
+  • Usuario administrador: Tomas@cosmostravel.io / Abundancia.2025 (Tomas Pineda - Administrador)
   • Dashboard y rutas protegidas movidas a /dashboard, /clients, etc.
   • Redirección automática después de login/registro al dashboard
   • Landing page optimizada con botones "Regístrate Ahora" únicos

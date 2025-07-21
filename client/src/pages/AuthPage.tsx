@@ -432,23 +432,7 @@ export default function AuthPage() {
             </CardContent>
           </Card>
 
-          {/* Demo Credentials */}
-          <Card className="mt-6 border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950">
-            <CardContent className="pt-4">
-              <div className="text-center">
-                <h4 className="font-semibold text-blue-900 dark:text-blue-100 mb-2">
-                  🎯 Credenciales de Demo
-                </h4>
-                <div className="text-sm text-blue-700 dark:text-blue-300 space-y-1">
-                  <p><strong>Email:</strong> admin@infinitytravel.com</p>
-                  <p><strong>Contraseña:</strong> admin123</p>
-                </div>
-                <p className="text-xs text-blue-600 dark:text-blue-400 mt-2">
-                  Úsalas para explorar todas las funcionalidades
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+
         </div>
       </div>
       </div>
