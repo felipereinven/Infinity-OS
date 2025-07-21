@@ -113,7 +113,7 @@ export default function LandingPage() {
             <div className="flex items-center space-x-4">
               <Link href="/auth">
                 <Button variant="ghost" className="text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400">
-                  Iniciar Sesión
+                  Login
                 </Button>
               </Link>
               <Link href="/auth">

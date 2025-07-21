@@ -30,31 +30,102 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 function Router() {
   return (
     <Switch>
-      {/* Public routes */}
-      <Route path="/landing" component={LandingPage} />
+      {/* Landing page as home */}
+      <Route path="/" component={LandingPage} />
+      
+      {/* Authentication */}
       <Route path="/auth" component={AuthPage} />
       
-      {/* Protected routes with layout */}
-      <Route>
+      {/* Dashboard and protected routes with layout */}
+      <Route path="/dashboard">
         <ProtectedRoute>
           <MainLayout>
-            <Switch>
-              <Route path="/" component={Dashboard} />
-              <Route path="/clients" component={Clients} />
-              <Route path="/sales" component={Sales} />
-              <Route path="/payments" component={Payments} />
-              <Route path="/itineraries" component={Itineraries} />
-              <Route path="/reminders" component={Reminders} />
-              <Route path="/documents" component={Documents} />
-              <Route path="/reports" component={Reports} />
-              <Route path="/sales-advisors" component={SalesAdvisors} />
-              <Route path="/advisor/:id" component={AdvisorDetails} />
-              <Route path="/admin" component={SystemAdmin} />
-              <Route component={NotFound} />
-            </Switch>
+            <Dashboard />
           </MainLayout>
         </ProtectedRoute>
       </Route>
+      
+      <Route path="/clients">
+        <ProtectedRoute>
+          <MainLayout>
+            <Clients />
+          </MainLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/sales">
+        <ProtectedRoute>
+          <MainLayout>
+            <Sales />
+          </MainLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/payments">
+        <ProtectedRoute>
+          <MainLayout>
+            <Payments />
+          </MainLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/itineraries">
+        <ProtectedRoute>
+          <MainLayout>
+            <Itineraries />
+          </MainLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/reminders">
+        <ProtectedRoute>
+          <MainLayout>
+            <Reminders />
+          </MainLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/documents">
+        <ProtectedRoute>
+          <MainLayout>
+            <Documents />
+          </MainLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/reports">
+        <ProtectedRoute>
+          <MainLayout>
+            <Reports />
+          </MainLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/sales-advisors">
+        <ProtectedRoute>
+          <MainLayout>
+            <SalesAdvisors />
+          </MainLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/advisor/:id">
+        <ProtectedRoute>
+          <MainLayout>
+            <AdvisorDetails />
+          </MainLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/admin">
+        <ProtectedRoute>
+          <MainLayout>
+            <SystemAdmin />
+          </MainLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route component={NotFound} />
     </Switch>
   );
 }

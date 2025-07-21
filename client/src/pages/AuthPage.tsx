@@ -65,7 +65,7 @@ export default function AuthPage() {
           credentials: "include"
         });
         if (response.ok) {
-          setLocation("/");
+          setLocation("/dashboard");
         }
       } catch (error) {
         // User not authenticated, continue to auth page
@@ -84,7 +84,7 @@ export default function AuthPage() {
         title: "¡Bienvenido!",
         description: "Has iniciado sesión exitosamente.",
       });
-      setLocation("/");
+      setLocation("/dashboard");
     },
     onError: (error: any) => {
       console.error("Error en login:", error);
@@ -106,7 +106,7 @@ export default function AuthPage() {
         title: "¡Cuenta creada!",
         description: "Tu cuenta ha sido creada exitosamente. Bienvenido a Infinity TravelOS.",
       });
-      setLocation("/");
+      setLocation("/dashboard");
     },
     onError: (error: any) => {
       console.error("Error en registro:", error);

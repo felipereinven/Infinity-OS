@@ -26,7 +26,7 @@ interface SidebarProps {
 }
 
 const navigation = [
-  { name: "Dashboard", href: "/", icon: ChartLine },
+  { name: "Dashboard", href: "/dashboard", icon: ChartLine },
   { name: "Clientes", href: "/clients", icon: Users },
   { name: "Ventas", href: "/sales", icon: ShoppingCart },
   { name: "Cobros", href: "/payments", icon: CreditCard },
