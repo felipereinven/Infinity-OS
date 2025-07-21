@@ -185,4 +185,6 @@ Changelog:
   • Usuario de prueba: admin@infinitytravel.com / admin123
   • Dashboard y rutas protegidas movidas a /dashboard, /clients, etc.
   • Redirección automática después de login/registro al dashboard
-  • Botón "Agendar Demo" mejorado con mejor contraste en landing page
+  • Landing page optimizada con botones "Regístrate Ahora" únicos
+  • Eliminados botones "Prueba Gratis 30 Días", "Ver Demo en Vivo" y "Agendar Demo"
+  • Destacadas notificaciones automáticas de pagos, cobros y emisiones

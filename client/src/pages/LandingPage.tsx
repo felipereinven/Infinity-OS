@@ -275,16 +275,13 @@ export default function LandingPage() {
             <p className="text-xl text-blue-100 mb-8">
               Únete a miles de agencias que ya están creciendo con Infinity TravelOS
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <div className="flex justify-center">
               <Link href="/auth">
                 <Button size="lg" className="w-full sm:w-auto bg-white text-blue-600 hover:bg-blue-50 px-8 py-3 text-lg font-semibold shadow-lg">
                   Regístrate Ahora
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
               </Link>
-              <Button size="lg" variant="outline" className="w-full sm:w-auto border-2 border-white text-white hover:bg-white hover:text-blue-600 px-8 py-3 text-lg font-semibold shadow-lg transition-all duration-200">
-                Agendar Demo
-              </Button>
             </div>
           </div>
         </div>
