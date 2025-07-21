@@ -159,19 +159,49 @@ export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen, setIsSe
                 </div>
               ) : (
                 <>
-                  <div>
-                    <Avatar className="h-9 w-9">
-                      <AvatarImage 
-                        src={currentUser?.avatar} 
-                        alt={`${currentUser?.firstName || 'Usuario'} ${currentUser?.lastName || 'administrador'}`}
-                        className="object-cover"
-                      />
-                      <AvatarFallback className="bg-primary-100 text-primary-600 font-semibold text-sm">
-                        {(currentUser?.firstName || 'U').charAt(0)}
-                        {(currentUser?.lastName || '').charAt(0)}
-                      </AvatarFallback>
-                    </Avatar>
-                  </div>
+                  {isCollapsed ? (
+                    <TooltipProvider>
+                      <Tooltip delayDuration={0}>
+                        <TooltipTrigger asChild>
+                          <button
+                            className="focus:outline-none"
+                            onClick={() => setIsSettingsPanelOpen(true)}
+                          >
+                            <Avatar className="h-9 w-9">
+                              <AvatarImage 
+                                src={currentUser?.avatar} 
+                                alt={`${currentUser?.firstName || 'Usuario'} ${currentUser?.lastName || 'administrador'}`}
+                                className="object-cover"
+                              />
+                              <AvatarFallback className="bg-primary-100 text-primary-600 font-semibold text-sm">
+                                {(currentUser?.firstName || 'U').charAt(0)}
+                                {(currentUser?.lastName || '').charAt(0)}
+                              </AvatarFallback>
+                            </Avatar>
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent side="right" className="font-medium">
+                          {currentUser?.firstName || 'Usuario'} {currentUser?.lastName || ''}
+                          <br />
+                          <span className="text-xs opacity-75">{currentUser?.role || 'Administrador'}</span>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  ) : (
+                    <div>
+                      <Avatar className="h-9 w-9">
+                        <AvatarImage 
+                          src={currentUser?.avatar} 
+                          alt={`${currentUser?.firstName || 'Usuario'} ${currentUser?.lastName || 'administrador'}`}
+                          className="object-cover"
+                        />
+                        <AvatarFallback className="bg-primary-100 text-primary-600 font-semibold text-sm">
+                          {(currentUser?.firstName || 'U').charAt(0)}
+                          {(currentUser?.lastName || '').charAt(0)}
+                        </AvatarFallback>
+                      </Avatar>
+                    </div>
+                  )}
                   
                   {!isCollapsed && (
                     <>
@@ -196,37 +226,6 @@ export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen, setIsSe
                         </button>
                       </div>
                     </>
-                  )}
-                  
-                  {isCollapsed && (
-                    <TooltipProvider>
-                      <div className="flex flex-col space-y-2">
-                        <Tooltip delayDuration={0}>
-                          <TooltipTrigger asChild>
-                            <Link href="/admin" className="p-1 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 dark:text-gray-300 dark:hover:text-gray-200 dark:hover:bg-gray-800 transition-colors">
-                              <Shield className="h-5 w-5" />
-                            </Link>
-                          </TooltipTrigger>
-                          <TooltipContent side="right" className="font-medium">
-                            Administración del Sistema
-                          </TooltipContent>
-                        </Tooltip>
-                        
-                        <Tooltip delayDuration={0}>
-                          <TooltipTrigger asChild>
-                            <button 
-                              className="p-1 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 dark:text-gray-300 dark:hover:text-gray-200 dark:hover:bg-gray-800 transition-colors"
-                              onClick={() => setIsSettingsPanelOpen(true)}
-                            >
-                              <Settings className="h-5 w-5" />
-                            </button>
-                          </TooltipTrigger>
-                          <TooltipContent side="right" className="font-medium">
-                            Configuración Personal
-                          </TooltipContent>
-                        </Tooltip>
-                      </div>
-                    </TooltipProvider>
                   )}
                 </>
               )}
