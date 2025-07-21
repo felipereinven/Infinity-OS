@@ -15,6 +15,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const [isNotificationPanelOpen, setIsNotificationPanelOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
   
   // Initialize session timeout tracking
   useSessionTimeout();
@@ -25,6 +26,8 @@ export default function MainLayout({ children }: MainLayoutProps) {
         isMobileMenuOpen={isMobileMenuOpen} 
         setIsMobileMenuOpen={setIsMobileMenuOpen}
         setIsSettingsPanelOpen={setIsSettingsPanelOpen}
+        isCollapsed={isCollapsed}
+        setIsCollapsed={setIsCollapsed}
       />
       
       <div className="flex-1 flex flex-col overflow-hidden">

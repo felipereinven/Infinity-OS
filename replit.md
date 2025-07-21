@@ -191,3 +191,7 @@ Changelog:
   • Sistema de expiración de sesión configurado a 2 horas de inactividad
   • Botón "Cerrar Sesión" agregado en panel de configuración personal (botón Settings en sidebar)
   • Notificaciones automáticas de advertencia 10 minutos antes de expirar sesión
+  • Sidebar colapsable implementado con tooltips informativos en iconos
+  • Botón de colapso/expansión en esquina superior derecha del logo
+  • Animaciones suaves de transición para colapso del sidebar
+  • Tooltips aparecen al hacer hover sobre iconos cuando sidebar está colapsado
