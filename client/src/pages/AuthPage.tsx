@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -42,6 +42,7 @@ export default function AuthPage() {
   const { toast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
   const [activeTab, setActiveTab] = useState("login");
+  const [isLogin, setIsLogin] = useState(true);
   
   // Form states
   const [loginData, setLoginData] = useState<LoginData>({
@@ -174,7 +175,43 @@ export default function AuthPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 flex">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
+      {/* Header */}
+      <header className="relative z-50 border-b border-gray-200/50 dark:border-gray-700/50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            <div className="flex items-center space-x-2">
+              <Globe className="h-8 w-8 text-blue-600 dark:text-blue-400" />
+              <span className="text-xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                Infinity TravelOS
+              </span>
+            </div>
+            <div className="flex items-center space-x-4">
+              <Link href="/">
+                <Button variant="ghost" className="text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400">
+                  Inicio
+                </Button>
+              </Link>
+              <Button 
+                variant={isLogin ? "default" : "ghost"} 
+                onClick={() => setIsLogin(true)}
+                className={isLogin ? "bg-blue-600 text-white hover:bg-blue-700" : "text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400"}
+              >
+                Login
+              </Button>
+              <Button 
+                variant={!isLogin ? "default" : "ghost"} 
+                onClick={() => setIsLogin(false)}
+                className={!isLogin ? "bg-blue-600 text-white hover:bg-blue-700" : "text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400"}
+              >
+                Registro
+              </Button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div className="flex">
       {/* Left Panel - Hero/Features */}
       <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-br from-blue-600 to-indigo-700" />
@@ -421,6 +458,7 @@ export default function AuthPage() {
             </CardContent>
           </Card>
         </div>
+      </div>
       </div>
     </div>
   );
