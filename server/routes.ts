@@ -463,7 +463,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ message: "Base de datos poblada exitosamente con datos de prueba" });
     } catch (error) {
       console.error("Error seeding database:", error);
-      res.status(500).json({ message: "Error poblando la base de datos", error: error.message });
+      res.status(500).json({ message: "Error poblando la base de datos", error: String(error) });
     }
   });
 

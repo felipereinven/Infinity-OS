@@ -45,7 +45,8 @@ export default function AIAssistant({ isOpen, onClose }: AIAssistantProps) {
       };
       setMessages(prev => [...prev, assistantMessage]);
     },
-    onError: () => {
+    onError: (error: any) => {
+      console.error("Error en consulta AI:", error);
       toast({
         title: "Error",
         description: "No pude procesar tu consulta. Intenta de nuevo.",

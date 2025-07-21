@@ -20,7 +20,7 @@ export default function SalesChart() {
     enabled: false, // Disable for now since we're using mock data
   });
 
-  const data = chartData || mockChartData;
+  const data = chartData && Array.isArray(chartData) ? chartData : mockChartData;
 
   return (
     <Card className="lg:col-span-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
@@ -34,7 +34,7 @@ export default function SalesChart() {
         ) : (
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data}>
+              <LineChart data={data || []}>
                 <CartesianGrid strokeDasharray="3 3" className="opacity-30" stroke="currentColor" />
                 <XAxis 
                   dataKey="month" 
