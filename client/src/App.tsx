@@ -19,6 +19,7 @@ import AdvisorDetails from "@/pages/AdvisorDetails";
 import SystemAdmin from "@/pages/SystemAdmin";
 import LandingPage from "@/pages/LandingPage";
 import AuthPage from "@/pages/AuthPage";
+import TFAVerificationPage from "@/pages/TFAVerificationPage";
 import NotFound from "@/pages/not-found";
 
 // Temporary simple approach - let all routes be accessible for now
@@ -35,6 +36,7 @@ function Router() {
       
       {/* Authentication */}
       <Route path="/auth" component={AuthPage} />
+      <Route path="/tfa-verify" component={TFAVerificationPage} />
       
       {/* Dashboard and protected routes with layout */}
       <Route path="/dashboard">

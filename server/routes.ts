@@ -79,8 +79,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: "Invalid credentials" });
       }
 
-      // Create session
+      // Check if TFA is enabled
+      if (user.tfaEnabled) {
+        // Check if device is trusted
+        const userAgent = req.headers['user-agent'] || '';
+        const ipAddress = req.ip || req.connection.remoteAddress || '';
+        
+        try {
+          const { TFAService } = require('./services/tfaService');
+          const deviceFingerprint = TFAService.generateDeviceFingerprint(userAgent, ipAddress);
+          
+          const trustedDevices = await storage.getTrustedDevices(user.id);
+          const isTrustedDevice = trustedDevices.some(device => 
+            device.deviceFingerprint === deviceFingerprint && 
+            new Date(device.expiresAt) > new Date()
+          );
+
+          if (!isTrustedDevice) {
+            // Store pending login data in session but don't complete login
+            req.session.pendingUserId = user.id;
+            req.session.pendingLogin = true;
+            
+            return res.json({
+              requiresTFA: true,
+              message: "TFA verification required"
+            });
+          }
+        } catch (tfaError) {
+          console.error("TFA check error:", tfaError);
+          // Continue with login if TFA service fails
+        }
+      }
+
+      // Complete login (either no TFA or trusted device)
       req.session.userId = user.id;
+      delete req.session.pendingUserId;
+      delete req.session.pendingLogin;
 
       // Return user without password
       const { password: _, ...userWithoutPassword } = user;
@@ -705,7 +739,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // TFA Routes (placeholder for now)
+  // TFA Routes
   app.get("/api/tfa/status", async (req, res) => {
     try {
       if (!req.session.userId) {
@@ -717,12 +751,210 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "User not found" });
       }
       
+      const trustedDevices = await storage.getTrustedDevices(user.id);
+      
       res.json({
         tfaEnabled: user.tfaEnabled || false,
-        hasTrustedDevices: false // TODO: implement trusted devices check
+        hasTrustedDevices: trustedDevices.length > 0
       });
     } catch (error) {
       console.error("TFA status error:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // TFA Setup - Generate QR code and backup codes
+  app.get("/api/tfa/setup", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      if (user.tfaEnabled) {
+        return res.status(400).json({ message: "TFA is already enabled" });
+      }
+
+      const { TFAService } = require('./services/tfaService');
+      const secret = TFAService.generateTFASecret(user.email);
+      const qrCodeUrl = await TFAService.generateQRCode(secret.otpauth_url);
+      const backupCodes = TFAService.generateBackupCodes();
+
+      res.json({
+        secret: secret.base32,
+        qrCode: qrCodeUrl,
+        backupCodes,
+      });
+    } catch (error) {
+      console.error("TFA setup error:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // TFA Enable - Verify code and enable TFA
+  app.post("/api/tfa/enable", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const { secret, token } = req.body;
+      if (!secret || !token) {
+        return res.status(400).json({ message: "Secret and token are required" });
+      }
+
+      const { TFAService } = require('./services/tfaService');
+      const isValid = TFAService.verifyToken(secret, token);
+      if (!isValid) {
+        return res.status(400).json({ message: "Invalid verification code" });
+      }
+
+      const backupCodes = TFAService.generateBackupCodes();
+
+      await storage.updateUser(req.session.userId, {
+        tfaEnabled: true,
+        tfaSecret: secret,
+        tfaBackupCodes: backupCodes,
+      });
+
+      res.json({ 
+        message: "TFA enabled successfully",
+        backupCodes 
+      });
+    } catch (error) {
+      console.error("TFA enable error:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // TFA Verify - Verify code during login
+  app.post("/api/tfa/verify", async (req, res) => {
+    try {
+      if (!req.session.pendingUserId || !req.session.pendingLogin) {
+        return res.status(400).json({ message: "No pending login found" });
+      }
+
+      const { token, rememberDevice } = req.body;
+      if (!token) {
+        return res.status(400).json({ message: "Token is required" });
+      }
+
+      const user = await storage.getUser(req.session.pendingUserId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const { TFAService } = require('./services/tfaService');
+      let isValid = false;
+
+      // Verify with TFA secret
+      if (user.tfaSecret) {
+        isValid = TFAService.verifyToken(user.tfaSecret, token);
+      }
+
+      // If token fails, try backup codes
+      if (!isValid && user.tfaBackupCodes) {
+        const codeIndex = user.tfaBackupCodes.indexOf(token);
+        if (codeIndex !== -1) {
+          isValid = true;
+          // Remove used backup code
+          const updatedBackupCodes = [...user.tfaBackupCodes];
+          updatedBackupCodes.splice(codeIndex, 1);
+          await storage.updateUser(user.id, {
+            tfaBackupCodes: updatedBackupCodes,
+          });
+        }
+      }
+
+      if (!isValid) {
+        return res.status(400).json({ message: "Invalid verification code" });
+      }
+
+      // If user wants to remember device, add to trusted devices
+      if (rememberDevice) {
+        const userAgent = req.headers['user-agent'] || '';
+        const ipAddress = req.ip || req.connection.remoteAddress || '';
+        const deviceFingerprint = TFAService.generateDeviceFingerprint(userAgent, ipAddress);
+        const deviceName = `${req.headers['user-agent']?.split(' ')[0] || 'Unknown'} - ${ipAddress}`;
+
+        await TFAService.addTrustedDevice(
+          user.id,
+          deviceFingerprint,
+          deviceName,
+          ipAddress,
+          userAgent
+        );
+      }
+
+      // Complete login
+      req.session.userId = user.id;
+      delete req.session.pendingUserId;
+      delete req.session.pendingLogin;
+
+      const { password: _, ...userWithoutPassword } = user;
+      res.json({ 
+        message: "TFA verification successful",
+        user: userWithoutPassword
+      });
+    } catch (error) {
+      console.error("TFA verify error:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // TFA Disable
+  app.post("/api/tfa/disable", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const { currentPassword, token } = req.body;
+      if (!currentPassword || !token) {
+        return res.status(400).json({ message: "Current password and token are required" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      // Verify current password
+      const isPasswordValid = await comparePasswords(currentPassword, user.password);
+      if (!isPasswordValid) {
+        return res.status(400).json({ message: "Invalid current password" });
+      }
+
+      // Verify TFA token
+      const { TFAService } = require('./services/tfaService');
+      if (user.tfaSecret) {
+        const isTokenValid = TFAService.verifyToken(user.tfaSecret, token);
+        if (!isTokenValid) {
+          return res.status(400).json({ message: "Invalid verification code" });
+        }
+      }
+
+      // Disable TFA
+      await storage.updateUser(user.id, {
+        tfaEnabled: false,
+        tfaSecret: null,
+        tfaBackupCodes: null,
+      });
+
+      // Clean up trusted devices
+      try {
+        await TFAService.cleanExpiredDevices(user.id);
+      } catch (cleanupError) {
+        console.error("Error cleaning up devices:", cleanupError);
+      }
+
+      res.json({ message: "TFA disabled successfully" });
+    } catch (error) {
+      console.error("TFA disable error:", error);
       res.status(500).json({ message: "Internal server error" });
     }
   });

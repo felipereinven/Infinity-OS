@@ -355,6 +355,30 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                 <CardHeader>
                   <CardTitle className="flex items-center">
                     <Lock className="h-4 w-4 mr-2" />
+                    Autenticación de Dos Factores (TFA)
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                    Agrega una capa extra de seguridad requiriendo un código de tu teléfono.
+                  </p>
+                  <Button 
+                    variant="outline" 
+                    onClick={() => {
+                      toast({
+                        title: "TFA",
+                        description: "Configuración TFA próximamente disponible en esta sección.",
+                      });
+                    }}
+                  >
+                    Configurar TFA
+                  </Button>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <Lock className="h-4 w-4 mr-2" />
                     Cambiar Contraseña
                   </CardTitle>
                 </CardHeader>
