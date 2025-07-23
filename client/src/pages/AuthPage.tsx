@@ -80,12 +80,21 @@ export default function AuthPage() {
       const response = await apiRequest("POST", "/api/auth/login", data);
       return await response.json();
     },
-    onSuccess: () => {
-      toast({
-        title: "¡Bienvenido!",
-        description: "Has iniciado sesión exitosamente.",
-      });
-      setLocation("/dashboard");
+    onSuccess: (data: any) => {
+      // Check if TFA verification is required
+      if (data.requiresTFA) {
+        toast({
+          title: "Verificación TFA requerida",
+          description: "Ingresa el código de tu aplicación de autenticación.",
+        });
+        setLocation("/tfa-verify");
+      } else {
+        toast({
+          title: "¡Bienvenido!",
+          description: "Has iniciado sesión exitosamente.",
+        });
+        setLocation("/dashboard");
+      }
     },
     onError: (error: any) => {
       console.error("Error en login:", error);

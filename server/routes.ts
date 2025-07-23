@@ -877,14 +877,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const ipAddress = req.ip || req.connection.remoteAddress || '';
         const deviceFingerprint = TFAService.generateDeviceFingerprint(userAgent, ipAddress);
         const deviceName = `${req.headers['user-agent']?.split(' ')[0] || 'Unknown'} - ${ipAddress}`;
+        
+        // Add trusted device for 30 days
+        const expiresAt = new Date();
+        expiresAt.setDate(expiresAt.getDate() + 30);
 
-        await TFAService.addTrustedDevice(
-          user.id,
+        await storage.addTrustedDevice({
+          userId: user.id,
           deviceFingerprint,
           deviceName,
           ipAddress,
-          userAgent
-        );
+          userAgent,
+          expiresAt
+        });
       }
 
       // Complete login
