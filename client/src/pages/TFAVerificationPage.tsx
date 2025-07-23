@@ -49,8 +49,11 @@ export default function TFAVerificationPage() {
           description: "Has iniciado sesión correctamente.",
         });
         // Invalidate queries to refresh user state
-        queryClient.invalidateQueries({ queryKey: ["/api/user/current"] });
-        setLocation("/dashboard");
+        await queryClient.invalidateQueries({ queryKey: ["/api/user/current"] });
+        // Small delay to ensure queries refresh
+        setTimeout(() => {
+          setLocation("/dashboard");
+        }, 100);
       } else {
         const data = await response.json();
         setError(data.message || "Código de verificación inválido");

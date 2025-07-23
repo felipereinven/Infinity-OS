@@ -22,9 +22,30 @@ import AuthPage from "@/pages/AuthPage";
 import TFAVerificationPage from "@/pages/TFAVerificationPage";
 import NotFound from "@/pages/not-found";
 
-// Temporary simple approach - let all routes be accessible for now
-// We'll implement proper auth protection later
+// Protected route component that checks authentication
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const { data: user, isLoading, error } = useQuery({
+    queryKey: ["/api/user/current"],
+    retry: false,
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <Globe className="h-8 w-8 animate-spin mx-auto mb-4 text-primary-600" />
+          <p className="text-gray-600 dark:text-gray-400">Verificando autenticación...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !user) {
+    // Redirect to auth page if not authenticated
+    window.location.href = "/auth";
+    return null;
+  }
+
   return <>{children}</>;
 }
 
