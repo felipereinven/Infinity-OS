@@ -207,3 +207,5 @@ Changelog:
   • API endpoints para setup, enable, verify y disable TFA
   • Integración con Google Authenticator, Authy y otras apps de autenticación
   • Sistema de device fingerprinting para dispositivos de confianza
+  • Usuario administrador corregido: Tomas@cosmostravel.io / Abundancia.2025 (Tomás Pineda - ID: 22)
+  • Eliminado usuario admin duplicado para evitar confusión en perfiles
