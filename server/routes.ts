@@ -705,6 +705,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // TFA Routes (placeholder for now)
+  app.get("/api/tfa/status", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      
+      const user = await storage.getUser(req.session.userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      res.json({
+        tfaEnabled: user.tfaEnabled || false,
+        hasTrustedDevices: false // TODO: implement trusted devices check
+      });
+    } catch (error) {
+      console.error("TFA status error:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

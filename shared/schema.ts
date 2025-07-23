@@ -14,8 +14,23 @@ export const users = pgTable("users", {
   avatar: text("avatar"), // URL del avatar del usuario
   role: text("role").notNull().default("sales"), // admin, sales, accounting, customer_service
   isActive: boolean("is_active").notNull().default(true),
+  tfaEnabled: boolean("tfa_enabled").notNull().default(false),
+  tfaSecret: text("tfa_secret"),
+  tfaBackupCodes: text("tfa_backup_codes").array(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// TFA Trusted Devices table for "Remember Me" functionality
+export const tfaTrustedDevices = pgTable("tfa_trusted_devices", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  deviceFingerprint: text("device_fingerprint").notNull(),
+  deviceName: text("device_name").notNull(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
 });
 
 // Clients table
@@ -203,6 +218,14 @@ export const usersRelations = relations(users, ({ many }) => ({
   salesTargets: many(salesTargets),
   salesAchievements: many(salesAchievements),
   salesCommissions: many(salesCommissions),
+  tfaTrustedDevices: many(tfaTrustedDevices),
+}));
+
+export const tfaTrustedDevicesRelations = relations(tfaTrustedDevices, ({ one }) => ({
+  user: one(users, {
+    fields: [tfaTrustedDevices.userId],
+    references: [users.id],
+  }),
 }));
 
 export const clientsRelations = relations(clients, ({ one, many }) => ({
@@ -399,9 +422,16 @@ export const insertSalesCommissionSchema = createInsertSchema(salesCommissions).
   createdAt: true,
 });
 
+export const insertTfaTrustedDeviceSchema = createInsertSchema(tfaTrustedDevices).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
+export type TfaTrustedDevice = typeof tfaTrustedDevices.$inferSelect;
+export type InsertTfaTrustedDevice = z.infer<typeof insertTfaTrustedDeviceSchema>;
 export type Client = typeof clients.$inferSelect;
 export type InsertClient = z.infer<typeof insertClientSchema>;
 export type Product = typeof products.$inferSelect;

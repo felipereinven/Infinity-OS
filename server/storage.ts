@@ -1,11 +1,12 @@
 import {
   users, clients, products, sales, payments, paymentPlans, itineraries, documents, reminders, activityLogs,
-  salesTargets, salesAchievements, salesCommissions,
+  salesTargets, salesAchievements, salesCommissions, tfaTrustedDevices,
   type User, type InsertUser, type Client, type InsertClient, type Product, type InsertProduct,
   type Sale, type InsertSale, type Payment, type InsertPayment, type PaymentPlan, type InsertPaymentPlan,
   type Itinerary, type InsertItinerary, type Document, type InsertDocument, type Reminder, type InsertReminder,
   type ActivityLog, type InsertActivityLog, type SalesTarget, type InsertSalesTarget,
-  type SalesAchievement, type InsertSalesAchievement, type SalesCommission, type InsertSalesCommission
+  type SalesAchievement, type InsertSalesAchievement, type SalesCommission, type InsertSalesCommission,
+  type TfaTrustedDevice, type InsertTfaTrustedDevice
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, gte, lte, sum, count, sql } from "drizzle-orm";
@@ -123,6 +124,11 @@ export interface IStorage {
   }>;
 
   calculateSalesAchievements(year: number, month?: number): Promise<void>;
+
+  // TFA Trusted Devices
+  getTrustedDevices(userId: number): Promise<TfaTrustedDevice[]>;
+  addTrustedDevice(device: InsertTfaTrustedDevice): Promise<TfaTrustedDevice>;
+  removeTrustedDevice(deviceId: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -902,6 +908,20 @@ export class DatabaseStorage implements IStorage {
   async calculateSalesAchievements(year: number, month?: number): Promise<void> {
     // Implementación básica - no realiza cálculos para evitar errores de tipos
     console.log(`Calculating sales achievements for year ${year}${month ? ` month ${month}` : ''}`);
+  }
+
+  // TFA Trusted Devices
+  async getTrustedDevices(userId: number): Promise<TfaTrustedDevice[]> {
+    return await db.select().from(tfaTrustedDevices).where(eq(tfaTrustedDevices.userId, userId));
+  }
+
+  async addTrustedDevice(device: InsertTfaTrustedDevice): Promise<TfaTrustedDevice> {
+    const [newDevice] = await db.insert(tfaTrustedDevices).values(device).returning();
+    return newDevice;
+  }
+
+  async removeTrustedDevice(deviceId: number): Promise<void> {
+    await db.delete(tfaTrustedDevices).where(eq(tfaTrustedDevices.id, deviceId));
   }
 }
 

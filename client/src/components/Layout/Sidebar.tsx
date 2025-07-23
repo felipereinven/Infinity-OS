@@ -105,7 +105,7 @@ export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen, setIsSe
                     "group flex items-center px-2 py-2 text-sm font-medium rounded-md transition-colors",
                     isActive
                       ? "bg-primary-50 dark:bg-primary-900/20 border-r-4 border-primary-500 text-primary-700 dark:text-primary-300"
-                      : "text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-100",
+                      : "text-gray-600 dark:text-gray-300 hover:bg-orange-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-100",
                     isCollapsed ? "justify-center" : ""
                   )}>
                     <Icon className={cn(

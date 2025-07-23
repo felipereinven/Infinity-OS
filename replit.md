@@ -195,3 +195,15 @@ Changelog:
   • Botón de colapso/expansión en esquina superior derecha del logo
   • Animaciones suaves de transición para colapso del sidebar
   • Tooltips aparecen al hacer hover sobre iconos cuando sidebar está colapsado
+- July 23, 2025. Sistema de autenticación de dos factores (TFA) implementado:
+  • Esquema de base de datos actualizado con campos TFA en tabla users
+  • Tabla tfaTrustedDevices para funcionalidad "Recordar dispositivo"
+  • Servicio TFAService para generación y verificación de códigos con speakeasy
+  • Generación automática de códigos QR para configuración en apps de autenticación
+  • Códigos de respaldo para recuperación de acceso
+  • Funcionalidad "Recordar dispositivo" con expiración de 30 días
+  • Página de verificación TFA independiente (/tfa-verify)
+  • Sección TFA en panel de configuración personal
+  • API endpoints para setup, enable, verify y disable TFA
+  • Integración con Google Authenticator, Authy y otras apps de autenticación
+  • Sistema de device fingerprinting para dispositivos de confianza
