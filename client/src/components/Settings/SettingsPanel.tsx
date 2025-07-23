@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { X, User, Lock, Camera, Save, Upload, LogOut } from "lucide-react";
+import { X, User, Lock, Camera, Save, Upload, LogOut, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { apiRequest } from "@/lib/queryClient";
+import TFASection from "./TFASection";
 
 interface SettingsPanelProps {
   isOpen: boolean;
@@ -257,7 +258,7 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                     <div className="relative">
                       <Avatar className="w-24 h-24">
                         <AvatarImage 
-                          src={userInfo.avatar || currentUser?.avatar} 
+                          src={userInfo.avatar || currentUser?.avatar || undefined} 
                           alt="Avatar" 
                           className="object-cover"
                         />
@@ -351,30 +352,7 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
             </TabsContent>
 
             <TabsContent value="security" className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Lock className="h-4 w-4 mr-2" />
-                    Autenticación de Dos Factores (TFA)
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                    Agrega una capa extra de seguridad requiriendo un código de tu teléfono.
-                  </p>
-                  <Button 
-                    variant="outline" 
-                    onClick={() => {
-                      toast({
-                        title: "TFA",
-                        description: "Configuración TFA próximamente disponible en esta sección.",
-                      });
-                    }}
-                  >
-                    Configurar TFA
-                  </Button>
-                </CardContent>
-              </Card>
+              <TFASection />
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center">

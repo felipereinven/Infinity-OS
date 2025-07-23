@@ -23,5 +23,7 @@ export function setupSession(app: Express) {
 declare module "express-session" {
   interface SessionData {
     userId?: number;
+    pendingUserId?: number;
+    pendingLogin?: boolean;
   }
 }
