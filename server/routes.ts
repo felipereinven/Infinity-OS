@@ -9,6 +9,7 @@ import { setupSession } from "./middleware/session";
 import { seedDatabase } from "./seedData";
 import { createDatabaseBackup, createDataExport, cleanupOldBackups } from "./utils/backupSystem";
 import { validateDataIntegrity, cleanupOldData } from "./utils/dbOptimization";
+import { TFAService } from "./services/tfaService";
 import path from "path";
 import fs from "fs";
 import multer from "multer";
@@ -86,7 +87,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const ipAddress = req.ip || req.connection.remoteAddress || '';
         
         try {
-          const { TFAService } = require('./services/tfaService');
           const deviceFingerprint = TFAService.generateDeviceFingerprint(userAgent, ipAddress);
           
           const trustedDevices = await storage.getTrustedDevices(user.id);
@@ -779,7 +779,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "TFA is already enabled" });
       }
 
-      const { TFAService } = require('./services/tfaService');
       const secret = TFAService.generateTFASecret(user.email);
       const qrCodeUrl = await TFAService.generateQRCode(secret.otpauth_url);
       const backupCodes = TFAService.generateBackupCodes();
@@ -807,7 +806,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Secret and token are required" });
       }
 
-      const { TFAService } = require('./services/tfaService');
       const isValid = TFAService.verifyToken(secret, token);
       if (!isValid) {
         return res.status(400).json({ message: "Invalid verification code" });
@@ -848,7 +846,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "User not found" });
       }
 
-      const { TFAService } = require('./services/tfaService');
       let isValid = false;
 
       // Verify with TFA secret
@@ -930,7 +927,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Verify TFA token
-      const { TFAService } = require('./services/tfaService');
       if (user.tfaSecret) {
         const isTokenValid = TFAService.verifyToken(user.tfaSecret, token);
         if (!isTokenValid) {

@@ -1,6 +1,6 @@
 import speakeasy from 'speakeasy';
 import QRCode from 'qrcode';
-import crypto from 'crypto';
+import * as crypto from 'crypto';
 import { storage } from '../storage';
 
 export class TFAService {

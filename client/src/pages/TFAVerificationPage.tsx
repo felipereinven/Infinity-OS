@@ -7,11 +7,13 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
+import { useQueryClient } from "@tanstack/react-query";
 import { Shield, AlertTriangle } from "lucide-react";
 
 export default function TFAVerificationPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [code, setCode] = useState("");
   const [rememberDevice, setRememberDevice] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
@@ -41,10 +43,13 @@ export default function TFAVerificationPage() {
       });
 
       if (response.ok) {
+        const data = await response.json();
         toast({
           title: "Verificación exitosa",
           description: "Has iniciado sesión correctamente.",
         });
+        // Invalidate queries to refresh user state
+        queryClient.invalidateQueries({ queryKey: ["/api/user/current"] });
         setLocation("/dashboard");
       } else {
         const data = await response.json();
