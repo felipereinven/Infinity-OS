@@ -7,6 +7,8 @@ import AIAssistant from "@/components/AIAssistant/AIAssistant";
 import NotificationPanel from "@/components/Notifications/NotificationPanel";
 import SettingsPanel from "@/components/Settings/SettingsPanel";
 import { useSessionTimeout } from "@/hooks/useSessionTimeout";
+import { useTheme } from "@/components/theme-provider";
+import { Moon, Sun } from "lucide-react";
 
 interface MainLayoutProps {
   children: React.ReactNode;
@@ -19,8 +21,13 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   
-  // Initialize session timeout tracking
+  // Initialize session timeout tracking and theme
   useSessionTimeout();
+  const { theme, setTheme } = useTheme();
+  
+  const toggleTheme = () => {
+    setTheme(theme === 'dark' ? 'light' : 'dark');
+  };
 
   return (
     <div className="flex h-screen bg-gray-50 dark:bg-gray-900">
@@ -57,12 +64,25 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 Infinity TravelOS
               </h1>
             </div>
-            <button
-              onClick={() => setIsAIAssistantOpen(true)}
-              className="bg-primary-500 hover:bg-primary-600 text-white px-3 py-2 rounded-lg text-sm font-medium transition-colors"
-            >
-              Infinity AI
-            </button>
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={toggleTheme}
+                className="p-2 rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                title={theme === 'dark' ? 'Modo Claro' : 'Modo Oscuro'}
+              >
+                {theme === 'dark' ? (
+                  <Sun className="h-5 w-5" />
+                ) : (
+                  <Moon className="h-5 w-5" />
+                )}
+              </button>
+              <button
+                onClick={() => setIsAIAssistantOpen(true)}
+                className="bg-primary-500 hover:bg-primary-600 text-white px-3 py-2 rounded-lg text-sm font-medium transition-colors"
+              >
+                Infinity AI
+              </button>
+            </div>
           </div>
         </div>
         
