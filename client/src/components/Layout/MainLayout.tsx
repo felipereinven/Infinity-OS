@@ -24,16 +24,14 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
   return (
     <div className="flex h-screen bg-gray-50 dark:bg-gray-900">
-      {/* Desktop Sidebar - Hidden on mobile */}
-      <div className="hidden md:block">
-        <Sidebar 
-          isMobileMenuOpen={isMobileMenuOpen} 
-          setIsMobileMenuOpen={setIsMobileMenuOpen}
-          setIsSettingsPanelOpen={setIsSettingsPanelOpen}
-          isCollapsed={isCollapsed}
-          setIsCollapsed={setIsCollapsed}
-        />
-      </div>
+      {/* Desktop Sidebar - Normal behavior */}
+      <Sidebar 
+        isMobileMenuOpen={isMobileMenuOpen} 
+        setIsMobileMenuOpen={setIsMobileMenuOpen}
+        setIsSettingsPanelOpen={setIsSettingsPanelOpen}
+        isCollapsed={isCollapsed}
+        setIsCollapsed={setIsCollapsed}
+      />
       
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Desktop TopBar - Hidden on mobile */}
@@ -73,7 +71,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile Bottom Navigation - Only visible on mobile */}
       <MobileBottomNav 
         setIsAIAssistantOpen={setIsAIAssistantOpen}
         setIsNotificationPanelOpen={setIsNotificationPanelOpen}
