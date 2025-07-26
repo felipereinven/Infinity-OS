@@ -5,9 +5,11 @@ import RecentSales from "@/components/Dashboard/RecentSales";
 import UpcomingReminders from "@/components/Dashboard/UpcomingReminders";
 import SalesChart from "@/components/Dashboard/SalesChart";
 import TopProducts from "@/components/Dashboard/TopProducts";
+import { MobileContainer, MobileGrid } from "@/components/Mobile/MobileOptimized";
 import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrency } from "@/lib/formatters";
+import { useIsMobile } from "@/hooks/useIsMobile";
 
 interface DashboardStats {
   activeClients: number;
@@ -20,34 +22,37 @@ export default function Dashboard() {
   const { data: stats, isLoading } = useQuery<DashboardStats>({
     queryKey: ["/api/dashboard/stats"],
   });
+  const isMobile = useIsMobile();
 
   return (
-    <div className="py-6">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
+    <div className={isMobile ? "py-4" : "py-6"}>
+      <MobileContainer className="max-w-7xl mx-auto">
         {/* Page header */}
-        <div className="md:flex md:items-center md:justify-between mb-8">
+        <div className={isMobile ? "mb-6" : "md:flex md:items-center md:justify-between mb-8"}>
           <div className="flex-1 min-w-0">
-            <h2 className="text-2xl font-bold leading-7 text-gray-900 dark:text-gray-100 sm:text-3xl sm:truncate">
+            <h2 className={`font-bold leading-7 text-gray-900 dark:text-gray-100 ${isMobile ? "text-xl" : "text-2xl sm:text-3xl"} sm:truncate`}>
               Dashboard
             </h2>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
               Resumen de actividades y métricas de la agencia
             </p>
           </div>
-          <div className="mt-4 flex md:mt-0 md:ml-4 space-x-3">
-            <Button variant="outline" className="flex items-center">
-              <Download className="h-4 w-4 mr-2" />
-              Exportar
-            </Button>
-            <Button className="bg-primary-500 hover:bg-primary-600 flex items-center">
-              <Plus className="h-4 w-4 mr-2" />
-              Nueva Venta
-            </Button>
-          </div>
+          {!isMobile && (
+            <div className="mt-4 flex md:mt-0 md:ml-4 space-x-3">
+              <Button variant="outline" className="flex items-center">
+                <Download className="h-4 w-4 mr-2" />
+                Exportar
+              </Button>
+              <Button className="bg-primary-500 hover:bg-primary-600 flex items-center">
+                <Plus className="h-4 w-4 mr-2" />
+                Nueva Venta
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 mb-8">
+        <MobileGrid className={`${isMobile ? "grid-cols-2 gap-3 mb-6" : "grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 mb-8"}`}>
           {isLoading ? (
             <>
               {[...Array(4)].map((_, i) => (
@@ -78,7 +83,7 @@ export default function Dashboard() {
                 title="Cobros Pendientes"
                 value={formatCurrency(stats?.pendingPayments || "0")}
                 change="15 facturas"
-                changeType="warning"
+                changeType="neutral"
                 icon={Clock}
                 iconColor="text-white"
                 iconBgColor="bg-warning-500"
@@ -94,24 +99,20 @@ export default function Dashboard() {
               />
             </>
           )}
-        </div>
+        </MobileGrid>
 
-        {/* Dashboard Grid */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
-          <div className="lg:col-span-2">
-            <RecentSales />
-          </div>
-          <div className="lg:col-span-1">
-            <UpcomingReminders />
-          </div>
-        </div>
-
-        {/* Charts Section */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Charts and Content */}
+        <div className={`grid gap-8 mb-8 ${isMobile ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2"}`}>
           <SalesChart />
           <TopProducts />
         </div>
-      </div>
+
+        {/* Recent Activity */}
+        <div className={`grid gap-8 ${isMobile ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2"}`}>
+          <RecentSales />
+          <UpcomingReminders />
+        </div>
+      </MobileContainer>
     </div>
   );
 }

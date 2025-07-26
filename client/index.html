@@ -1,9 +1,49 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>Infinity TravelOS - Travel Agency Operating System</title>
+    <meta name="description" content="Sistema operativo completo para agencias de viajes con gestión de clientes, ventas, pagos y asistente AI" />
+    
+    <!-- PWA Configuration -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#3b82f6" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Infinity TravelOS" />
+    
+    <!-- Icons for different platforms -->
+    <link rel="icon" href="/icon-192.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-192.svg" />
+    <meta name="msapplication-TileImage" content="/icon-512.svg" />
+    <meta name="msapplication-TileColor" content="#3b82f6" />
+    
+    <!-- Optimize for mobile -->
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="robots" content="index, follow" />
+    
+    <!-- Social Media / OG Tags -->
+    <meta property="og:title" content="Infinity TravelOS - Sistema CRM para Agencias de Viajes" />
+    <meta property="og:description" content="Plataforma completa con gestión de clientes, ventas, pagos, itinerarios y asistente AI inteligente" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/icon-512.svg" />
+    
+    <!-- Service Worker Registration -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+          navigator.serviceWorker.register('/sw.js')
+            .then(function(registration) {
+              console.log('SW registered: ', registration);
+            })
+            .catch(function(registrationError) {
+              console.log('SW registration failed: ', registrationError);
+            });
+        });
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
