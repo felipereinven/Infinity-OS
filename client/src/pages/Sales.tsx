@@ -77,7 +77,7 @@ export default function Sales() {
     {
       key: "client.name",
       title: "Cliente",
-      render: (_, sale: any) => (
+      render: (_: any, sale: any) => (
         <div>
           <div className="font-medium text-gray-900 dark:text-gray-100">
             {formatFullName(sale.client?.firstName, sale.client?.lastName)}

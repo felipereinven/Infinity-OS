@@ -14,7 +14,7 @@ export function MobileContainer({ children, className }: MobileOptimizedProps) {
   return (
     <div className={cn(
       "w-full",
-      isMobile && "px-4 py-3",
+      isMobile ? "px-4 py-3" : "px-6",
       isStandalone && "pt-safe-area-inset-top pb-safe-area-inset-bottom",
       className
     )}>
@@ -43,7 +43,6 @@ export function MobileGrid({ children, className }: MobileOptimizedProps) {
   return (
     <div className={cn(
       "grid gap-4",
-      isMobile ? "grid-cols-1 px-2" : "grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
       className
     )}>
       {children}

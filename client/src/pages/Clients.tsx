@@ -55,7 +55,7 @@ export default function Clients() {
     {
       key: "name",
       title: "Nombre",
-      render: (_, client: Client) => (
+      render: (_: any, client: Client) => (
         <div>
           <div className="font-medium text-gray-900 dark:text-gray-100">
             {formatFullName(client.firstName, client.lastName)}
