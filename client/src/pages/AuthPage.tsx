@@ -436,8 +436,8 @@ export default function AuthPage() {
             <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6">
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                 <TabsList className="grid w-full grid-cols-2 h-10 sm:h-11">
-                  <TabsTrigger value="login" className="text-sm sm:text-base flex items-center justify-center">Iniciar Sesión</TabsTrigger>
-                  <TabsTrigger value="register" className="text-sm sm:text-base flex items-center justify-center">Crear Cuenta</TabsTrigger>
+                  <TabsTrigger value="login" className="text-sm sm:text-base flex items-center justify-center h-full">Iniciar Sesión</TabsTrigger>
+                  <TabsTrigger value="register" className="text-sm sm:text-base flex items-center justify-center h-full">Crear Cuenta</TabsTrigger>
                 </TabsList>
 
                 {/* Login Tab */}
@@ -475,7 +475,7 @@ export default function AuthPage() {
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none"
+                          className="absolute right-2 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none p-1"
                         >
                           {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
@@ -573,7 +573,7 @@ export default function AuthPage() {
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none"
+                          className="absolute right-2 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none p-1"
                         >
                           {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
@@ -643,7 +643,7 @@ export default function AuthPage() {
                         <button
                           type="button"
                           onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                          className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none"
+                          className="absolute right-2 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none p-1"
                         >
                           {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
