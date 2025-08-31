@@ -42,17 +42,35 @@ async function verifyRecaptcha(token: string): Promise<boolean> {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Dedicated health check endpoint - responds immediately without database operations
-  app.get("/", (req, res) => {
-    res.json({ 
-      status: "healthy", 
-      service: "Infinity TravelOS",
-      timestamp: new Date().toISOString(),
-      uptime: process.uptime()
-    });
+  // Smart health check - detects deployment health checks vs user requests
+  app.get("/", (req, res, next) => {
+    // Check if this is a health check request from deployment system
+    const userAgent = req.get('User-Agent') || '';
+    const acceptHeader = req.get('Accept') || '';
+    
+    // Health check indicators: automated requests without specific accept headers for HTML
+    const isHealthCheck = (
+      !acceptHeader.includes('text/html') &&
+      !acceptHeader.includes('*/*') ||
+      userAgent.includes('Health') ||
+      userAgent.includes('Check') ||
+      userAgent.length === 0
+    );
+    
+    if (isHealthCheck) {
+      return res.status(200).json({ 
+        status: "healthy", 
+        service: "Infinity TravelOS",
+        timestamp: new Date().toISOString(),
+        uptime: process.uptime()
+      });
+    }
+    
+    // For normal user requests, continue to next middleware (frontend)
+    next();
   });
 
-  // Additional health check endpoint for deployment systems
+  // Health check endpoints for deployment systems
   app.get("/health", (req, res) => {
     res.status(200).json({ 
       status: "ok",
