@@ -14,17 +14,59 @@ import path from "path";
 import fs from "fs";
 import multer from "multer";
 
+// reCAPTCHA verification function
+async function verifyRecaptcha(token: string): Promise<boolean> {
+  if (!token) return false;
+  
+  const secretKey = process.env.RECAPTCHA_SECRET_KEY;
+  if (!secretKey) {
+    console.error("RECAPTCHA_SECRET_KEY not configured");
+    return false;
+  }
+
+  try {
+    const response = await fetch("https://www.google.com/recaptcha/api/siteverify", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: `secret=${secretKey}&response=${token}`,
+    });
+
+    const data = await response.json();
+    return data.success === true;
+  } catch (error) {
+    console.error("Error verifying reCAPTCHA:", error);
+    return false;
+  }
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup session middleware
   setupSession(app);
 
+  // Public endpoint to get reCAPTCHA site key
+  app.get("/api/recaptcha/site-key", (req, res) => {
+    const siteKey = process.env.RECAPTCHA_SITE_KEY;
+    if (!siteKey) {
+      return res.status(500).json({ message: "reCAPTCHA not configured" });
+    }
+    res.json({ siteKey });
+  });
+
   // Authentication endpoints
   app.post("/api/auth/register", async (req, res) => {
     try {
-      const { email, password, firstName, lastName, username } = req.body;
+      const { email, password, firstName, lastName, username, recaptchaToken } = req.body;
       
       if (!email || !password || !firstName || !lastName) {
         return res.status(400).json({ message: "Missing required fields" });
+      }
+
+      // Verify reCAPTCHA
+      const isRecaptchaValid = await verifyRecaptcha(recaptchaToken);
+      if (!isRecaptchaValid) {
+        return res.status(400).json({ message: "Invalid reCAPTCHA verification" });
       }
 
       // Check if user already exists
@@ -62,10 +104,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/auth/login", async (req, res) => {
     try {
-      const { email, password } = req.body;
+      const { email, password, recaptchaToken } = req.body;
       
       if (!email || !password) {
         return res.status(400).json({ message: "Email and password are required" });
+      }
+
+      // Verify reCAPTCHA
+      const isRecaptchaValid = await verifyRecaptcha(recaptchaToken);
+      if (!isRecaptchaValid) {
+        return res.status(400).json({ message: "Invalid reCAPTCHA verification" });
       }
 
       // Find user by email

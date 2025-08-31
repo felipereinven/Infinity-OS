@@ -233,3 +233,10 @@ Changelog:
   • Footer actualizado con emails de contacto y navegación funcional a secciones internas
   • Botones "Regístrate Ahora" ahora redirigen a /auth?action=register para mostrar directamente la pestaña de registro
   • Sistema de detección de parámetros URL implementado en AuthPage para mostrar automáticamente la pestaña correcta
+- August 31, 2025. Sistema reCAPTCHA implementado completamente:
+  • Verificación reCAPTCHA v2 agregada a formularios de login y registro
+  • Endpoint backend /api/recaptcha/site-key para obtener clave del sitio de forma segura
+  • Validación del backend con verificación del token reCAPTCHA en Google
+  • Interfaz de usuario con componentes ReCAPTCHA integrados en ambos formularios
+  • Sistema de protección contra bots y ataques automatizados implementado
+  • Manejo de errores y validación tanto en frontend como backend

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation, Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import ReCAPTCHA from "react-google-recaptcha";
 import { 
   Globe, 
   Mail, 
@@ -27,6 +28,7 @@ import {
 interface LoginData {
   email: string;
   password: string;
+  recaptchaToken?: string;
 }
 
 interface RegisterData {
@@ -35,6 +37,7 @@ interface RegisterData {
   firstName: string;
   lastName: string;
   username: string;
+  recaptchaToken?: string;
 }
 
 export default function AuthPage() {
@@ -43,6 +46,9 @@ export default function AuthPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [activeTab, setActiveTab] = useState("login");
   const [isLogin, setIsLogin] = useState(true);
+  const [recaptchaSiteKey, setRecaptchaSiteKey] = useState<string>("");
+  const loginRecaptchaRef = useRef<ReCAPTCHA>(null);
+  const registerRecaptchaRef = useRef<ReCAPTCHA>(null);
   
   // Form states
   const [loginData, setLoginData] = useState<LoginData>({
@@ -72,6 +78,18 @@ export default function AuthPage() {
         // User not authenticated, continue to auth page
       }
     };
+
+    const fetchRecaptchaSiteKey = async () => {
+      try {
+        const response = await fetch("/api/recaptcha/site-key");
+        if (response.ok) {
+          const data = await response.json();
+          setRecaptchaSiteKey(data.siteKey);
+        }
+      } catch (error) {
+        console.error("Failed to fetch reCAPTCHA site key:", error);
+      }
+    };
     
     // Check URL parameters to determine which tab to show
     const urlParams = new URLSearchParams(window.location.search);
@@ -86,6 +104,7 @@ export default function AuthPage() {
     }
     
     checkAuth();
+    fetchRecaptchaSiteKey();
   }, [setLocation]);
 
   const loginMutation = useMutation({
@@ -151,7 +170,19 @@ export default function AuthPage() {
       });
       return;
     }
-    loginMutation.mutate(loginData);
+
+    // Get reCAPTCHA token
+    const recaptchaToken = loginRecaptchaRef.current?.getValue();
+    if (!recaptchaToken) {
+      toast({
+        title: "Verificación requerida",
+        description: "Por favor completa la verificación reCAPTCHA.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    loginMutation.mutate({ ...loginData, recaptchaToken });
   };
 
   const handleRegister = (e: React.FormEvent) => {
@@ -169,8 +200,19 @@ export default function AuthPage() {
     if (!registerData.username) {
       registerData.username = registerData.email.split('@')[0];
     }
+
+    // Get reCAPTCHA token
+    const recaptchaToken = registerRecaptchaRef.current?.getValue();
+    if (!recaptchaToken) {
+      toast({
+        title: "Verificación requerida",
+        description: "Por favor completa la verificación reCAPTCHA.",
+        variant: "destructive",
+      });
+      return;
+    }
     
-    registerMutation.mutate(registerData);
+    registerMutation.mutate({ ...registerData, recaptchaToken });
   };
 
   const features = [
@@ -347,6 +389,17 @@ export default function AuthPage() {
                       </div>
                     </div>
 
+                    {/* reCAPTCHA for login */}
+                    {recaptchaSiteKey && (
+                      <div className="flex justify-center">
+                        <ReCAPTCHA
+                          ref={loginRecaptchaRef}
+                          sitekey={recaptchaSiteKey}
+                          theme="light"
+                        />
+                      </div>
+                    )}
+
                     <Button 
                       type="submit" 
                       className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
@@ -439,6 +492,17 @@ export default function AuthPage() {
                         Al crear una cuenta, aceptas nuestros términos de servicio y política de privacidad.
                       </AlertDescription>
                     </Alert>
+
+                    {/* reCAPTCHA for register */}
+                    {recaptchaSiteKey && (
+                      <div className="flex justify-center">
+                        <ReCAPTCHA
+                          ref={registerRecaptchaRef}
+                          sitekey={recaptchaSiteKey}
+                          theme="light"
+                        />
+                      </div>
+                    )}
 
                     <Button 
                       type="submit" 
