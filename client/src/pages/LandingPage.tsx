@@ -264,6 +264,146 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* Pricing Section */}
+      <section className="py-20 bg-gradient-to-br from-slate-50 to-blue-50 dark:from-slate-900 dark:to-slate-800">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-16">
+            <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white mb-4">
+              Precios Transparentes
+            </h2>
+            <p className="text-xl text-slate-600 dark:text-slate-300 max-w-2xl mx-auto">
+              Un solo plan, todas las funciones. Sin límites de usuarios ni transacciones.
+            </p>
+          </div>
+          
+          <div className="max-w-4xl mx-auto grid md:grid-cols-2 gap-8">
+            {/* Monthly Plan */}
+            <Card className="relative border-2 border-slate-200 dark:border-slate-700 shadow-xl">
+              <CardContent className="p-8">
+                <div className="text-center mb-8">
+                  <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Plan Mensual</h3>
+                  <div className="flex items-center justify-center mb-4">
+                    <span className="text-4xl font-bold text-slate-900 dark:text-white">$200,000</span>
+                    <span className="text-slate-600 dark:text-slate-400 ml-2">COP/mes</span>
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-400">Flexibilidad total, cancela cuando quieras</p>
+                </div>
+                
+                <div className="space-y-4 mb-8">
+                  <div className="flex items-center">
+                    <CheckCircle className="h-5 w-5 text-green-500 mr-3" />
+                    <span className="text-slate-700 dark:text-slate-300">Usuarios ilimitados</span>
+                  </div>
+                  <div className="flex items-center">
+                    <CheckCircle className="h-5 w-5 text-green-500 mr-3" />
+                    <span className="text-slate-700 dark:text-slate-300">Transacciones ilimitadas</span>
+                  </div>
+                  <div className="flex items-center">
+                    <CheckCircle className="h-5 w-5 text-green-500 mr-3" />
+                    <span className="text-slate-700 dark:text-slate-300">Infinity AI Assistant</span>
+                  </div>
+                  <div className="flex items-center">
+                    <CheckCircle className="h-5 w-5 text-green-500 mr-3" />
+                    <span className="text-slate-700 dark:text-slate-300">Soporte técnico 24/7</span>
+                  </div>
+                  <div className="flex items-center">
+                    <CheckCircle className="h-5 w-5 text-green-500 mr-3" />
+                    <span className="text-slate-700 dark:text-slate-300">Backups automáticos</span>
+                  </div>
+                  <div className="flex items-center">
+                    <CheckCircle className="h-5 w-5 text-green-500 mr-3" />
+                    <span className="text-slate-700 dark:text-slate-300">Todas las funciones incluidas</span>
+                  </div>
+                </div>
+                
+                <Link href="/auth" className="block">
+                  <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 text-lg font-semibold">
+                    Comenzar Ahora
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+
+            {/* Annual Plan */}
+            <Card className="relative border-2 border-blue-500 shadow-xl bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20">
+              <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
+                <Badge className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-4 py-1 text-sm font-semibold">
+                  Ahorra 2 meses
+                </Badge>
+              </div>
+              
+              <CardContent className="p-8">
+                <div className="text-center mb-8">
+                  <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Plan Anual</h3>
+                  <div className="flex items-center justify-center mb-2">
+                    <span className="text-4xl font-bold text-blue-600 dark:text-blue-400">$2,000,000</span>
+                    <span className="text-slate-600 dark:text-slate-400 ml-2">COP/año</span>
+                  </div>
+                  <div className="flex items-center justify-center mb-4">
+                    <span className="text-slate-500 dark:text-slate-400 line-through text-lg">$2,400,000</span>
+                    <span className="text-green-600 dark:text-green-400 ml-2 font-semibold">Ahorras $400,000</span>
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-400">Equivale a $166,667 COP/mes</p>
+                </div>
+                
+                <div className="space-y-4 mb-8">
+                  <div className="flex items-center">
+                    <CheckCircle className="h-5 w-5 text-green-500 mr-3" />
+                    <span className="text-slate-700 dark:text-slate-300">Todo lo del plan mensual</span>
+                  </div>
+                  <div className="flex items-center">
+                    <CheckCircle className="h-5 w-5 text-green-500 mr-3" />
+                    <span className="text-slate-700 dark:text-slate-300">2 meses gratis</span>
+                  </div>
+                  <div className="flex items-center">
+                    <CheckCircle className="h-5 w-5 text-green-500 mr-3" />
+                    <span className="text-slate-700 dark:text-slate-300">Onboarding personalizado</span>
+                  </div>
+                  <div className="flex items-center">
+                    <CheckCircle className="h-5 w-5 text-green-500 mr-3" />
+                    <span className="text-slate-700 dark:text-slate-300">Manager de cuenta dedicado</span>
+                  </div>
+                  <div className="flex items-center">
+                    <CheckCircle className="h-5 w-5 text-green-500 mr-3" />
+                    <span className="text-slate-700 dark:text-slate-300">Capacitación para tu equipo</span>
+                  </div>
+                  <div className="flex items-center">
+                    <CheckCircle className="h-5 w-5 text-green-500 mr-3" />
+                    <span className="text-slate-700 dark:text-slate-300">Soporte prioritario</span>
+                  </div>
+                </div>
+                
+                <Link href="/auth" className="block">
+                  <Button className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white py-3 text-lg font-semibold">
+                    Ahorra Ahora
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+          </div>
+          
+          <div className="text-center mt-12">
+            <p className="text-slate-600 dark:text-slate-400 mb-4">
+              ¿Necesitas más de 50 usuarios? Contáctanos para descuentos corporativos.
+            </p>
+            <div className="flex items-center justify-center space-x-6 text-sm text-slate-500 dark:text-slate-400">
+              <div className="flex items-center">
+                <Shield className="h-4 w-4 mr-2" />
+                <span>30 días de garantía</span>
+              </div>
+              <div className="flex items-center">
+                <CreditCard className="h-4 w-4 mr-2" />
+                <span>Sin permanencia</span>
+              </div>
+              <div className="flex items-center">
+                <HeartHandshake className="h-4 w-4 mr-2" />
+                <span>Migración gratuita</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* CTA Section */}
       <section className="py-20 bg-gradient-to-r from-blue-600 to-indigo-600">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center">

@@ -222,3 +222,10 @@ Changelog:
   • CSS optimizado para touch targets y experiencia móvil nativa
   • Sistema preparado para deployment en Google Play Store y App Store
   • Dashboard y componentes principales optimizados para pantallas móviles
+- August 31, 2025. Sección de precios agregada a landing page:
+  • Tabla de precios profesional con dos planes: Mensual ($200,000 COP) y Anual ($2,000,000 COP)
+  • Plan anual incluye ahorro de 2 meses (equivalente a $400,000 COP de descuento)
+  • Diseño responsive con badges y gradientes para destacar el valor del plan anual
+  • Funciones detalladas para cada plan con iconos de verificación
+  • Garantías y políticas claramente mostradas (30 días garantía, sin permanencia, migración gratuita)
+  • Botón de modo oscuro agregado al topbar móvil para acceso completo al tema en dispositivos móviles
