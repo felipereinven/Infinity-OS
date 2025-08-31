@@ -927,6 +927,9 @@ export async function seedDatabase() {
   }
 }
 
+// Automatic seeding disabled to prevent blocking deployment health checks
+// Use the API endpoint /api/admin/seed-database to seed the database manually
+/*
 // Ejecutar el seeder si este archivo se ejecuta directamente
 if (import.meta.url === `file://${process.argv[1]}`) {
   seedDatabase().then(() => {
@@ -937,3 +940,4 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     process.exit(1);
   });
 }
+*/

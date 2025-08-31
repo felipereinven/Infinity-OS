@@ -2,8 +2,6 @@ import express, { type Request, Response, NextFunction } from "express";
 import compression from "compression";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
-import { initializeOptimizations } from "./utils/dbOptimization";
-import { scheduleAutomaticBackups } from "./utils/backupSystem";
 
 const app = express();
 
@@ -83,33 +81,6 @@ app.use((req, res, next) => {
   }, () => {
     log(`serving on port ${port}`);
     log("Server is ready to accept connections");
-    
-    // Optional: Initialize database optimizations asynchronously after server starts
-    // This is now moved to a separate endpoint to prevent blocking deployment health checks
-    // Uncomment the following block if you want automatic initialization:
-    /*
-    setImmediate(async () => {
-      try {
-        console.log("Starting optional database initialization...");
-        
-        // Add timeout to prevent hanging during deployment
-        const initPromise = Promise.all([
-          initializeOptimizations(),
-          scheduleAutomaticBackups()
-        ]);
-        
-        const timeoutPromise = new Promise((_, reject) => 
-          setTimeout(() => reject(new Error('Database initialization timeout')), 45000)
-        );
-        
-        await Promise.race([initPromise, timeoutPromise]);
-        
-        log("Optional database initialization completed");
-      } catch (error) {
-        console.warn("Optional database initialization failed (this won't affect server operation):", error);
-        // Don't crash the server if database initialization fails
-      }
-    });
-    */
+    log("Health checks are ready at / and /health endpoints");
   });
 })();
