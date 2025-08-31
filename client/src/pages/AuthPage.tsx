@@ -333,17 +333,17 @@ export default function AuthPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
-      {/* Header */}
+      {/* Header - Mobile Optimized */}
       <header className="relative z-50 border-b border-gray-200/50 dark:border-gray-700/50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
+        <div className="container mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-14 sm:h-16">
             <div className="flex items-center space-x-2">
-              <Globe className="h-8 w-8 text-blue-600 dark:text-blue-400" />
-              <span className="text-xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+              <Globe className="h-6 w-6 sm:h-8 sm:w-8 text-blue-600 dark:text-blue-400" />
+              <span className="text-lg sm:text-xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
                 Infinity TravelOS
               </span>
             </div>
-            <div className="flex items-center space-x-4">
+            <div className="hidden sm:flex items-center space-x-4">
               <Link href="/">
                 <Button variant="ghost" className="text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400">
                   Inicio
@@ -360,8 +360,8 @@ export default function AuthPage() {
         </div>
       </header>
 
-      <div className="flex">
-      {/* Left Panel - Hero/Features */}
+      <div className="flex flex-col lg:flex-row">
+      {/* Left Panel - Hero/Features - Hidden on mobile */}
       <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-br from-blue-600 to-indigo-700" />
         <div className="absolute inset-0 bg-black/20" />
@@ -412,11 +412,11 @@ export default function AuthPage() {
         </div>
       </div>
 
-      {/* Right Panel - Auth Forms */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-8">
+      {/* Right Panel - Auth Forms - Mobile Optimized */}
+      <div className="w-full lg:w-1/2 flex items-center justify-center p-4 sm:p-6 lg:p-8 min-h-[calc(100vh-3.5rem)] sm:min-h-[calc(100vh-4rem)]">
         <div className="w-full max-w-md">
           {/* Mobile Logo */}
-          <div className="lg:hidden flex items-center justify-center space-x-2 mb-8">
+          <div className="lg:hidden flex items-center justify-center space-x-2 mb-6 sm:mb-8">
             <Globe className="h-8 w-8 text-blue-600 dark:text-blue-400" />
             <span className="text-xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
               Infinity TravelOS
@@ -424,25 +424,25 @@ export default function AuthPage() {
           </div>
 
           <Card className="border-0 shadow-2xl">
-            <CardHeader className="text-center pb-4">
-              <CardTitle className="text-2xl font-bold text-slate-900 dark:text-white">
+            <CardHeader className="text-center pb-3 sm:pb-4 px-4 sm:px-6">
+              <CardTitle className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
                 Bienvenido
               </CardTitle>
-              <CardDescription className="text-slate-600 dark:text-slate-300">
+              <CardDescription className="text-sm sm:text-base text-slate-600 dark:text-slate-300">
                 Accede a tu sistema de gestión de viajes
               </CardDescription>
             </CardHeader>
 
-            <CardContent>
+            <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6">
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="grid w-full grid-cols-2">
-                  <TabsTrigger value="login">Iniciar Sesión</TabsTrigger>
-                  <TabsTrigger value="register">Crear Cuenta</TabsTrigger>
+                <TabsList className="grid w-full grid-cols-2 h-10 sm:h-11">
+                  <TabsTrigger value="login" className="text-sm sm:text-base">Iniciar Sesión</TabsTrigger>
+                  <TabsTrigger value="register" className="text-sm sm:text-base">Crear Cuenta</TabsTrigger>
                 </TabsList>
 
                 {/* Login Tab */}
-                <TabsContent value="login" className="space-y-4">
-                  <form onSubmit={handleLogin} className="space-y-4">
+                <TabsContent value="login" className="space-y-3 sm:space-y-4 mt-4 sm:mt-6">
+                  <form onSubmit={handleLogin} className="space-y-3 sm:space-y-4">
                     <div className="space-y-2">
                       <Label htmlFor="email">Email</Label>
                       <div className="relative">
@@ -489,31 +489,32 @@ export default function AuthPage() {
                           ref={loginRecaptchaRef}
                           sitekey={recaptchaSiteKey}
                           theme="light"
+                          size="compact"
                         />
                       </div>
                     )}
 
                     <Button 
                       type="submit" 
-                      className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
+                      className="w-full h-10 sm:h-11 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-sm sm:text-base"
                       disabled={loginMutation.isPending}
                     >
                       {loginMutation.isPending ? "Iniciando sesión..." : "Iniciar Sesión"}
-                      <ArrowRight className="ml-2 h-4 w-4" />
+                      <ArrowRight className="ml-2 h-3 w-3 sm:h-4 sm:w-4" />
                     </Button>
                   </form>
 
                   <div className="text-center">
-                    <a href="#" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">
+                    <a href="#" className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">
                       ¿Olvidaste tu contraseña?
                     </a>
                   </div>
                 </TabsContent>
 
                 {/* Register Tab */}
-                <TabsContent value="register" className="space-y-4">
-                  <form onSubmit={handleRegister} className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
+                <TabsContent value="register" className="space-y-3 sm:space-y-4 mt-4 sm:mt-6">
+                  <form onSubmit={handleRegister} className="space-y-3 sm:space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                       <div className="space-y-2">
                         <Label htmlFor="firstName">Nombre</Label>
                         <Input
@@ -578,45 +579,45 @@ export default function AuthPage() {
                         </button>
                       </div>
                       
-                      {/* Password Strength Indicator */}
+                      {/* Password Strength Indicator - Mobile Optimized */}
                       {registerData.password && (
-                        <div className="mt-2 p-3 bg-slate-50 dark:bg-slate-800 rounded-lg">
+                        <div className="mt-2 p-2 sm:p-3 bg-slate-50 dark:bg-slate-800 rounded-lg">
                           {/* Strength Level and Progress Bar */}
-                          <div className="mb-3">
-                            <div className="flex items-center justify-between mb-2">
-                              <div className="text-sm font-medium text-slate-700 dark:text-slate-300">Fortaleza de la contraseña:</div>
+                          <div className="mb-2 sm:mb-3">
+                            <div className="flex items-center justify-between mb-1 sm:mb-2">
+                              <div className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300">Fortaleza:</div>
                               {getPasswordStrength(registerData.password).strengthLabel && (
-                                <span className={`text-sm font-semibold ${getPasswordStrength(registerData.password).strengthColor}`}>
+                                <span className={`text-xs sm:text-sm font-semibold ${getPasswordStrength(registerData.password).strengthColor}`}>
                                   {getPasswordStrength(registerData.password).strengthLabel}
                                 </span>
                               )}
                             </div>
                             {getPasswordStrength(registerData.password).strengthLevel > 0 && (
-                              <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                              <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5 sm:h-2">
                                 <div 
-                                  className={`h-2 rounded-full transition-all duration-300 ${getPasswordStrength(registerData.password).barColor}`}
+                                  className={`h-1.5 sm:h-2 rounded-full transition-all duration-300 ${getPasswordStrength(registerData.password).barColor}`}
                                   style={{ width: `${getPasswordStrength(registerData.password).strengthPercentage}%` }}
                                 ></div>
                               </div>
                             )}
                           </div>
                           
-                          <div className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Requisitos de contraseña:</div>
-                          <div className="space-y-1 text-xs">
+                          <div className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 sm:mb-2">Requisitos:</div>
+                          <div className="space-y-0.5 sm:space-y-1 text-xs">
                             {[
                               { key: 'minLength', text: 'Mínimo 8 caracteres', check: getPasswordStrength(registerData.password).checks.minLength },
-                              { key: 'hasUppercase', text: 'Al menos una mayúscula (A-Z)', check: getPasswordStrength(registerData.password).checks.hasUppercase },
-                              { key: 'hasLowercase', text: 'Al menos una minúscula (a-z)', check: getPasswordStrength(registerData.password).checks.hasLowercase },
-                              { key: 'hasNumber', text: 'Al menos un número (0-9)', check: getPasswordStrength(registerData.password).checks.hasNumber },
-                              { key: 'hasSpecialChar', text: 'Al menos un carácter especial (!@#$%)', check: getPasswordStrength(registerData.password).checks.hasSpecialChar }
+                              { key: 'hasUppercase', text: 'Mayúscula (A-Z)', check: getPasswordStrength(registerData.password).checks.hasUppercase },
+                              { key: 'hasLowercase', text: 'Minúscula (a-z)', check: getPasswordStrength(registerData.password).checks.hasLowercase },
+                              { key: 'hasNumber', text: 'Número (0-9)', check: getPasswordStrength(registerData.password).checks.hasNumber },
+                              { key: 'hasSpecialChar', text: 'Carácter especial (!@#$)', check: getPasswordStrength(registerData.password).checks.hasSpecialChar }
                             ].map(requirement => (
-                              <div key={requirement.key} className="flex items-center space-x-2">
+                              <div key={requirement.key} className="flex items-center space-x-1.5 sm:space-x-2">
                                 {requirement.check ? (
-                                  <Check className="h-3 w-3 text-green-600" />
+                                  <Check className="h-3 w-3 text-green-600 flex-shrink-0" />
                                 ) : (
-                                  <X className="h-3 w-3 text-red-500" />
+                                  <X className="h-3 w-3 text-red-500 flex-shrink-0" />
                                 )}
-                                <span className={requirement.check ? 'text-green-700 dark:text-green-400' : 'text-slate-600 dark:text-slate-400'}>
+                                <span className={`${requirement.check ? 'text-green-700 dark:text-green-400' : 'text-slate-600 dark:text-slate-400'} leading-tight`}>
                                   {requirement.text}
                                 </span>
                               </div>
@@ -650,15 +651,15 @@ export default function AuthPage() {
                       
                       {/* Password Match Indicator */}
                       {registerData.confirmPassword && (
-                        <div className="flex items-center space-x-2 mt-1">
+                        <div className="flex items-center space-x-1.5 sm:space-x-2 mt-1">
                           {passwordsMatch ? (
                             <>
-                              <Check className="h-3 w-3 text-green-600" />
+                              <Check className="h-3 w-3 text-green-600 flex-shrink-0" />
                               <span className="text-xs text-green-700 dark:text-green-400">Las contraseñas coinciden</span>
                             </>
                           ) : (
                             <>
-                              <X className="h-3 w-3 text-red-500" />
+                              <X className="h-3 w-3 text-red-500 flex-shrink-0" />
                               <span className="text-xs text-red-600 dark:text-red-400">Las contraseñas no coinciden</span>
                             </>
                           )}
@@ -666,9 +667,9 @@ export default function AuthPage() {
                       )}
                     </div>
 
-                    <Alert>
-                      <AlertCircle className="h-4 w-4" />
-                      <AlertDescription className="text-sm">
+                    <Alert className="p-2 sm:p-4">
+                      <AlertCircle className="h-3 w-3 sm:h-4 sm:w-4" />
+                      <AlertDescription className="text-xs sm:text-sm leading-relaxed">
                         Al crear una cuenta, aceptas nuestros términos de servicio y política de privacidad.
                       </AlertDescription>
                     </Alert>
@@ -680,17 +681,18 @@ export default function AuthPage() {
                           ref={registerRecaptchaRef}
                           sitekey={recaptchaSiteKey}
                           theme="light"
+                          size="compact"
                         />
                       </div>
                     )}
 
                     <Button 
                       type="submit" 
-                      className="w-full bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700"
+                      className="w-full h-10 sm:h-11 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-sm sm:text-base"
                       disabled={registerMutation.isPending}
                     >
                       {registerMutation.isPending ? "Creando cuenta..." : "Crear Cuenta"}
-                      <ArrowRight className="ml-2 h-4 w-4" />
+                      <ArrowRight className="ml-2 h-3 w-3 sm:h-4 sm:w-4" />
                     </Button>
                   </form>
                 </TabsContent>
