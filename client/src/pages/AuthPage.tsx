@@ -22,7 +22,9 @@ import {
   Sparkles,
   Shield,
   Zap,
-  Users
+  Users,
+  Check,
+  X
 } from "lucide-react";
 
 interface LoginData {
@@ -34,6 +36,7 @@ interface LoginData {
 interface RegisterData {
   email: string;
   password: string;
+  confirmPassword: string;
   firstName: string;
   lastName: string;
   username: string;
@@ -59,10 +62,28 @@ export default function AuthPage() {
   const [registerData, setRegisterData] = useState<RegisterData>({
     email: "",
     password: "",
+    confirmPassword: "",
     firstName: "",
     lastName: "",
     username: ""
   });
+
+  // Password strength validation
+  const getPasswordStrength = (password: string) => {
+    const checks = {
+      minLength: password.length >= 8,
+      hasUppercase: /[A-Z]/.test(password),
+      hasLowercase: /[a-z]/.test(password),
+      hasNumber: /\d/.test(password),
+      hasSpecialChar: /[!@#$%^&*(),.?":{}|<>]/.test(password)
+    };
+    
+    const passedChecks = Object.values(checks).filter(Boolean).length;
+    return { checks, passedChecks, isStrong: passedChecks === 5 };
+  };
+
+  const passwordsMatch = registerData.password && registerData.confirmPassword && 
+    registerData.password === registerData.confirmPassword;
 
   // Check if user is already authenticated and handle URL parameters
   useEffect(() => {
@@ -191,6 +212,27 @@ export default function AuthPage() {
       toast({
         title: "Campos requeridos",
         description: "Por favor completa todos los campos obligatorios.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validate password strength
+    const { isStrong } = getPasswordStrength(registerData.password);
+    if (!isStrong) {
+      toast({
+        title: "Contraseña débil",
+        description: "La contraseña debe cumplir todos los requisitos de seguridad.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validate password confirmation
+    if (registerData.password !== registerData.confirmPassword) {
+      toast({
+        title: "Contraseñas no coinciden",
+        description: "La contraseña y su confirmación deben ser idénticas.",
         variant: "destructive",
       });
       return;
@@ -484,6 +526,66 @@ export default function AuthPage() {
                           {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
                       </div>
+                      
+                      {/* Password Strength Indicator */}
+                      {registerData.password && (
+                        <div className="mt-2 p-3 bg-slate-50 dark:bg-slate-800 rounded-lg">
+                          <div className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Requisitos de contraseña:</div>
+                          <div className="space-y-1 text-xs">
+                            {[
+                              { key: 'minLength', text: 'Mínimo 8 caracteres', check: getPasswordStrength(registerData.password).checks.minLength },
+                              { key: 'hasUppercase', text: 'Al menos una mayúscula (A-Z)', check: getPasswordStrength(registerData.password).checks.hasUppercase },
+                              { key: 'hasLowercase', text: 'Al menos una minúscula (a-z)', check: getPasswordStrength(registerData.password).checks.hasLowercase },
+                              { key: 'hasNumber', text: 'Al menos un número (0-9)', check: getPasswordStrength(registerData.password).checks.hasNumber },
+                              { key: 'hasSpecialChar', text: 'Al menos un carácter especial (!@#$%)', check: getPasswordStrength(registerData.password).checks.hasSpecialChar }
+                            ].map(requirement => (
+                              <div key={requirement.key} className="flex items-center space-x-2">
+                                {requirement.check ? (
+                                  <Check className="h-3 w-3 text-green-600" />
+                                ) : (
+                                  <X className="h-3 w-3 text-red-500" />
+                                )}
+                                <span className={requirement.check ? 'text-green-700 dark:text-green-400' : 'text-slate-600 dark:text-slate-400'}>
+                                  {requirement.text}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="confirmPassword">Confirmar Contraseña</Label>
+                      <div className="relative">
+                        <Lock className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                        <Input
+                          id="confirmPassword"
+                          type={showPassword ? "text" : "password"}
+                          placeholder="••••••••"
+                          value={registerData.confirmPassword}
+                          onChange={(e) => setRegisterData(prev => ({ ...prev, confirmPassword: e.target.value }))}
+                          className="pl-10"
+                          required
+                        />
+                      </div>
+                      
+                      {/* Password Match Indicator */}
+                      {registerData.confirmPassword && (
+                        <div className="flex items-center space-x-2 mt-1">
+                          {passwordsMatch ? (
+                            <>
+                              <Check className="h-3 w-3 text-green-600" />
+                              <span className="text-xs text-green-700 dark:text-green-400">Las contraseñas coinciden</span>
+                            </>
+                          ) : (
+                            <>
+                              <X className="h-3 w-3 text-red-500" />
+                              <span className="text-xs text-red-600 dark:text-red-400">Las contraseñas no coinciden</span>
+                            </>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     <Alert>
