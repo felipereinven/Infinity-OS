@@ -9,7 +9,7 @@ const app = express();
 
 // Enable gzip compression for better performance
 app.use(compression({
-  filter: (req, res) => {
+  filter: (req: any, res: any) => {
     if (req.headers['x-no-compression']) {
       return false;
     }
@@ -53,12 +53,6 @@ app.use((req, res, next) => {
 });
 
 (async () => {
-  // Initialize database optimizations
-  await initializeOptimizations();
-  
-  // Schedule automatic backups
-  await scheduleAutomaticBackups();
-  
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
@@ -88,5 +82,25 @@ app.use((req, res, next) => {
     reusePort: true,
   }, () => {
     log(`serving on port ${port}`);
+    
+    // Initialize database optimizations asynchronously after server starts
+    // This prevents blocking the health check during deployment
+    setImmediate(async () => {
+      try {
+        // Add timeout to prevent hanging during deployment
+        const timeout = setTimeout(() => {
+          console.warn("Database initialization is taking longer than expected");
+        }, 30000); // 30 second warning
+        
+        await initializeOptimizations();
+        await scheduleAutomaticBackups();
+        
+        clearTimeout(timeout);
+        log("Database initialization completed");
+      } catch (error) {
+        console.error("Error during database initialization:", error);
+        // Don't crash the server if database initialization fails
+      }
+    });
   });
 })();

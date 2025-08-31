@@ -42,6 +42,15 @@ async function verifyRecaptcha(token: string): Promise<boolean> {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Health check endpoint - responds immediately without database operations
+  app.get("/", (req, res) => {
+    res.json({ 
+      status: "healthy", 
+      service: "Infinity TravelOS",
+      timestamp: new Date().toISOString()
+    });
+  });
+
   // Setup session middleware
   setupSession(app);
 
@@ -828,7 +837,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const secret = TFAService.generateTFASecret(user.email);
-      const qrCodeUrl = await TFAService.generateQRCode(secret.otpauth_url);
+      const qrCodeUrl = await TFAService.generateQRCode(secret.otpauth_url || '');
       const backupCodes = TFAService.generateBackupCodes();
 
       res.json({
