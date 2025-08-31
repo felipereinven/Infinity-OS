@@ -58,7 +58,7 @@ export default function AuthPage() {
     username: ""
   });
 
-  // Check if user is already authenticated
+  // Check if user is already authenticated and handle URL parameters
   useEffect(() => {
     const checkAuth = async () => {
       try {
@@ -72,6 +72,19 @@ export default function AuthPage() {
         // User not authenticated, continue to auth page
       }
     };
+    
+    // Check URL parameters to determine which tab to show
+    const urlParams = new URLSearchParams(window.location.search);
+    const action = urlParams.get('action');
+    
+    if (action === 'register') {
+      setActiveTab("register");
+      setIsLogin(false);
+    } else {
+      setActiveTab("login");
+      setIsLogin(true);
+    }
+    
     checkAuth();
   }, [setLocation]);
 

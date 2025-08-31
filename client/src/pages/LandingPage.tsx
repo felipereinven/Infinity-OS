@@ -141,7 +141,7 @@ export default function LandingPage() {
               Con <strong>notificaciones automáticas</strong> de recordatorios de pagos, cobros y emisiones para una gestión perfecta de tu agencia.
             </p>
             <div className="flex justify-center">
-              <Link href="/auth">
+              <Link href="/auth?action=register">
                 <Button size="lg" className="w-full sm:w-auto bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-8 py-3 text-lg shadow-xl">
                   Regístrate Ahora
                   <ArrowRight className="ml-2 h-5 w-5" />
@@ -316,7 +316,7 @@ export default function LandingPage() {
                   </div>
                 </div>
                 
-                <Link href="/auth" className="block">
+                <Link href="/auth?action=register" className="block">
                   <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 text-lg font-semibold">
                     Comenzar Ahora
                   </Button>
@@ -373,7 +373,7 @@ export default function LandingPage() {
                   </div>
                 </div>
                 
-                <Link href="/auth" className="block">
+                <Link href="/auth?action=register" className="block">
                   <Button className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white py-3 text-lg font-semibold">
                     Ahorra Ahora
                   </Button>
@@ -416,7 +416,7 @@ export default function LandingPage() {
               Únete a miles de agencias que ya están creciendo con Infinity TravelOS
             </p>
             <div className="flex justify-center">
-              <Link href="/auth">
+              <Link href="/auth?action=register">
                 <Button size="lg" className="w-full sm:w-auto bg-white text-blue-600 hover:bg-blue-50 px-8 py-3 text-lg font-semibold shadow-lg">
                   Regístrate Ahora
                   <ArrowRight className="ml-2 h-5 w-5" />

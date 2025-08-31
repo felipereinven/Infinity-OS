@@ -231,3 +231,5 @@ Changelog:
   • Enlaces del footer vinculados a secciones específicas de la landing page (#inicio, #caracteristicas, #precios)
   • Eliminadas referencias a "prueba gratuita" en favor de "30 días de garantía"
   • Footer actualizado con emails de contacto y navegación funcional a secciones internas
+  • Botones "Regístrate Ahora" ahora redirigen a /auth?action=register para mostrar directamente la pestaña de registro
+  • Sistema de detección de parámetros URL implementado en AuthPage para mostrar automáticamente la pestaña correcta
