@@ -123,7 +123,7 @@ export default function LandingPage() {
       </nav>
 
       {/* Hero Section */}
-      <section className="relative overflow-hidden py-20 sm:py-32">
+      <section id="inicio" className="relative overflow-hidden py-20 sm:py-32">
         <div className="absolute inset-0 bg-gradient-to-r from-blue-600/10 to-indigo-600/10 dark:from-blue-600/5 dark:to-indigo-600/5" />
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative">
           <div className="max-w-4xl mx-auto text-center">
@@ -149,7 +149,7 @@ export default function LandingPage() {
               </Link>
             </div>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-4">
-              No se requiere tarjeta de crédito • Configuración en 5 minutos • Soporte 24/7
+              30 días de garantía • Sin permanencia • Migración incluida
             </p>
           </div>
         </div>
@@ -179,7 +179,7 @@ export default function LandingPage() {
       </section>
 
       {/* Features Section */}
-      <section className="py-20 bg-slate-50 dark:bg-slate-900">
+      <section id="caracteristicas" className="py-20 bg-slate-50 dark:bg-slate-900">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
             <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white mb-4">
@@ -265,7 +265,7 @@ export default function LandingPage() {
       </section>
 
       {/* Pricing Section */}
-      <section className="py-20 bg-gradient-to-br from-slate-50 to-blue-50 dark:from-slate-900 dark:to-slate-800">
+      <section id="precios" className="py-20 bg-gradient-to-br from-slate-50 to-blue-50 dark:from-slate-900 dark:to-slate-800">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
             <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white mb-4">
@@ -443,25 +443,25 @@ export default function LandingPage() {
             <div>
               <h4 className="font-semibold mb-4">Producto</h4>
               <ul className="space-y-2 text-slate-400">
-                <li><a href="#" className="hover:text-white transition-colors">Características</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Precios</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Demo</a></li>
+                <li><a href="#caracteristicas" className="hover:text-white transition-colors">Características</a></li>
+                <li><a href="#precios" className="hover:text-white transition-colors">Precios</a></li>
+                <li><a href="/auth" className="hover:text-white transition-colors">Acceso al Sistema</a></li>
               </ul>
             </div>
             <div>
               <h4 className="font-semibold mb-4">Soporte</h4>
               <ul className="space-y-2 text-slate-400">
-                <li><a href="#" className="hover:text-white transition-colors">Centro de Ayuda</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Contacto</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Estado del Sistema</a></li>
+                <li><a href="mailto:soporte@infinitytraveloss.com" className="hover:text-white transition-colors">Centro de Ayuda</a></li>
+                <li><a href="mailto:contacto@infinitytraveloss.com" className="hover:text-white transition-colors">Contacto</a></li>
+                <li><a href="#inicio" className="hover:text-white transition-colors">Estado del Sistema</a></li>
               </ul>
             </div>
             <div>
               <h4 className="font-semibold mb-4">Empresa</h4>
               <ul className="space-y-2 text-slate-400">
-                <li><a href="#" className="hover:text-white transition-colors">Acerca de</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Blog</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Carreras</a></li>
+                <li><a href="#inicio" className="hover:text-white transition-colors">Acerca de</a></li>
+                <li><a href="mailto:info@infinitytraveloss.com" className="hover:text-white transition-colors">Información</a></li>
+                <li><a href="/auth" className="hover:text-white transition-colors">Únete al Equipo</a></li>
               </ul>
             </div>
           </div>

@@ -228,4 +228,6 @@ Changelog:
   • Diseño responsive con badges y gradientes para destacar el valor del plan anual
   • Funciones detalladas para cada plan con iconos de verificación
   • Garantías y políticas claramente mostradas (30 días garantía, sin permanencia, migración gratuita)
-  • Botón de modo oscuro agregado al topbar móvil para acceso completo al tema en dispositivos móviles
+  • Enlaces del footer vinculados a secciones específicas de la landing page (#inicio, #caracteristicas, #precios)
+  • Eliminadas referencias a "prueba gratuita" en favor de "30 días de garantía"
+  • Footer actualizado con emails de contacto y navegación funcional a secciones internas
