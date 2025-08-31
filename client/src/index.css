@@ -259,3 +259,22 @@
 ::-webkit-scrollbar-thumb:hover {
   background: hsl(240, 5%, 54.9%);
 }
+
+/* reCAPTCHA styling - make it stretch to full width */
+.g-recaptcha {
+  width: 100% !important;
+}
+
+.g-recaptcha > div {
+  width: 100% !important;
+  transform: scale(1);
+  transform-origin: 0 0;
+}
+
+/* Responsive reCAPTCHA - scale on mobile */
+@media (max-width: 640px) {
+  .g-recaptcha > div {
+    transform: scale(0.9);
+    transform-origin: 0 0;
+  }
+}

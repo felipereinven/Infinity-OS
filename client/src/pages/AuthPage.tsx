@@ -484,12 +484,13 @@ export default function AuthPage() {
 
                     {/* reCAPTCHA for login */}
                     {recaptchaSiteKey && (
-                      <div className="flex justify-center">
+                      <div className="w-full">
                         <ReCAPTCHA
                           ref={loginRecaptchaRef}
                           sitekey={recaptchaSiteKey}
                           theme="light"
-                          size="compact"
+                          size="normal"
+                          className="w-full"
                         />
                       </div>
                     )}
@@ -676,12 +677,13 @@ export default function AuthPage() {
 
                     {/* reCAPTCHA for register */}
                     {recaptchaSiteKey && (
-                      <div className="flex justify-center">
+                      <div className="w-full">
                         <ReCAPTCHA
                           ref={registerRecaptchaRef}
                           sitekey={recaptchaSiteKey}
                           theme="light"
-                          size="compact"
+                          size="normal"
+                          className="w-full"
                         />
                       </div>
                     )}
