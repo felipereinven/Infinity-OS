@@ -61,6 +61,7 @@ export const products = pgTable("products", {
   type: text("type").notNull(), // tour, flight, hotel, package
   description: text("description"),
   basePrice: decimal("base_price", { precision: 10, scale: 2 }),
+
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow(),
 });

@@ -370,7 +370,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Clients endpoints
   app.get("/api/clients", async (req, res) => {
     try {
-      const clients = await storage.getClients();
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      const clients = await storage.getClients(req.session.userId);
       res.json(clients);
     } catch (error) {
       console.error("Error fetching clients:", error);
@@ -380,7 +383,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/clients/:id", async (req, res) => {
     try {
-      const client = await storage.getClient(parseInt(req.params.id));
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      const client = await storage.getClient(parseInt(req.params.id), req.session.userId);
       if (!client) {
         return res.status(404).json({ message: "Client not found" });
       }
@@ -393,8 +399,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/clients", async (req, res) => {
     try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
       const validatedData = insertClientSchema.parse(req.body);
-      const client = await storage.createClient(validatedData);
+      // Asignar el cliente al usuario actual
+      const clientWithUser = { ...validatedData, assignedUserId: req.session.userId };
+      const client = await storage.createClient(clientWithUser);
       res.status(201).json(client);
     } catch (error) {
       console.error("Error creating client:", error);
@@ -404,8 +415,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/clients/:id", async (req, res) => {
     try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
       const validatedData = insertClientSchema.partial().parse(req.body);
-      const client = await storage.updateClient(parseInt(req.params.id), validatedData);
+      const client = await storage.updateClient(parseInt(req.params.id), validatedData, req.session.userId);
       res.json(client);
     } catch (error) {
       console.error("Error updating client:", error);
@@ -415,7 +429,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/clients/:id", async (req, res) => {
     try {
-      await storage.deleteClient(parseInt(req.params.id));
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      await storage.deleteClient(parseInt(req.params.id), req.session.userId);
       res.status(204).send();
     } catch (error) {
       console.error("Error deleting client:", error);
@@ -425,7 +442,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/clients/search/:query", async (req, res) => {
     try {
-      const clients = await storage.searchClients(req.params.query);
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      const clients = await storage.searchClients(req.params.query, req.session.userId);
       res.json(clients);
     } catch (error) {
       console.error("Error searching clients:", error);
@@ -436,7 +456,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Products endpoints
   app.get("/api/products", async (req, res) => {
     try {
-      const products = await storage.getProducts();
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      const products = await storage.getProducts(req.session.userId);
       res.json(products);
     } catch (error) {
       console.error("Error fetching products:", error);
@@ -447,7 +470,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Sales endpoints
   app.get("/api/sales", async (req, res) => {
     try {
-      const sales = await storage.getSales();
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      const sales = await storage.getSales(req.session.userId);
       res.json(sales);
     } catch (error) {
       console.error("Error fetching sales:", error);
@@ -457,7 +483,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/sales/:id", async (req, res) => {
     try {
-      const sale = await storage.getSale(parseInt(req.params.id));
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      const sale = await storage.getSale(parseInt(req.params.id), req.session.userId);
       if (!sale) {
         return res.status(404).json({ message: "Sale not found" });
       }
@@ -470,8 +499,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/sales", async (req, res) => {
     try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
       const validatedData = insertSaleSchema.parse(req.body);
-      const sale = await storage.createSale(validatedData);
+      // Asignar la venta al usuario actual
+      const saleWithUser = { ...validatedData, assignedUserId: req.session.userId };
+      const sale = await storage.createSale(saleWithUser);
       res.status(201).json(sale);
     } catch (error) {
       console.error("Error creating sale:", error);
@@ -481,8 +515,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/sales/:id", async (req, res) => {
     try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
       const validatedData = insertSaleSchema.partial().parse(req.body);
-      const sale = await storage.updateSale(parseInt(req.params.id), validatedData);
+      const sale = await storage.updateSale(parseInt(req.params.id), validatedData, req.session.userId);
       res.json(sale);
     } catch (error) {
       console.error("Error updating sale:", error);
@@ -660,7 +697,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Dashboard stats endpoint
   app.get("/api/dashboard/stats", async (req, res) => {
     try {
-      const stats = await storage.getDashboardStats();
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      const stats = await storage.getSalesStats(req.session.userId);
       res.json(stats);
     } catch (error) {
       console.error("Error fetching dashboard stats:", error);

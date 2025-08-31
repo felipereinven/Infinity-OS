@@ -6,6 +6,11 @@ import {
 } from "../shared/schema";
 
 export async function seedDatabase() {
+  console.log("🌱 Seed deshabilitado para producción - cada usuario tendrá datos privados");
+  return; // Deshabilitar seed para que cada usuario tenga datos limpios
+
+  // CÓDIGO COMENTADO - Solo para desarrollo inicial
+  /*
   console.log("🌱 Empezando a poblar la base de datos...");
 
   try {
@@ -925,6 +930,7 @@ export async function seedDatabase() {
     console.error("❌ Error poblando la base de datos:", error);
     throw error;
   }
+  */
 }
 
 // Automatic seeding disabled to prevent blocking deployment health checks

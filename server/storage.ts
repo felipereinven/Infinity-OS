@@ -20,26 +20,26 @@ export interface IStorage {
   updateUser(id: number, user: Partial<InsertUser>): Promise<User>;
   
   // Clients
-  getClients(limit?: number): Promise<Client[]>;
-  getClient(id: number): Promise<Client | undefined>;
+  getClients(userId: number, limit?: number): Promise<Client[]>;
+  getClient(id: number, userId: number): Promise<Client | undefined>;
   createClient(client: InsertClient): Promise<Client>;
-  updateClient(id: number, client: Partial<InsertClient>): Promise<Client>;
-  deleteClient(id: number): Promise<void>;
-  searchClients(query: string): Promise<Client[]>;
+  updateClient(id: number, client: Partial<InsertClient>, userId: number): Promise<Client>;
+  deleteClient(id: number, userId: number): Promise<void>;
+  searchClients(query: string, userId: number): Promise<Client[]>;
   
   // Products
-  getProducts(): Promise<Product[]>;
-  getProduct(id: number): Promise<Product | undefined>;
+  getProducts(userId: number): Promise<Product[]>;
+  getProduct(id: number, userId: number): Promise<Product | undefined>;
   createProduct(product: InsertProduct): Promise<Product>;
-  updateProduct(id: number, product: Partial<InsertProduct>): Promise<Product>;
+  updateProduct(id: number, product: Partial<InsertProduct>, userId: number): Promise<Product>;
   
   // Sales
-  getSales(limit?: number): Promise<(Sale & { client: Client; product?: Product })[]>;
-  getSale(id: number): Promise<(Sale & { client: Client; product?: Product; payments: Payment[] }) | undefined>;
+  getSales(userId: number, limit?: number): Promise<(Sale & { client: Client; product?: Product })[]>;
+  getSale(id: number, userId: number): Promise<(Sale & { client: Client; product?: Product; payments: Payment[] }) | undefined>;
   createSale(sale: InsertSale): Promise<Sale>;
-  updateSale(id: number, sale: Partial<InsertSale>): Promise<Sale>;
-  getSalesByClient(clientId: number): Promise<Sale[]>;
-  getSalesStats(): Promise<{
+  updateSale(id: number, sale: Partial<InsertSale>, userId: number): Promise<Sale>;
+  getSalesByClient(clientId: number, userId: number): Promise<Sale[]>;
+  getSalesStats(userId: number): Promise<{
     totalSales: number;
     monthlySales: number;
     pendingPayments: number;
@@ -132,6 +132,20 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
+  // Helper function to get organization ID for a user
+  private async getOrganizationId(userId: number): Promise<number> {
+    const user = await this.getUser(userId);
+    if (!user) throw new Error('User not found');
+    
+    // If user is admin, they own their organization
+    if (user.role === 'admin') {
+      return userId;
+    }
+    
+    // If user is sales agent, find their admin (assuming assignedUserId points to admin)
+    // For now, just return userId until we implement proper hierarchy
+    return userId;
+  }
   // Users
   async getUser(id: number): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
@@ -163,8 +177,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Clients
-  async getClients(limit = 50): Promise<Client[]> {
-    return await db.select().from(clients).orderBy(desc(clients.createdAt)).limit(limit);
+  async getClients(userId: number, limit = 50): Promise<Client[]> {
+    return await db.select().from(clients)
+      .where(eq(clients.assignedUserId, userId))
+      .orderBy(desc(clients.createdAt))
+      .limit(limit);
   }
 
   async getClient(id: number): Promise<Client | undefined> {
@@ -186,31 +203,36 @@ export class DatabaseStorage implements IStorage {
     return updatedClient;
   }
 
-  async deleteClient(id: number): Promise<void> {
-    await db.delete(clients).where(eq(clients.id, id));
+  async deleteClient(id: number, userId: number): Promise<void> {
+    await db.delete(clients).where(and(eq(clients.id, id), eq(clients.assignedUserId, userId)));
   }
 
-  async searchClients(query: string): Promise<Client[]> {
+  async searchClients(query: string, userId: number): Promise<Client[]> {
     return await db
       .select()
       .from(clients)
       .where(
-        or(
-          sql`${clients.firstName} ILIKE ${`%${query}%`}`,
-          sql`${clients.lastName} ILIKE ${`%${query}%`}`,
-          sql`${clients.email} ILIKE ${`%${query}%`}`,
-          sql`${clients.phone} ILIKE ${`%${query}%`}`
+        and(
+          eq(clients.assignedUserId, userId),
+          or(
+            sql`${clients.firstName} ILIKE ${`%${query}%`}`,
+            sql`${clients.lastName} ILIKE ${`%${query}%`}`,
+            sql`${clients.email} ILIKE ${`%${query}%`}`,
+            sql`${clients.phone} ILIKE ${`%${query}%`}`
+          )
         )
       );
   }
 
   // Products
-  async getProducts(): Promise<Product[]> {
-    return await db.select().from(products).where(eq(products.isActive, true));
+  async getProducts(userId: number): Promise<Product[]> {
+    return await db.select().from(products)
+      .where(and(eq(products.isActive, true), eq(products.createdByUserId, userId)));
   }
 
-  async getProduct(id: number): Promise<Product | undefined> {
-    const [product] = await db.select().from(products).where(eq(products.id, id));
+  async getProduct(id: number, userId: number): Promise<Product | undefined> {
+    const [product] = await db.select().from(products)
+      .where(and(eq(products.id, id), eq(products.createdByUserId, userId)));
     return product || undefined;
   }
 
@@ -219,17 +241,17 @@ export class DatabaseStorage implements IStorage {
     return newProduct;
   }
 
-  async updateProduct(id: number, product: Partial<InsertProduct>): Promise<Product> {
+  async updateProduct(id: number, product: Partial<InsertProduct>, userId: number): Promise<Product> {
     const [updatedProduct] = await db
       .update(products)
       .set(product)
-      .where(eq(products.id, id))
+      .where(and(eq(products.id, id), eq(products.createdByUserId, userId)))
       .returning();
     return updatedProduct;
   }
 
   // Sales
-  async getSales(limit = 50): Promise<(Sale & { client: Client; product?: Product })[]> {
+  async getSales(userId: number, limit = 50): Promise<(Sale & { client: Client; product?: Product })[]> {
     return await db
       .select({
         id: sales.id,
@@ -243,6 +265,7 @@ export class DatabaseStorage implements IStorage {
         travelDate: sales.travelDate,
         notes: sales.notes,
         salesUserId: sales.salesUserId,
+        assignedUserId: sales.assignedUserId,
         createdAt: sales.createdAt,
         updatedAt: sales.updatedAt,
         client: clients,
@@ -251,11 +274,12 @@ export class DatabaseStorage implements IStorage {
       .from(sales)
       .leftJoin(clients, eq(sales.clientId, clients.id))
       .leftJoin(products, eq(sales.productId, products.id))
+      .where(eq(sales.assignedUserId, userId))
       .orderBy(desc(sales.createdAt))
       .limit(limit);
   }
 
-  async getSale(id: number): Promise<(Sale & { client: Client; product?: Product; payments: Payment[] }) | undefined> {
+  async getSale(id: number, userId: number): Promise<(Sale & { client: Client; product?: Product; payments: Payment[] }) | undefined> {
     const [sale] = await db
       .select({
         id: sales.id,
@@ -277,7 +301,7 @@ export class DatabaseStorage implements IStorage {
       .from(sales)
       .leftJoin(clients, eq(sales.clientId, clients.id))
       .leftJoin(products, eq(sales.productId, products.id))
-      .where(eq(sales.id, id));
+      .where(and(eq(sales.id, id), eq(sales.assignedUserId, userId)));
 
     if (!sale) return undefined;
 
@@ -294,17 +318,18 @@ export class DatabaseStorage implements IStorage {
     return newSale;
   }
 
-  async updateSale(id: number, sale: Partial<InsertSale>): Promise<Sale> {
+  async updateSale(id: number, sale: Partial<InsertSale>, userId: number): Promise<Sale> {
     const [updatedSale] = await db
       .update(sales)
       .set({ ...sale, updatedAt: new Date() })
-      .where(eq(sales.id, id))
+      .where(and(eq(sales.id, id), eq(sales.assignedUserId, userId)))
       .returning();
     return updatedSale;
   }
 
-  async getSalesByClient(clientId: number): Promise<Sale[]> {
-    return await db.select().from(sales).where(eq(sales.clientId, clientId));
+  async getSalesByClient(clientId: number, userId: number): Promise<Sale[]> {
+    return await db.select().from(sales)
+      .where(and(eq(sales.clientId, clientId), eq(sales.assignedUserId, userId)));
   }
 
   async getSalesByAdvisor(userId: number): Promise<(Sale & { client: Client; product?: Product })[]> {
@@ -369,7 +394,7 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getSalesStats(): Promise<{
+  async getSalesStats(userId: number): Promise<{
     totalSales: number;
     monthlySales: number;
     pendingPayments: number;
@@ -381,24 +406,26 @@ export class DatabaseStorage implements IStorage {
 
     const [totalResult] = await db
       .select({ count: count() })
-      .from(sales);
+      .from(sales)
+      .where(eq(sales.assignedUserId, userId));
 
     const [monthlyResult] = await db
       .select({ count: count() })
       .from(sales)
-      .where(gte(sales.createdAt, monthStart));
+      .where(and(gte(sales.createdAt, monthStart), eq(sales.assignedUserId, userId)));
 
     const [pendingResult] = await db
       .select({ total: sum(sql`${sales.totalAmount} - ${sales.paidAmount}`) })
       .from(sales)
-      .where(sql`${sales.totalAmount} > ${sales.paidAmount}`);
+      .where(and(sql`${sales.totalAmount} > ${sales.paidAmount}`, eq(sales.assignedUserId, userId)));
 
     const [weeklyResult] = await db
       .select({ count: count() })
       .from(sales)
       .where(and(
         gte(sales.travelDate, weekStart),
-        lte(sales.travelDate, now)
+        lte(sales.travelDate, now),
+        eq(sales.assignedUserId, userId)
       ));
 
     return {
