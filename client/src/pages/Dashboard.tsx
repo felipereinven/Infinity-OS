@@ -19,10 +19,24 @@ interface DashboardStats {
   weeklyTrips: number;
 }
 
+interface User {
+  id: number;
+  email: string;
+  firstName: string;
+  lastName: string;
+  organizationName?: string;
+  role: string;
+}
+
 export default function Dashboard() {
   const { data: stats, isLoading } = useQuery<DashboardStats>({
     queryKey: ["/api/dashboard/stats"],
   });
+  
+  const { data: currentUser } = useQuery<User>({
+    queryKey: ["/api/user/current"],
+  });
+  
   const isMobile = useIsMobile();
 
   return (
@@ -31,10 +45,10 @@ export default function Dashboard() {
       <div className={isMobile ? "mb-6" : "md:flex md:items-center md:justify-between mb-8"}>
         <div className="flex-1 min-w-0">
           <h2 className={`font-bold leading-7 text-gray-900 dark:text-gray-100 ${isMobile ? "text-xl" : "text-2xl sm:text-3xl"} sm:truncate`}>
-            Dashboard
+            {currentUser?.organizationName ? `Dashboard de ${currentUser.organizationName}` : "Dashboard"}
           </h2>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Resumen de actividades y métricas de la agencia
+            {currentUser?.organizationName ? `Bienvenido a ${currentUser.organizationName} - Resumen de actividades y métricas` : "Resumen de actividades y métricas de la agencia"}
           </p>
         </div>
         {!isMobile && (
@@ -50,6 +64,25 @@ export default function Dashboard() {
           </div>
         )}
       </div>
+
+      {/* Saludo personalizado */}
+      {currentUser?.organizationName && (
+        <div className="bg-gradient-to-r from-primary-50 to-blue-50 dark:from-primary-900/20 dark:to-blue-900/20 rounded-lg p-4 mb-6 border border-primary-200 dark:border-primary-800">
+          <div className="flex items-center">
+            <div className="flex-shrink-0">
+              <Users className="h-8 w-8 text-primary-600 dark:text-primary-400" />
+            </div>
+            <div className="ml-4">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                ¡Hola {currentUser.firstName}! 👋
+              </h3>
+              <p className="text-sm text-gray-600 dark:text-gray-300">
+                Gestiona las operaciones de <span className="font-medium text-primary-700 dark:text-primary-300">{currentUser.organizationName}</span> desde tu panel de control.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Stats Cards */}
       <MobileGrid className={`${isMobile ? "grid-cols-2 gap-3 mb-6" : "grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 mb-8"}`}>

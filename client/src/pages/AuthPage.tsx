@@ -40,6 +40,7 @@ interface RegisterData {
   firstName: string;
   lastName: string;
   username: string;
+  organizationName: string;
   recaptchaToken?: string;
 }
 
@@ -66,7 +67,8 @@ export default function AuthPage() {
     confirmPassword: "",
     firstName: "",
     lastName: "",
-    username: ""
+    username: "",
+    organizationName: ""
   });
 
   // Password strength validation
@@ -259,10 +261,10 @@ export default function AuthPage() {
 
   const handleRegister = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!registerData.email || !registerData.password || !registerData.firstName || !registerData.lastName) {
+    if (!registerData.email || !registerData.password || !registerData.firstName || !registerData.lastName || !registerData.organizationName) {
       toast({
         title: "Campos requeridos",
-        description: "Por favor completa todos los campos obligatorios.",
+        description: "Por favor completa todos los campos obligatorios, incluyendo el nombre de tu agencia.",
         variant: "destructive",
       });
       return;
@@ -533,6 +535,21 @@ export default function AuthPage() {
                           placeholder="Apellido"
                           value={registerData.lastName}
                           onChange={(e) => setRegisterData(prev => ({ ...prev, lastName: e.target.value }))}
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="organizationName">Nombre de tu Agencia/Organización</Label>
+                      <div className="relative">
+                        <Users className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
+                        <Input
+                          id="organizationName"
+                          placeholder="Ej: Viajes Infinitos Travel Agency"
+                          value={registerData.organizationName}
+                          onChange={(e) => setRegisterData(prev => ({ ...prev, organizationName: e.target.value }))}
+                          className="pl-10"
                           required
                         />
                       </div>

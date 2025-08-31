@@ -125,9 +125,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Authentication endpoints
   app.post("/api/auth/register", async (req, res) => {
     try {
-      const { email, password, firstName, lastName, username, recaptchaToken } = req.body;
+      const { email, password, firstName, lastName, username, organizationName, recaptchaToken } = req.body;
       
-      if (!email || !password || !firstName || !lastName) {
+      if (!email || !password || !firstName || !lastName || !organizationName) {
         return res.status(400).json({ message: "Missing required fields" });
       }
 
@@ -152,6 +152,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         password: hashedPassword,
         firstName,
         lastName,
+        organizationName,
         username: username || email.split('@')[0],
         role: "admin" // Default role for now
       };
