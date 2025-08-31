@@ -47,6 +47,7 @@ export default function AuthPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [activeTab, setActiveTab] = useState("login");
   const [isLogin, setIsLogin] = useState(true);
   const [recaptchaSiteKey, setRecaptchaSiteKey] = useState<string>("");
@@ -631,7 +632,7 @@ export default function AuthPage() {
                         <Lock className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
                         <Input
                           id="confirmPassword"
-                          type={showPassword ? "text" : "password"}
+                          type={showConfirmPassword ? "text" : "password"}
                           placeholder="••••••••"
                           value={registerData.confirmPassword}
                           onChange={(e) => setRegisterData(prev => ({ ...prev, confirmPassword: e.target.value }))}
@@ -640,10 +641,10 @@ export default function AuthPage() {
                         />
                         <button
                           type="button"
-                          onClick={() => setShowPassword(!showPassword)}
+                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                           className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
                         >
-                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
                       </div>
                       
