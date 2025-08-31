@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
 import { useCurrentUser, useUpdateUser } from "@/hooks/useCurrentUser";
@@ -244,22 +245,37 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center">
+        <DialogContent className="max-w-4xl md:max-h-[90vh] h-full md:h-auto w-full max-h-screen overflow-y-auto p-0 md:p-6">
+          <DialogHeader className="px-6 pt-6 md:p-0 sticky top-0 bg-white dark:bg-gray-900 z-10 border-b md:border-0">
+            <DialogTitle className="flex items-center text-lg md:text-xl pb-4 md:pb-0">
               <User className="h-5 w-5 mr-2" />
               Configuración de Usuario
             </DialogTitle>
           </DialogHeader>
 
           <Tabs defaultValue="profile" className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="profile">Perfil</TabsTrigger>
-              <TabsTrigger value="security">Seguridad</TabsTrigger>
-              <TabsTrigger value="preferences">Preferencias</TabsTrigger>
+            <TabsList className="grid w-full grid-cols-3 h-12 md:h-auto mx-6 md:mx-0 mb-4 sticky top-20 md:static bg-white dark:bg-gray-900 z-10">
+              <TabsTrigger 
+                value="profile" 
+                className="text-xs md:text-sm py-3 data-[state=active]:bg-primary-500 data-[state=active]:text-white"
+              >
+                Perfil
+              </TabsTrigger>
+              <TabsTrigger 
+                value="security" 
+                className="text-xs md:text-sm py-3 data-[state=active]:bg-primary-500 data-[state=active]:text-white"
+              >
+                Seguridad
+              </TabsTrigger>
+              <TabsTrigger 
+                value="preferences" 
+                className="text-xs md:text-sm py-3 data-[state=active]:bg-primary-500 data-[state=active]:text-white"
+              >
+                Preferencias
+              </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="profile" className="space-y-6">
+            <TabsContent value="profile" className="space-y-6 px-6 md:px-0 pb-6">
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center">
@@ -287,25 +303,25 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                     </div>
                   ) : (
                     <>
-                      {/* Avatar Section */}
-                      <div className="flex items-center space-x-6">
+                      {/* Avatar Section - Mobile optimized */}
+                      <div className="flex flex-col md:flex-row items-center md:items-start space-y-4 md:space-y-0 md:space-x-6">
                     <div className="relative">
-                      <Avatar className="w-24 h-24">
+                      <Avatar className="w-20 md:w-24 h-20 md:h-24">
                         <AvatarImage 
                           src={userInfo.avatar || currentUser?.avatar || undefined} 
                           alt="Avatar" 
                           className="object-cover"
                         />
-                        <AvatarFallback className="bg-primary-100 text-primary-600 text-xl font-semibold">
+                        <AvatarFallback className="bg-primary-100 text-primary-600 text-lg md:text-xl font-semibold">
                           {(userInfo.firstName || currentUser?.firstName || "U").charAt(0)}
                           {(userInfo.lastName || currentUser?.lastName || "").charAt(0)}
                         </AvatarFallback>
                       </Avatar>
                       <button
                         onClick={() => document.getElementById('avatar-upload')?.click()}
-                        className="absolute -bottom-2 -right-2 bg-primary-500 text-white rounded-full p-2 hover:bg-primary-600 transition-colors"
+                        className="absolute -bottom-1 -right-1 md:-bottom-2 md:-right-2 bg-primary-500 text-white rounded-full p-2 hover:bg-primary-600 transition-colors shadow-lg"
                       >
-                        <Camera className="h-4 w-4" />
+                        <Camera className="h-3 md:h-4 w-3 md:w-4" />
                       </button>
                       <input
                         id="avatar-upload"
@@ -315,65 +331,69 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                         onChange={handleImageUpload}
                       />
                     </div>
-                    <div>
-                      <h3 className="text-lg font-medium">Foto de Perfil</h3>
-                      <p className="text-sm text-gray-500">
-                        Haz clic en el ícono de cámara para cambiar tu foto
-                      </p>
+                    <div className="text-center md:text-left">
+                      <h3 className="text-lg font-medium">{userInfo.firstName} {userInfo.lastName}</h3>
+                      <p className="text-sm text-muted-foreground">{userInfo.email}</p>
+                      <p className="text-sm text-muted-foreground">{userInfo.company}</p>
                     </div>
                   </div>
 
-                  {/* Personal Information */}
-                  <div className="grid grid-cols-2 gap-4">
+                  {/* Personal Information - Mobile optimized grid */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <Label htmlFor="firstName">Nombre</Label>
+                      <Label htmlFor="firstName" className="text-sm font-medium">Nombre</Label>
                       <Input
                         id="firstName"
                         value={userInfo.firstName}
                         onChange={(e) => handleUserInfoChange("firstName", e.target.value)}
+                        className="h-12 md:h-10 text-base md:text-sm"
                       />
                     </div>
                     <div>
-                      <Label htmlFor="lastName">Apellido</Label>
+                      <Label htmlFor="lastName" className="text-sm font-medium">Apellido</Label>
                       <Input
                         id="lastName"
                         value={userInfo.lastName}
                         onChange={(e) => handleUserInfoChange("lastName", e.target.value)}
+                        className="h-12 md:h-10 text-base md:text-sm"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <Label htmlFor="email">Correo Electrónico</Label>
+                    <Label htmlFor="email" className="text-sm font-medium">Correo Electrónico</Label>
                     <Input
                       id="email"
                       type="email"
                       value={userInfo.email}
                       onChange={(e) => handleUserInfoChange("email", e.target.value)}
+                      className="h-12 md:h-10 text-base md:text-sm"
                     />
                   </div>
 
                   <div>
-                    <Label htmlFor="phone">Teléfono</Label>
+                    <Label htmlFor="phone" className="text-sm font-medium">Teléfono</Label>
                     <Input
                       id="phone"
                       value={userInfo.phone}
                       onChange={(e) => handleUserInfoChange("phone", e.target.value)}
+                      className="h-12 md:h-10 text-base md:text-sm"
                     />
                   </div>
 
                       <div>
-                        <Label htmlFor="position">Cargo</Label>
+                        <Label htmlFor="position" className="text-sm font-medium">Cargo</Label>
                         <Input
                           id="position"
                           value={userInfo.position}
                           onChange={(e) => handleUserInfoChange("position", e.target.value)}
+                          className="h-12 md:h-10 text-base md:text-sm"
                         />
                       </div>
 
                       <Button 
                         onClick={handleSaveUserInfo} 
-                        className="w-full"
+                        className="w-full h-12 md:h-10 text-sm font-medium bg-primary-500 hover:bg-primary-600"
                         disabled={updateUserMutation.isPending}
                       >
                         <Save className="h-4 w-4 mr-2" />
@@ -385,7 +405,7 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
               </Card>
             </TabsContent>
 
-            <TabsContent value="security" className="space-y-6">
+            <TabsContent value="security" className="space-y-6 px-6 md:px-0 pb-6">
               <TFASection />
               <Card>
                 <CardHeader>
@@ -396,36 +416,39 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
-                    <Label htmlFor="currentPassword">Contraseña Actual</Label>
+                    <Label htmlFor="currentPassword" className="text-sm font-medium">Contraseña Actual</Label>
                     <Input
                       id="currentPassword"
                       type="password"
                       value={passwordData.currentPassword}
                       onChange={(e) => handlePasswordChange("currentPassword", e.target.value)}
+                      className="h-12 md:h-10 text-base md:text-sm"
                     />
                   </div>
 
                   <div>
-                    <Label htmlFor="newPassword">Nueva Contraseña</Label>
+                    <Label htmlFor="newPassword" className="text-sm font-medium">Nueva Contraseña</Label>
                     <Input
                       id="newPassword"
                       type="password"
                       value={passwordData.newPassword}
                       onChange={(e) => handlePasswordChange("newPassword", e.target.value)}
+                      className="h-12 md:h-10 text-base md:text-sm"
                     />
                   </div>
 
                   <div>
-                    <Label htmlFor="confirmPassword">Confirmar Nueva Contraseña</Label>
+                    <Label htmlFor="confirmPassword" className="text-sm font-medium">Confirmar Nueva Contraseña</Label>
                     <Input
                       id="confirmPassword"
                       type="password"
                       value={passwordData.confirmPassword}
                       onChange={(e) => handlePasswordChange("confirmPassword", e.target.value)}
+                      className="h-12 md:h-10 text-base md:text-sm"
                     />
                   </div>
 
-                  <Button onClick={handleChangePassword} className="w-full">
+                  <Button onClick={handleChangePassword} className="w-full h-12 md:h-10 text-sm font-medium bg-primary-500 hover:bg-primary-600">
                     <Lock className="h-4 w-4 mr-2" />
                     Cambiar Contraseña
                   </Button>
@@ -490,7 +513,7 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                     <Button 
                       onClick={() => setShowDeleteConfirmation(true)}
                       variant="outline"
-                      className="w-full border-red-300 text-red-700 hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-950"
+                      className="w-full h-12 md:h-10 text-sm font-medium border-red-300 text-red-700 hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-950"
                     >
                       <Trash2 className="h-4 w-4 mr-2" />
                       Eliminar Mi Cuenta
@@ -506,7 +529,7 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                           value={deleteConfirmationText}
                           onChange={(e) => setDeleteConfirmationText(e.target.value)}
                           placeholder="Escribe ELIMINAR"
-                          className="border-red-300 dark:border-red-700"
+                          className="h-12 md:h-10 text-base md:text-sm border-red-300 dark:border-red-700"
                         />
                       </div>
                       <div className="flex space-x-2">
@@ -516,14 +539,14 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                             setDeleteConfirmationText("");
                           }}
                           variant="outline"
-                          className="flex-1"
+                          className="flex-1 h-12 md:h-10 text-sm font-medium"
                         >
                           Cancelar
                         </Button>
                         <Button 
                           onClick={handleDeleteAccount}
                           variant="destructive"
-                          className="flex-1"
+                          className="flex-1 h-12 md:h-10 text-sm font-medium"
                           disabled={deleteAccountMutation.isPending || deleteConfirmationText !== "ELIMINAR"}
                         >
                           <Trash2 className="h-4 w-4 mr-2" />
@@ -536,34 +559,34 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
               </Card>
             </TabsContent>
 
-            <TabsContent value="preferences" className="space-y-6">
+            <TabsContent value="preferences" className="space-y-6 px-6 md:px-0 pb-6">
               <Card>
                 <CardHeader>
                   <CardTitle>Preferencias de la Aplicación</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>Notificaciones por Email</Label>
-                      <p className="text-sm text-gray-500">Recibir notificaciones de ventas y pagos</p>
+                  <div className="flex items-center justify-between py-3">
+                    <div className="flex-1 pr-4">
+                      <Label className="text-sm font-medium">Notificaciones por Email</Label>
+                      <p className="text-xs md:text-sm text-gray-500 dark:text-gray-400 mt-1">Recibir notificaciones de ventas y pagos</p>
                     </div>
-                    <input type="checkbox" defaultChecked className="rounded" />
+                    <Switch defaultChecked className="scale-125 md:scale-100" />
                   </div>
 
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>Recordatorios Automáticos</Label>
-                      <p className="text-sm text-gray-500">Recordatorios de pagos y viajes pendientes</p>
+                  <div className="flex items-center justify-between py-3">
+                    <div className="flex-1 pr-4">
+                      <Label className="text-sm font-medium">Recordatorios Automáticos</Label>
+                      <p className="text-xs md:text-sm text-gray-500 dark:text-gray-400 mt-1">Recordatorios de pagos y viajes pendientes</p>
                     </div>
-                    <input type="checkbox" defaultChecked className="rounded" />
+                    <Switch defaultChecked className="scale-125 md:scale-100" />
                   </div>
 
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>Modo Oscuro</Label>
-                      <p className="text-sm text-gray-500">Tema oscuro para la aplicación</p>
+                  <div className="flex items-center justify-between py-3">
+                    <div className="flex-1 pr-4">
+                      <Label className="text-sm font-medium">Modo Oscuro</Label>
+                      <p className="text-xs md:text-sm text-gray-500 dark:text-gray-400 mt-1">Tema oscuro para la aplicación</p>
                     </div>
-                    <input type="checkbox" className="rounded" />
+                    <Switch className="scale-125 md:scale-100" />
                   </div>
 
                   <Button className="w-full">

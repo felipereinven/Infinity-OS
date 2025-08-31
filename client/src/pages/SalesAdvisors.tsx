@@ -70,29 +70,31 @@ export default function SalesAdvisors() {
   };
 
   return (
-    <div className="py-6">
+    <div className="py-4 md:py-6">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
-        {/* Page header */}
-        <div className="md:flex md:items-center md:justify-between mb-8">
-          <div className="flex-1 min-w-0">
-            <h2 className="text-2xl font-bold leading-7 text-gray-900 sm:text-3xl sm:truncate">
-              Ranking de Asesores de Venta
+        {/* Page header - Mobile optimized */}
+        <div className="mb-6">
+          <div className="mb-4">
+            <h2 className="text-xl md:text-2xl font-bold leading-7 text-gray-900 dark:text-white">
+              Ranking de Asesores
             </h2>
-            <p className="mt-1 text-sm text-gray-500">
-              Desempeño y estadísticas de los asesores comerciales
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              Desempeño y estadísticas comerciales
             </p>
           </div>
-          <div className="mt-4 flex md:mt-0 md:ml-4 space-x-3">
+          
+          {/* Mobile buttons - Stack vertically */}
+          <div className="flex flex-col md:flex-row gap-3 md:gap-3">
             <Button 
               variant="outline" 
-              className="flex items-center"
+              className="flex items-center justify-center w-full md:w-auto h-12 md:h-auto text-sm"
               onClick={() => setShowAddAdvisor(true)}
             >
               <UserPlusIcon className="h-4 w-4 mr-2" />
               Agregar Asesor
             </Button>
             <Button 
-              className="flex items-center"
+              className="flex items-center justify-center w-full md:w-auto h-12 md:h-auto text-sm"
               onClick={() => setShowSetGoals(true)}
             >
               <TargetIcon className="h-4 w-4 mr-2" />
@@ -101,10 +103,10 @@ export default function SalesAdvisors() {
           </div>
         </div>
 
-        {/* Filtros */}
-        <div className="flex gap-4 mb-6">
+        {/* Filtros - Mobile optimized */}
+        <div className="grid grid-cols-2 md:flex gap-3 mb-6">
           <Select value={selectedPeriod} onValueChange={(value: 'monthly' | 'yearly') => setSelectedPeriod(value)}>
-            <SelectTrigger className="w-40">
+            <SelectTrigger className="h-12 md:h-auto md:w-40">
               <SelectValue placeholder="Período" />
             </SelectTrigger>
             <SelectContent>
@@ -114,7 +116,7 @@ export default function SalesAdvisors() {
           </Select>
 
           <Select value={selectedYear} onValueChange={setSelectedYear}>
-            <SelectTrigger className="w-32">
+            <SelectTrigger className="h-12 md:h-auto md:w-32">
               <SelectValue placeholder="Año" />
             </SelectTrigger>
             <SelectContent>
@@ -125,7 +127,7 @@ export default function SalesAdvisors() {
 
           {selectedPeriod === 'monthly' && (
             <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-              <SelectTrigger className="w-40">
+              <SelectTrigger className="h-12 md:h-auto col-span-2 md:col-span-1 md:w-40">
                 <SelectValue placeholder="Mes" />
               </SelectTrigger>
               <SelectContent>
@@ -146,8 +148,8 @@ export default function SalesAdvisors() {
           )}
         </div>
 
-        {/* Resumen estadístico */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        {/* Resumen estadístico - Mobile optimized */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total Asesores</CardTitle>
@@ -213,48 +215,90 @@ export default function SalesAdvisors() {
                 <p className="text-muted-foreground">No hay datos disponibles para el período seleccionado</p>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {ranking.map((advisor) => (
                   <Link key={advisor.userId} href={`/advisor/${advisor.userId}`}>
-                    <div className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50 cursor-pointer transition-colors"
-                    >
-                    <div className="flex items-center space-x-4">
-                      <div className="flex items-center space-x-2">
-                        <span className="font-bold text-lg">#{advisor.ranking}</span>
-                        {getTrophyIcon(advisor.ranking)}
+                    <div className="p-4 border rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-all duration-200 active:scale-[0.98]">
+                      {/* Mobile layout - Stack information */}
+                      <div className="block md:hidden">
+                        <div className="flex items-center justify-between mb-3">
+                          <div className="flex items-center space-x-3">
+                            <div className="flex items-center space-x-2">
+                              <span className="font-bold text-lg text-primary-600 dark:text-primary-400">#{advisor.ranking}</span>
+                              {getTrophyIcon(advisor.ranking)}
+                            </div>
+                            <div>
+                              <h3 className="font-semibold text-gray-900 dark:text-white">
+                                {advisor.user.firstName} {advisor.user.lastName}
+                              </h3>
+                              <p className="text-xs text-muted-foreground">{advisor.user.email}</p>
+                            </div>
+                          </div>
+                          {getCompletionBadge(advisor.completionPercentage)}
+                        </div>
+                        
+                        <div className="grid grid-cols-3 gap-4 text-center">
+                          <div>
+                            <p className="text-xs text-muted-foreground mb-1">Ventas</p>
+                            <p className="font-bold text-sm">{formatCurrency(advisor.achievedAmount)}</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground mb-1">Cantidad</p>
+                            <p className="font-bold text-sm">{advisor.salesCount}</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground mb-1">Cumplimiento</p>
+                            <p className={`font-bold text-sm ${
+                              Number(advisor.completionPercentage) >= 100 ? 'text-green-600 dark:text-green-400' :
+                              Number(advisor.completionPercentage) >= 80 ? 'text-yellow-600 dark:text-yellow-400' :
+                              'text-red-600 dark:text-red-400'
+                            }`}>
+                              {Number(advisor.completionPercentage).toFixed(1)}%
+                            </p>
+                          </div>
+                        </div>
                       </div>
-                      <div>
-                        <h3 className="font-semibold">
-                          {advisor.user.firstName} {advisor.user.lastName}
-                        </h3>
-                        <p className="text-sm text-muted-foreground">{advisor.user.email}</p>
+
+                      {/* Desktop layout - Horizontal */}
+                      <div className="hidden md:flex items-center justify-between">
+                        <div className="flex items-center space-x-4">
+                          <div className="flex items-center space-x-2">
+                            <span className="font-bold text-lg">#{advisor.ranking}</span>
+                            {getTrophyIcon(advisor.ranking)}
+                          </div>
+                          <div>
+                            <h3 className="font-semibold">
+                              {advisor.user.firstName} {advisor.user.lastName}
+                            </h3>
+                            <p className="text-sm text-muted-foreground">{advisor.user.email}</p>
+                          </div>
+                        </div>
+                        
+                        <div className="flex items-center space-x-6">
+                          <div className="text-right">
+                            <p className="text-sm text-muted-foreground">Ventas</p>
+                            <p className="font-bold">{formatCurrency(advisor.achievedAmount)}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-sm text-muted-foreground">Cantidad</p>
+                            <p className="font-bold">{advisor.salesCount}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-sm text-muted-foreground">Estado</p>
+                            {getCompletionBadge(advisor.completionPercentage)}
+                          </div>
+                          <div>
+                            <p className="text-sm text-muted-foreground">Cumplimiento</p>
+                            <p className={`font-bold ${
+                              Number(advisor.completionPercentage) >= 100 ? 'text-green-600' :
+                              Number(advisor.completionPercentage) >= 80 ? 'text-yellow-600' :
+                              'text-red-600'
+                            }`}>
+                              {Number(advisor.completionPercentage).toFixed(1)}%
+                            </p>
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                    
-                    <div className="flex items-center space-x-6">
-                      <div className="text-right">
-                        <p className="text-sm text-muted-foreground">Ventas</p>
-                        <p className="font-bold">{formatCurrency(advisor.achievedAmount)}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-sm text-muted-foreground">Cantidad</p>
-                        <p className="font-bold">{advisor.salesCount}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-sm text-muted-foreground">Estado</p>
-                        {getCompletionBadge(advisor.completionPercentage)}
-                      </div>
-                      <div>
-                        <p className="text-sm text-muted-foreground">Cumplimiento</p>
-                        <p className={`font-bold ${
-                          Number(advisor.completionPercentage) >= 100 ? 'text-green-600' :
-                          Number(advisor.completionPercentage) >= 80 ? 'text-yellow-600' :
-                          'text-red-600'
-                        }`}>
-                          {Number(advisor.completionPercentage).toFixed(1)}%
-                        </p>
-                      </div>
-                    </div>
                     </div>
                   </Link>
                 ))}

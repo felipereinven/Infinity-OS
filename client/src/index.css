@@ -34,16 +34,33 @@
     -webkit-overflow-scrolling: touch;
   }
   
-  /* Better button touch targets */
-  button, a {
-    min-height: 44px;
-    min-width: 44px;
+  /* Better button touch targets and native feel */
+  button, a, [role="button"] {
+    min-height: 48px;
+    min-width: 48px;
+  }
+  
+  /* Native-like input styling */
+  input, textarea, select {
+    min-height: 48px;
+    font-size: 16px; /* Prevents zoom on iOS */
+  }
+  
+  /* Enhanced touch feedback */
+  button:active, [role="button"]:active {
+    transform: scale(0.98);
+    transition: transform 0.1s ease;
   }
   
   /* Hide scrollbars on mobile while keeping functionality */
   ::-webkit-scrollbar {
     width: 0;
     background: transparent;
+  }
+  
+  /* Improved spacing for touch interfaces */
+  .mobile-spacing {
+    padding: 0.75rem;
   }
 }
 

@@ -52,26 +52,31 @@ export default function Reports() {
   };
 
   return (
-    <div className="py-6">
+    <div className="py-4 md:py-6">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
-        {/* Page header */}
-        <div className="md:flex md:items-center md:justify-between mb-8">
-          <div className="flex-1 min-w-0">
-            <h2 className="text-2xl font-bold leading-7 text-gray-900 dark:text-gray-100 sm:text-3xl sm:truncate">
+        {/* Page header - Mobile optimized */}
+        <div className="mb-6">
+          <div className="mb-4">
+            <h2 className="text-xl md:text-2xl font-bold leading-7 text-gray-900 dark:text-gray-100">
               Reportes y Análisis
             </h2>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Análisis detallado del rendimiento de la agencia
+              Rendimiento de la agencia
             </p>
           </div>
-          <div className="mt-4 flex md:mt-0 md:ml-4 space-x-3">
-            <Button variant="outline" className="flex items-center">
+          
+          {/* Mobile buttons */}
+          <div className="flex flex-col md:flex-row gap-3">
+            <Button 
+              variant="outline" 
+              className="flex items-center justify-center w-full md:w-auto h-12 md:h-auto text-sm"
+            >
               <Filter className="h-4 w-4 mr-2" />
               Filtros
             </Button>
             <Button 
               onClick={() => setShowExportDialog(true)}
-              className="bg-primary-500 hover:bg-primary-600 flex items-center"
+              className="bg-primary-500 hover:bg-primary-600 flex items-center justify-center w-full md:w-auto h-12 md:h-auto text-sm"
             >
               <Download className="h-4 w-4 mr-2" />
               Exportar Reporte
@@ -79,8 +84,8 @@ export default function Reports() {
           </div>
         </div>
 
-        {/* Key Metrics Summary */}
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 mb-8">
+        {/* Key Metrics Summary - Mobile grid */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Ingresos Totales</CardTitle>
@@ -134,40 +139,70 @@ export default function Reports() {
           </Card>
         </div>
 
-        {/* Report Tabs */}
+        {/* Report Tabs - Mobile optimized */}
         <Tabs defaultValue="overview" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="overview">Resumen General</TabsTrigger>
-            <TabsTrigger value="sales">Análisis de Ventas</TabsTrigger>
-            <TabsTrigger value="clients">Análisis de Clientes</TabsTrigger>
-            <TabsTrigger value="financial">Análisis Financiero</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-2 md:grid-cols-4 h-auto">
+            <TabsTrigger 
+              value="overview" 
+              className="text-xs md:text-sm py-3 px-2 data-[state=active]:bg-primary-500 data-[state=active]:text-white"
+            >
+              Resumen
+            </TabsTrigger>
+            <TabsTrigger 
+              value="sales" 
+              className="text-xs md:text-sm py-3 px-2 data-[state=active]:bg-primary-500 data-[state=active]:text-white"
+            >
+              Ventas
+            </TabsTrigger>
+            <TabsTrigger 
+              value="clients" 
+              className="text-xs md:text-sm py-3 px-2 data-[state=active]:bg-primary-500 data-[state=active]:text-white"
+            >
+              Clientes
+            </TabsTrigger>
+            <TabsTrigger 
+              value="financial" 
+              className="text-xs md:text-sm py-3 px-2 data-[state=active]:bg-primary-500 data-[state=active]:text-white"
+            >
+              Financiero
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="space-y-6">
-            {/* Sales Trend Chart */}
+            {/* Sales Trend Chart - Mobile optimized */}
             <Card>
               <CardHeader>
-                <CardTitle>Tendencia de Ventas vs Meta</CardTitle>
+                <CardTitle className="text-lg">Tendencia de Ventas vs Meta</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="h-80">
+                <div className="h-64 md:h-80">
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={[]}>
+                    <LineChart data={[]} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
                       <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
-                      <XAxis dataKey="month" />
-                      <YAxis tickFormatter={(value) => `$${value / 1000}k`} />
-                      <Tooltip formatter={(value) => [`$${value.toLocaleString()}`, ""]} />
-                      <Legend />
-                      <Line type="monotone" dataKey="ventas" stroke="hsl(207, 90%, 54%)" strokeWidth={2} name="Ventas Reales" />
-                      <Line type="monotone" dataKey="meta" stroke="hsl(142, 71%, 45%)" strokeWidth={2} strokeDasharray="5 5" name="Meta" />
+                      <XAxis 
+                        dataKey="month" 
+                        tick={{ fontSize: 12 }}
+                        interval="preserveStartEnd"
+                      />
+                      <YAxis 
+                        tickFormatter={(value) => `$${value / 1000}k`}
+                        tick={{ fontSize: 12 }}
+                      />
+                      <Tooltip 
+                        formatter={(value) => [`$${value.toLocaleString()}`, ""]}
+                        contentStyle={{ fontSize: '12px' }}
+                      />
+                      <Legend wrapperStyle={{ fontSize: '12px' }} />
+                      <Line type="monotone" dataKey="ventas" stroke="hsl(207, 90%, 54%)" strokeWidth={3} name="Ventas Reales" />
+                      <Line type="monotone" dataKey="meta" stroke="hsl(142, 71%, 45%)" strokeWidth={3} strokeDasharray="5 5" name="Meta" />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
               </CardContent>
             </Card>
 
-            {/* Quick Stats Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Quick Stats Grid - Mobile optimized */}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
               {/* Top Products */}
               <Card>
                 <CardHeader>
@@ -252,51 +287,88 @@ export default function Reports() {
               </CardContent>
             </Card>
 
-            {/* Sales Summary Table */}
+            {/* Sales Summary - Mobile optimized cards */}
             <Card>
               <CardHeader>
-                <CardTitle>Resumen de Ventas por Categoría</CardTitle>
+                <CardTitle className="text-lg">Resumen de Ventas por Categoría</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200">
-                    <thead className="bg-gray-50">
+                {/* Mobile: Card layout */}
+                <div className="block md:hidden space-y-3">
+                  {[
+                    { name: "Tours", ventas: 45, ingresos: 125000000, crecimiento: 15 },
+                    { name: "Vuelos", ventas: 32, ingresos: 89000000, crecimiento: 8 },
+                    { name: "Hoteles", ventas: 28, ingresos: 67000000, crecimiento: 22 }
+                  ].map((product, index) => (
+                    <div key={index} className="p-4 border rounded-xl bg-gray-50 dark:bg-gray-800">
+                      <div className="flex justify-between items-start mb-3">
+                        <h4 className="font-semibold text-gray-900 dark:text-white">{product.name}</h4>
+                        <Badge className="bg-success-100 text-success-800">
+                          +{product.crecimiento}%
+                        </Badge>
+                      </div>
+                      <div className="grid grid-cols-3 gap-3 text-center">
+                        <div>
+                          <p className="text-xs text-muted-foreground">Ventas</p>
+                          <p className="font-bold text-sm">{product.ventas}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Ingresos</p>
+                          <p className="font-bold text-sm">{formatCurrency(product.ingresos.toString())}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Promedio</p>
+                          <p className="font-bold text-sm">{formatCurrency((product.ingresos / product.ventas).toString())}</p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop: Table layout */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                    <thead className="bg-gray-50 dark:bg-gray-800">
                       <tr>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                           Categoría
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                           Ventas
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                           Ingresos
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                           Promedio
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                           Crecimiento
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="bg-white divide-y divide-gray-200">
-                      {[].map((product, index) => (
+                    <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
+                      {[
+                        { name: "Tours", ventas: 45, ingresos: 125000000, crecimiento: 15 },
+                        { name: "Vuelos", ventas: 32, ingresos: 89000000, crecimiento: 8 },
+                        { name: "Hoteles", ventas: 28, ingresos: 67000000, crecimiento: 22 }
+                      ].map((product, index) => (
                         <tr key={index}>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
                             {product.name}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-300">
                             {product.ventas}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {formatCurrency(product.ingresos)}
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-300">
+                            {formatCurrency(product.ingresos.toString())}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {formatCurrency(product.ingresos / product.ventas)}
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-300">
+                            {formatCurrency((product.ingresos / product.ventas).toString())}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm">
                             <Badge className="bg-success-100 text-success-800">
-                              +{Math.floor(Math.random() * 20 + 5)}%
+                              +{product.crecimiento}%
                             </Badge>
                           </td>
                         </tr>
