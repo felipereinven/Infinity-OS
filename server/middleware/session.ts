@@ -7,15 +7,22 @@ export const sessionConfig = {
   resave: false,
   saveUninitialized: false,
   cookie: {
-    secure: process.env.NODE_ENV === "production", // HTTPS in production
+    secure: false, // Allow cookies over HTTP in Replit environment
     httpOnly: true,
-    maxAge: 2 * 60 * 60 * 1000, // 2 hours
-    sameSite: "lax" as const
+    maxAge: 24 * 60 * 60 * 1000, // 24 hours for better UX
+    sameSite: "lax" as const,
+    path: "/" // Ensure cookie is available for all paths
   },
-  name: "infinity.session"
+  name: "infinity.session",
+  proxy: true // Trust proxy headers from Replit
 };
 
 export function setupSession(app: Express) {
+  // Trust proxy in production (Replit deployment)
+  if (process.env.NODE_ENV === "production") {
+    app.set('trust proxy', 1);
+  }
+  
   app.use(session(sessionConfig));
 }
 
