@@ -263,18 +263,28 @@
 /* reCAPTCHA styling - make it stretch to full width */
 .g-recaptcha {
   width: 100% !important;
+  display: flex !important;
+  justify-content: center !important;
 }
 
 .g-recaptcha > div {
-  width: 100% !important;
-  transform: scale(1);
-  transform-origin: 0 0;
+  width: 304px !important;
+  max-width: 100% !important;
+  transform: scaleX(1.32) !important;
+  transform-origin: center center !important;
 }
 
-/* Responsive reCAPTCHA - scale on mobile */
+/* Responsive reCAPTCHA - scale properly on mobile */
 @media (max-width: 640px) {
   .g-recaptcha > div {
-    transform: scale(0.9);
-    transform-origin: 0 0;
+    transform: scaleX(1.15) !important;
+    transform-origin: center center !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .g-recaptcha > div {
+    transform: scaleX(1.05) !important;
+    transform-origin: center center !important;
   }
 }
