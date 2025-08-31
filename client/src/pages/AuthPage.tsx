@@ -436,8 +436,8 @@ export default function AuthPage() {
             <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6">
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                 <TabsList className="grid w-full grid-cols-2 h-10 sm:h-11">
-                  <TabsTrigger value="login" className="text-sm sm:text-base">Iniciar Sesión</TabsTrigger>
-                  <TabsTrigger value="register" className="text-sm sm:text-base">Crear Cuenta</TabsTrigger>
+                  <TabsTrigger value="login" className="text-sm sm:text-base flex items-center justify-center">Iniciar Sesión</TabsTrigger>
+                  <TabsTrigger value="register" className="text-sm sm:text-base flex items-center justify-center">Crear Cuenta</TabsTrigger>
                 </TabsList>
 
                 {/* Login Tab */}
@@ -446,7 +446,7 @@ export default function AuthPage() {
                     <div className="space-y-2">
                       <Label htmlFor="email">Email</Label>
                       <div className="relative">
-                        <Mail className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                        <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
                         <Input
                           id="email"
                           type="email"
@@ -462,7 +462,7 @@ export default function AuthPage() {
                     <div className="space-y-2">
                       <Label htmlFor="password">Contraseña</Label>
                       <div className="relative">
-                        <Lock className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                        <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
                         <Input
                           id="password"
                           type={showPassword ? "text" : "password"}
@@ -475,7 +475,7 @@ export default function AuthPage() {
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                          className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none"
                         >
                           {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
@@ -540,7 +540,7 @@ export default function AuthPage() {
                     <div className="space-y-2">
                       <Label htmlFor="registerEmail">Email</Label>
                       <div className="relative">
-                        <Mail className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                        <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
                         <Input
                           id="registerEmail"
                           type="email"
@@ -560,7 +560,7 @@ export default function AuthPage() {
                     <div className="space-y-2">
                       <Label htmlFor="registerPassword">Contraseña</Label>
                       <div className="relative">
-                        <Lock className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                        <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
                         <Input
                           id="registerPassword"
                           type={showPassword ? "text" : "password"}
@@ -573,7 +573,7 @@ export default function AuthPage() {
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                          className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none"
                         >
                           {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
@@ -630,7 +630,7 @@ export default function AuthPage() {
                     <div className="space-y-2">
                       <Label htmlFor="confirmPassword">Confirmar Contraseña</Label>
                       <div className="relative">
-                        <Lock className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                        <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
                         <Input
                           id="confirmPassword"
                           type={showConfirmPassword ? "text" : "password"}
@@ -643,7 +643,7 @@ export default function AuthPage() {
                         <button
                           type="button"
                           onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                          className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                          className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none"
                         >
                           {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
