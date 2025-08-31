@@ -42,13 +42,54 @@ async function verifyRecaptcha(token: string): Promise<boolean> {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Health check endpoint - responds immediately without database operations
+  // Dedicated health check endpoint - responds immediately without database operations
   app.get("/", (req, res) => {
     res.json({ 
       status: "healthy", 
       service: "Infinity TravelOS",
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
+      uptime: process.uptime()
     });
+  });
+
+  // Additional health check endpoint for deployment systems
+  app.get("/health", (req, res) => {
+    res.status(200).json({ 
+      status: "ok",
+      service: "Infinity TravelOS",
+      timestamp: new Date().toISOString(),
+      uptime: process.uptime(),
+      memory: process.memoryUsage(),
+      version: "1.0.0"
+    });
+  });
+
+  // Readiness check endpoint - includes basic database connectivity
+  app.get("/ready", async (req, res) => {
+    try {
+      // Simple database connectivity check with timeout
+      const checkPromise = storage.getDashboardStats();
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Database check timeout')), 5000)
+      );
+      
+      await Promise.race([checkPromise, timeoutPromise]);
+      
+      res.status(200).json({
+        status: "ready",
+        service: "Infinity TravelOS",
+        database: "connected",
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(503).json({
+        status: "not ready",
+        service: "Infinity TravelOS",
+        database: "disconnected",
+        error: error instanceof Error ? error.message : 'Unknown error',
+        timestamp: new Date().toISOString()
+      });
+    }
   });
 
   // Setup session middleware
@@ -638,14 +679,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
 
 
+  // Database initialization endpoint (moved from startup)
+  app.post("/api/admin/initialize-database", async (req, res) => {
+    try {
+      const { initializeOptimizations } = await import('./utils/dbOptimization');
+      const { scheduleAutomaticBackups } = await import('./utils/backupSystem');
+      
+      console.log('Starting database initialization...');
+      await initializeOptimizations();
+      await scheduleAutomaticBackups();
+      console.log('Database initialization completed');
+      
+      res.json({ 
+        message: "Database initialized successfully",
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error("Error initializing database:", error);
+      res.status(500).json({ 
+        message: "Failed to initialize database", 
+        error: String(error),
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
   // Seed database endpoint
-  app.post("/api/seed-database", async (req, res) => {
+  app.post("/api/admin/seed-database", async (req, res) => {
     try {
       await seedDatabase();
-      res.json({ message: "Base de datos poblada exitosamente con datos de prueba" });
+      res.json({ 
+        message: "Base de datos poblada exitosamente con datos de prueba",
+        timestamp: new Date().toISOString()
+      });
     } catch (error) {
       console.error("Error seeding database:", error);
-      res.status(500).json({ message: "Error poblando la base de datos", error: String(error) });
+      res.status(500).json({ 
+        message: "Error poblando la base de datos", 
+        error: String(error),
+        timestamp: new Date().toISOString()
+      });
     }
   });
 

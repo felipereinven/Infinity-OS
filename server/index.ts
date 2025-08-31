@@ -82,25 +82,34 @@ app.use((req, res, next) => {
     reusePort: true,
   }, () => {
     log(`serving on port ${port}`);
+    log("Server is ready to accept connections");
     
-    // Initialize database optimizations asynchronously after server starts
-    // This prevents blocking the health check during deployment
+    // Optional: Initialize database optimizations asynchronously after server starts
+    // This is now moved to a separate endpoint to prevent blocking deployment health checks
+    // Uncomment the following block if you want automatic initialization:
+    /*
     setImmediate(async () => {
       try {
+        console.log("Starting optional database initialization...");
+        
         // Add timeout to prevent hanging during deployment
-        const timeout = setTimeout(() => {
-          console.warn("Database initialization is taking longer than expected");
-        }, 30000); // 30 second warning
+        const initPromise = Promise.all([
+          initializeOptimizations(),
+          scheduleAutomaticBackups()
+        ]);
         
-        await initializeOptimizations();
-        await scheduleAutomaticBackups();
+        const timeoutPromise = new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Database initialization timeout')), 45000)
+        );
         
-        clearTimeout(timeout);
-        log("Database initialization completed");
+        await Promise.race([initPromise, timeoutPromise]);
+        
+        log("Optional database initialization completed");
       } catch (error) {
-        console.error("Error during database initialization:", error);
+        console.warn("Optional database initialization failed (this won't affect server operation):", error);
         // Don't crash the server if database initialization fails
       }
     });
+    */
   });
 })();
