@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { X, User, Lock, Camera, Save, Upload, LogOut, Shield } from "lucide-react";
+import { X, User, Lock, Camera, Save, Upload, LogOut, Shield, Trash2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,6 +56,9 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
     newPassword: "",
     confirmPassword: ""
   });
+
+  const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
+  const [deleteConfirmationText, setDeleteConfirmationText] = useState("");
 
   const handleUserInfoChange = (field: string, value: string) => {
     setUserInfo(prev => ({ ...prev, [field]: value }));
@@ -157,6 +160,37 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
 
   const handleLogout = () => {
     logoutMutation.mutate();
+  };
+
+  const deleteAccountMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("DELETE", "/api/user/account");
+      return response;
+    },
+    onSuccess: () => {
+      queryClient.clear();
+      toast({
+        description: "Cuenta eliminada exitosamente",
+      });
+      setLocation("/auth");
+    },
+    onError: () => {
+      toast({
+        variant: "destructive",
+        description: "Error al eliminar la cuenta",
+      });
+    }
+  });
+
+  const handleDeleteAccount = () => {
+    if (deleteConfirmationText !== "ELIMINAR") {
+      toast({
+        variant: "destructive",
+        description: "Por favor, escribe ELIMINAR para confirmar",
+      });
+      return;
+    }
+    deleteAccountMutation.mutate();
   };
 
   const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -420,6 +454,84 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                       {logoutMutation.isPending ? "Cerrando sesión..." : "Cerrar Sesión"}
                     </Button>
                   </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-red-200 dark:border-red-800">
+                <CardHeader>
+                  <CardTitle className="flex items-center text-red-600 dark:text-red-400">
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Zona Peligrosa
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="p-4 bg-red-50 dark:bg-red-950 rounded-lg border border-red-200 dark:border-red-800">
+                    <div className="flex items-start space-x-3">
+                      <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400 mt-0.5" />
+                      <div className="space-y-2">
+                        <h4 className="font-medium text-red-800 dark:text-red-200">Eliminar Cuenta Permanentemente</h4>
+                        <p className="text-sm text-red-700 dark:text-red-300">
+                          Esta acción eliminará permanentemente tu cuenta y todos los datos asociados:
+                        </p>
+                        <ul className="text-xs text-red-600 dark:text-red-400 list-disc list-inside space-y-1">
+                          <li>Información personal y de perfil</li>
+                          <li>Todos los clientes y sus datos</li>
+                          <li>Ventas, itinerarios y documentos</li>
+                          <li>Pagos, recordatorios y configuraciones</li>
+                        </ul>
+                        <p className="text-xs text-red-700 dark:text-red-300 font-medium">
+                          Esta acción no se puede deshacer.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {!showDeleteConfirmation ? (
+                    <Button 
+                      onClick={() => setShowDeleteConfirmation(true)}
+                      variant="outline"
+                      className="w-full border-red-300 text-red-700 hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-950"
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Eliminar Mi Cuenta
+                    </Button>
+                  ) : (
+                    <div className="space-y-3">
+                      <div>
+                        <Label htmlFor="deleteConfirmation" className="text-red-700 dark:text-red-400">
+                          Para confirmar, escribe "ELIMINAR" en el campo:
+                        </Label>
+                        <Input
+                          id="deleteConfirmation"
+                          value={deleteConfirmationText}
+                          onChange={(e) => setDeleteConfirmationText(e.target.value)}
+                          placeholder="Escribe ELIMINAR"
+                          className="border-red-300 dark:border-red-700"
+                        />
+                      </div>
+                      <div className="flex space-x-2">
+                        <Button 
+                          onClick={() => {
+                            setShowDeleteConfirmation(false);
+                            setDeleteConfirmationText("");
+                          }}
+                          variant="outline"
+                          className="flex-1"
+                        >
+                          Cancelar
+                        </Button>
+                        <Button 
+                          onClick={handleDeleteAccount}
+                          variant="destructive"
+                          className="flex-1"
+                          disabled={deleteAccountMutation.isPending || deleteConfirmationText !== "ELIMINAR"}
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          {deleteAccountMutation.isPending ? "Eliminando..." : "Eliminar Definitivamente"}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </TabsContent>

@@ -554,7 +554,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Reminders endpoints
   app.get("/api/reminders", async (req, res) => {
     try {
-      const reminders = await storage.getReminders();
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      const reminders = await storage.getReminders(req.session.userId);
       res.json(reminders);
     } catch (error) {
       console.error("Error fetching reminders:", error);
@@ -564,7 +567,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/reminders/upcoming", async (req, res) => {
     try {
-      const reminders = await storage.getUpcomingReminders();
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      const reminders = await storage.getUpcomingReminders(req.session.userId);
       res.json(reminders);
     } catch (error) {
       console.error("Error fetching upcoming reminders:", error);
@@ -590,6 +596,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error completing reminder:", error);
       res.status(400).json({ message: "Failed to complete reminder" });
+    }
+  });
+
+  // Itineraries endpoints
+  app.get("/api/itineraries", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      const saleId = req.query.saleId ? parseInt(req.query.saleId as string) : undefined;
+      const itineraries = await storage.getItineraries(req.session.userId, saleId);
+      res.json(itineraries);
+    } catch (error) {
+      console.error("Error fetching itineraries:", error);
+      res.status(500).json({ message: "Failed to fetch itineraries" });
     }
   });
 
@@ -861,12 +882,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Sales Ranking endpoint - Ranking de asesores
   app.get("/api/sales-ranking", async (req, res) => {
     try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
       const period = req.query.period as 'monthly' | 'quarterly' | 'yearly';
       const year = parseInt(req.query.year as string);
       const month = req.query.month ? parseInt(req.query.month as string) : undefined;
       const quarter = req.query.quarter ? parseInt(req.query.quarter as string) : undefined;
       
-      const ranking = await storage.getSalesRanking(period, year, month, quarter);
+      const ranking = await storage.getSalesRanking(req.session.userId, period, year, month, quarter);
       res.json(ranking);
     } catch (error) {
       console.error("Error fetching sales ranking:", error);
@@ -1146,6 +1170,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("TFA disable error:", error);
       res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Account deletion endpoint
+  app.delete("/api/user/account", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      await storage.deleteUserAccount(req.session.userId);
+      
+      // Destroy session after account deletion
+      req.session.destroy((err) => {
+        if (err) {
+          console.error("Error destroying session after account deletion:", err);
+        }
+      });
+      
+      res.status(200).json({ message: "Account deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting account:", error);
+      res.status(500).json({ message: "Failed to delete account" });
     }
   });
 

@@ -7,45 +7,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { formatDate, formatFullName } from "@/lib/formatters";
 
-// Mock data for itineraries - in a real app this would come from API
-const mockItineraries = [
-  {
-    id: 1,
-    title: "Tour Europa Clásica - Ana Martínez",
-    startDate: "2024-07-15",
-    endDate: "2024-07-30",
-    client: { firstName: "Ana", lastName: "Martínez" },
-    sale: { productName: "Tour Europa 15 días" },
-    status: "confirmed",
-    details: {
-      destinations: ["París", "Roma", "Madrid", "Barcelona"],
-      hotels: ["Hotel Eiffel", "Hotel Colosseum", "Hotel Prado", "Hotel Gothic"],
-      activities: ["City Tour", "Museum Visit", "Wine Tasting", "Beach Day"]
-    }
-  },
-  {
-    id: 2,
-    title: "Escapada Caribe - Carlos Rodríguez",
-    startDate: "2024-08-01",
-    endDate: "2024-08-08",
-    client: { firstName: "Carlos", lastName: "Rodríguez" },
-    sale: { productName: "Paquete Caribe" },
-    status: "pending",
-    details: {
-      destinations: ["Cancún", "Playa del Carmen"],
-      hotels: ["Resort Paradise", "Hotel Riviera"],
-      activities: ["Snorkeling", "Mayan Ruins", "Beach Activities"]
-    }
-  }
-];
 
 export default function Itineraries() {
   const [showForm, setShowForm] = useState(false);
 
-  // In a real implementation, this would fetch from the API
-  const { data: itineraries = mockItineraries, isLoading } = useQuery({
+  // Fetch real itineraries from API
+  const { data: itineraries = [], isLoading } = useQuery({
     queryKey: ["/api/itineraries"],
-    enabled: false, // Disable for mock data
   });
 
   const getStatusColor = (status: string) => {

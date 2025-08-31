@@ -29,39 +29,6 @@ const reportTypes = [
   { id: "financial", name: "Reporte Financiero", description: "Resumen financiero completo" },
 ];
 
-// Mock data for charts - in a real app this would come from API
-const salesTrendData = [
-  { month: "Ene", ventas: 45000, meta: 50000 },
-  { month: "Feb", ventas: 52000, meta: 55000 },
-  { month: "Mar", ventas: 48000, meta: 50000 },
-  { month: "Abr", ventas: 61000, meta: 60000 },
-  { month: "May", ventas: 55000, meta: 58000 },
-  { month: "Jun", ventas: 67000, meta: 65000 },
-];
-
-const productPerformanceData = [
-  { name: "Tours Europa", ventas: 145, ingresos: 435000 },
-  { name: "Vuelos Internacionales", ventas: 89, ingresos: 267000 },
-  { name: "Hoteles", ventas: 156, ingresos: 234000 },
-  { name: "Paquetes Caribe", ventas: 67, ingresos: 201000 },
-  { name: "Tours Nacionales", ventas: 123, ingresos: 184500 },
-];
-
-const clientSegmentData = [
-  { name: "Clientes Frecuentes", value: 35, color: "#2563eb" },
-  { name: "Clientes Nuevos", value: 28, color: "#10b981" },
-  { name: "Clientes VIP", value: 15, color: "#f59e0b" },
-  { name: "Clientes Ocasionales", value: 22, color: "#6b7280" },
-];
-
-const paymentStatusData = [
-  { mes: "Ene", pagado: 85, pendiente: 15 },
-  { mes: "Feb", pagado: 90, pendiente: 10 },
-  { mes: "Mar", pagado: 78, pendiente: 22 },
-  { mes: "Abr", pagado: 95, pendiente: 5 },
-  { mes: "May", pagado: 88, pendiente: 12 },
-  { mes: "Jun", pagado: 92, pendiente: 8 },
-];
 
 export default function Reports() {
   const [showExportDialog, setShowExportDialog] = useState(false);
@@ -185,7 +152,7 @@ export default function Reports() {
               <CardContent>
                 <div className="h-80">
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={salesTrendData}>
+                    <LineChart data={[]}>
                       <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
                       <XAxis dataKey="month" />
                       <YAxis tickFormatter={(value) => `$${value / 1000}k`} />
@@ -241,14 +208,14 @@ export default function Reports() {
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
                         <Pie
-                          data={clientSegmentData}
+                          data={[]}
                           cx="50%"
                           cy="50%"
                           outerRadius={80}
                           dataKey="value"
                           label={({ name, value }) => `${name}: ${value}%`}
                         >
-                          {clientSegmentData.map((entry, index) => (
+                          {[].map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={entry.color} />
                           ))}
                         </Pie>
@@ -270,7 +237,7 @@ export default function Reports() {
               <CardContent>
                 <div className="h-80">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={productPerformanceData}>
+                    <BarChart data={[]}>
                       <CartesianGrid strokeDasharray="3 3" />
                       <XAxis dataKey="name" angle={-45} textAnchor="end" height={80} />
                       <YAxis yAxisId="left" orientation="left" />
@@ -313,7 +280,7 @@ export default function Reports() {
                       </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
-                      {productPerformanceData.map((product, index) => (
+                      {[].map((product, index) => (
                         <tr key={index}>
                           <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                             {product.name}
@@ -350,7 +317,7 @@ export default function Reports() {
               <CardContent>
                 <div className="h-80">
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={salesTrendData}>
+                    <LineChart data={[]}>
                       <CartesianGrid strokeDasharray="3 3" />
                       <XAxis dataKey="month" />
                       <YAxis />
@@ -431,7 +398,7 @@ export default function Reports() {
               <CardContent>
                 <div className="h-80">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={paymentStatusData}>
+                    <BarChart data={[]}>
                       <CartesianGrid strokeDasharray="3 3" />
                       <XAxis dataKey="mes" />
                       <YAxis />

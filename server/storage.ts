@@ -9,7 +9,7 @@ import {
   type TfaTrustedDevice, type InsertTfaTrustedDevice
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, or, gte, lte, sum, count, sql } from "drizzle-orm";
+import { eq, desc, and, or, gte, lte, sum, count, sql, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -56,7 +56,7 @@ export interface IStorage {
   updatePaymentPlan(id: number, plan: Partial<InsertPaymentPlan>): Promise<PaymentPlan>;
   
   // Itineraries
-  getItineraries(saleId?: number): Promise<Itinerary[]>;
+  getItineraries(userId: number, saleId?: number): Promise<Itinerary[]>;
   createItinerary(itinerary: InsertItinerary): Promise<Itinerary>;
   updateItinerary(id: number, itinerary: Partial<InsertItinerary>): Promise<Itinerary>;
   
@@ -66,8 +66,8 @@ export interface IStorage {
   deleteDocument(id: number): Promise<void>;
   
   // Reminders
-  getReminders(limit?: number): Promise<(Reminder & { client?: Client; sale?: Sale })[]>;
-  getUpcomingReminders(): Promise<(Reminder & { client?: Client; sale?: Sale })[]>;
+  getReminders(userId: number, limit?: number): Promise<(Reminder & { client?: Client; sale?: Sale })[]>;
+  getUpcomingReminders(userId: number): Promise<(Reminder & { client?: Client; sale?: Sale })[]>;
   createReminder(reminder: InsertReminder): Promise<Reminder>;
   updateReminder(id: number, reminder: Partial<InsertReminder>): Promise<Reminder>;
   completeReminder(id: number): Promise<Reminder>;
@@ -104,7 +104,7 @@ export interface IStorage {
   updateSalesCommission(id: number, commission: Partial<InsertSalesCommission>): Promise<SalesCommission>;
 
   // Sales Analytics - Ranking y estadísticas
-  getSalesRanking(period: 'monthly' | 'quarterly' | 'yearly', year: number, month?: number, quarter?: number): Promise<{
+  getSalesRanking(adminUserId: number, period: 'monthly' | 'quarterly' | 'yearly', year: number, month?: number, quarter?: number): Promise<{
     userId: number;
     user: User;
     targetAmount: string;
@@ -129,6 +129,9 @@ export interface IStorage {
   getTrustedDevices(userId: number): Promise<TfaTrustedDevice[]>;
   addTrustedDevice(device: InsertTfaTrustedDevice): Promise<TfaTrustedDevice>;
   removeTrustedDevice(deviceId: number): Promise<void>;
+
+  // Account Management
+  deleteUserAccount(userId: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -488,11 +491,29 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Itineraries
-  async getItineraries(saleId?: number): Promise<Itinerary[]> {
-    const query = db.select().from(itineraries);
+  async getItineraries(userId: number, saleId?: number): Promise<Itinerary[]> {
+    let query = db
+      .select({
+        id: itineraries.id,
+        title: itineraries.title,
+        startDate: itineraries.startDate,
+        endDate: itineraries.endDate,
+        status: itineraries.status,
+        details: itineraries.details,
+        saleId: itineraries.saleId,
+        clientId: itineraries.clientId,
+        createdAt: itineraries.createdAt,
+        updatedAt: itineraries.updatedAt,
+        client: clients,
+        sale: sales
+      })
+      .from(itineraries)
+      .leftJoin(sales, eq(itineraries.saleId, sales.id))
+      .leftJoin(clients, eq(itineraries.clientId, clients.id))
+      .where(eq(sales.userId, userId));
     
     if (saleId) {
-      return await query.where(eq(itineraries.saleId, saleId));
+      query = query.where(and(eq(itineraries.saleId, saleId), eq(sales.userId, userId)));
     }
     
     return await query.orderBy(desc(itineraries.startDate));
@@ -537,7 +558,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Reminders
-  async getReminders(limit = 50): Promise<(Reminder & { client?: Client; sale?: Sale })[]> {
+  async getReminders(userId: number, limit = 50): Promise<(Reminder & { client?: Client; sale?: Sale })[]> {
     return await db
       .select({
         id: reminders.id,
@@ -557,11 +578,15 @@ export class DatabaseStorage implements IStorage {
       .from(reminders)
       .leftJoin(clients, eq(reminders.clientId, clients.id))
       .leftJoin(sales, eq(reminders.saleId, sales.id))
+      .where(or(
+        eq(clients.userId, userId),
+        eq(sales.userId, userId)
+      ))
       .orderBy(reminders.reminderDate)
       .limit(limit);
   }
 
-  async getUpcomingReminders(): Promise<(Reminder & { client?: Client; sale?: Sale })[]> {
+  async getUpcomingReminders(userId: number): Promise<(Reminder & { client?: Client; sale?: Sale })[]> {
     const now = new Date();
     const nextWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
 
@@ -587,7 +612,11 @@ export class DatabaseStorage implements IStorage {
       .where(
         and(
           eq(reminders.isCompleted, false),
-          lte(reminders.reminderDate, nextWeek)
+          lte(reminders.reminderDate, nextWeek),
+          or(
+            eq(clients.userId, userId),
+            eq(sales.userId, userId)
+          )
         )
       )
       .orderBy(reminders.reminderDate);
@@ -876,7 +905,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Sales Analytics - Ranking y estadísticas
-  async getSalesRanking(period: 'monthly' | 'quarterly' | 'yearly', year: number, month?: number, quarter?: number): Promise<{
+  async getSalesRanking(adminUserId: number, period: 'monthly' | 'quarterly' | 'yearly', year: number, month?: number, quarter?: number): Promise<{
     userId: number;
     user: User;
     targetAmount: string;
@@ -895,6 +924,12 @@ export class DatabaseStorage implements IStorage {
       conditions.push(eq(salesAchievements.quarter, quarter));
     }
 
+    // Obtener la organización del admin para filtrar solo usuarios de la misma organización
+    const adminUser = await this.getUser(adminUserId);
+    if (!adminUser) {
+      return [];
+    }
+
     const result = await db
       .select({
         userId: salesAchievements.userId,
@@ -907,7 +942,10 @@ export class DatabaseStorage implements IStorage {
       })
       .from(salesAchievements)
       .leftJoin(users, eq(salesAchievements.userId, users.id))
-      .where(and(...conditions))
+      .where(and(
+        ...conditions,
+        eq(users.organizationName, adminUser.organizationName)
+      ))
       .orderBy(salesAchievements.ranking);
 
     return result.filter(r => r.user !== null) as any;
@@ -949,6 +987,38 @@ export class DatabaseStorage implements IStorage {
 
   async removeTrustedDevice(deviceId: number): Promise<void> {
     await db.delete(tfaTrustedDevices).where(eq(tfaTrustedDevices.id, deviceId));
+  }
+
+  // Account Deletion
+  async deleteUserAccount(userId: number): Promise<void> {
+    // Eliminar datos en orden correcto respetando las foreign keys
+    await db.delete(salesCommissions).where(eq(salesCommissions.userId, userId));
+    await db.delete(salesAchievements).where(eq(salesAchievements.userId, userId));
+    await db.delete(salesTargets).where(eq(salesTargets.userId, userId));
+    await db.delete(tfaTrustedDevices).where(eq(tfaTrustedDevices.userId, userId));
+    
+    // Eliminar datos relacionados con clientes del usuario
+    const userClients = await db.select({ id: clients.id }).from(clients).where(eq(clients.userId, userId));
+    const clientIds = userClients.map(c => c.id);
+    
+    // Eliminar datos relacionados con ventas del usuario
+    const userSales = await db.select({ id: sales.id }).from(sales).where(eq(sales.userId, userId));
+    const saleIds = userSales.map(s => s.id);
+    
+    if (saleIds.length > 0) {
+      await db.delete(itineraries).where(inArray(itineraries.saleId, saleIds));
+      await db.delete(paymentPlans).where(inArray(paymentPlans.saleId, saleIds));
+      await db.delete(payments).where(inArray(payments.saleId, saleIds));
+    }
+    
+    if (clientIds.length > 0) {
+      await db.delete(documents).where(inArray(documents.clientId, clientIds));
+      await db.delete(reminders).where(inArray(reminders.clientId, clientIds));
+    }
+    
+    await db.delete(sales).where(eq(sales.userId, userId));
+    await db.delete(clients).where(eq(clients.userId, userId));
+    await db.delete(users).where(eq(users.id, userId));
   }
 }
 
