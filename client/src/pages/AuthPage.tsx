@@ -79,7 +79,57 @@ export default function AuthPage() {
     };
     
     const passedChecks = Object.values(checks).filter(Boolean).length;
-    return { checks, passedChecks, isStrong: passedChecks === 5 };
+    
+    // Calculate strength level and description
+    let strengthLevel = 0;
+    let strengthLabel = '';
+    let strengthColor = '';
+    let barColor = '';
+    
+    if (password.length === 0) {
+      strengthLevel = 0;
+      strengthLabel = '';
+      strengthColor = '';
+      barColor = '';
+    } else if (passedChecks <= 1) {
+      strengthLevel = 1;
+      strengthLabel = 'Muy Insegura';
+      strengthColor = 'text-red-600 dark:text-red-400';
+      barColor = 'bg-red-500';
+    } else if (passedChecks === 2) {
+      strengthLevel = 2;
+      strengthLabel = 'Insegura';
+      strengthColor = 'text-red-500 dark:text-red-400';
+      barColor = 'bg-red-400';
+    } else if (passedChecks === 3) {
+      strengthLevel = 3;
+      strengthLabel = 'Poco Segura';
+      strengthColor = 'text-yellow-600 dark:text-yellow-400';
+      barColor = 'bg-yellow-500';
+    } else if (passedChecks === 4) {
+      strengthLevel = 4;
+      strengthLabel = 'Segura';
+      strengthColor = 'text-blue-600 dark:text-blue-400';
+      barColor = 'bg-blue-500';
+    } else if (passedChecks === 5) {
+      strengthLevel = 5;
+      strengthLabel = 'Muy Segura';
+      strengthColor = 'text-green-600 dark:text-green-400';
+      barColor = 'bg-green-500';
+    }
+    
+    const strengthPercentage = (strengthLevel / 5) * 100;
+    
+    return { 
+      checks, 
+      passedChecks, 
+      isStrong: passedChecks === 5,
+      strengthLevel,
+      strengthLabel,
+      strengthColor,
+      barColor,
+      strengthPercentage
+    };
   };
 
   const passwordsMatch = registerData.password && registerData.confirmPassword && 
@@ -530,6 +580,26 @@ export default function AuthPage() {
                       {/* Password Strength Indicator */}
                       {registerData.password && (
                         <div className="mt-2 p-3 bg-slate-50 dark:bg-slate-800 rounded-lg">
+                          {/* Strength Level and Progress Bar */}
+                          <div className="mb-3">
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="text-sm font-medium text-slate-700 dark:text-slate-300">Fortaleza de la contraseña:</div>
+                              {getPasswordStrength(registerData.password).strengthLabel && (
+                                <span className={`text-sm font-semibold ${getPasswordStrength(registerData.password).strengthColor}`}>
+                                  {getPasswordStrength(registerData.password).strengthLabel}
+                                </span>
+                              )}
+                            </div>
+                            {getPasswordStrength(registerData.password).strengthLevel > 0 && (
+                              <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                                <div 
+                                  className={`h-2 rounded-full transition-all duration-300 ${getPasswordStrength(registerData.password).barColor}`}
+                                  style={{ width: `${getPasswordStrength(registerData.password).strengthPercentage}%` }}
+                                ></div>
+                              </div>
+                            )}
+                          </div>
+                          
                           <div className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Requisitos de contraseña:</div>
                           <div className="space-y-1 text-xs">
                             {[
