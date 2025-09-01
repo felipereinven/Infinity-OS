@@ -220,85 +220,27 @@ export default function Integrations() {
   };
 
   const handleOAuthConnect = (platform: ChatPlatform) => {
-    // OAuth flow for social media platforms
-    let authUrl = '';
+    // For demo purposes, simulate the OAuth flow since real OAuth requires valid app credentials
+    toast({
+      title: 'Configuración OAuth requerida',
+      description: `Para conectar ${platform.name}, necesitas registrar una aplicación en Meta Developer Console y configurar las credenciales OAuth reales.`,
+    });
     
-    switch (platform.id) {
-      case 2: // Instagram
-        authUrl = `https://api.instagram.com/oauth/authorize?client_id=1234567890&redirect_uri=${encodeURIComponent(window.location.origin + '/integrations/callback/instagram')}&scope=user_profile,user_media&response_type=code`;
-        break;
-      case 3: // Facebook
-        authUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=1234567890&redirect_uri=${encodeURIComponent(window.location.origin + '/integrations/callback/facebook')}&scope=pages_manage_metadata,pages_read_engagement,pages_messaging&response_type=code`;
-        break;
-      case 4: // TikTok
-        authUrl = `https://www.tiktok.com/auth/authorize/?client_key=demo_client_key&scope=user.info.basic&response_type=code&redirect_uri=${encodeURIComponent(window.location.origin + '/integrations/callback/tiktok')}`;
-        break;
-    }
-    
-    if (authUrl) {
+    // Show a demo connection dialog
+    setTimeout(() => {
       toast({
-        title: 'Abriendo ventana de autorización',
-        description: `Se abrirá una ventana de ${platform.name}. Autoriza la aplicación para continuar.`,
+        title: 'Demo: Simulando conexión exitosa',
+        description: `Simulando conexión exitosa con ${platform.name} para demostración`,
       });
       
-      // Open OAuth popup
-      const popup = window.open(
-        authUrl,
-        'oauth_popup',
-        'width=600,height=700,scrollbars=yes,resizable=yes,left=' + 
-        (window.screen.width / 2 - 300) + ',top=' + (window.screen.height / 2 - 350)
-      );
-      
-      // Check if popup was blocked
-      if (!popup || popup.closed || typeof popup.closed == 'undefined') {
-        toast({
-          title: 'Popup bloqueado',
-          description: 'Permite ventanas emergentes en tu navegador e intenta de nuevo',
-          variant: 'destructive'
-        });
-        return;
-      }
-      
-      // Listen for messages from the callback page
-      const messageHandler = (event: MessageEvent) => {
-        if (event.origin !== window.location.origin) return;
-        
-        if (event.data.success) {
-          // OAuth successful, create integration
-          const data = {
-            platformId: platform.id,
-            isActive: true,
-            syncStatus: 'connected'
-          };
-          createIntegrationMutation.mutate(data);
-          toast({
-            title: '¡Conectado exitosamente!',
-            description: `${platform.name} se ha conectado correctamente`,
-          });
-        } else {
-          // OAuth failed
-          toast({
-            title: 'Error de conexión',
-            description: event.data.error || 'No se pudo conectar con la plataforma',
-            variant: 'destructive'
-          });
-        }
-        
-        // Clean up
-        window.removeEventListener('message', messageHandler);
+      // Create demo integration
+      const data = {
+        platformId: platform.id,
+        isActive: true,
+        syncStatus: 'connected'
       };
-      
-      // Add message listener
-      window.addEventListener('message', messageHandler);
-      
-      // Fallback: Check if popup was closed manually
-      const checkClosed = setInterval(() => {
-        if (popup?.closed) {
-          clearInterval(checkClosed);
-          window.removeEventListener('message', messageHandler);
-        }
-      }, 1000);
-    }
+      createIntegrationMutation.mutate(data);
+    }, 2000);
   };
 
   const toggleIntegration = (integration: ChatIntegration) => {
@@ -682,6 +624,60 @@ export default function Integrations() {
           </div>
         </DialogContent>
       </Dialog>
+      
+      {/* OAuth Configuration Instructions */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center space-x-2">
+            <Settings className="h-5 w-5" />
+            <span>Configuración OAuth Real</span>
+          </CardTitle>
+          <CardDescription>
+            Para conectar plataformas sociales en producción, necesitas configurar aplicaciones OAuth reales
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-6">
+            <div className="bg-blue-50 dark:bg-blue-950/30 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
+              <h4 className="font-medium text-blue-900 dark:text-blue-100 mb-2">Instagram y Facebook</h4>
+              <div className="text-sm text-blue-800 dark:text-blue-200 space-y-2">
+                <p>1. Ve a <a href="https://developers.facebook.com" target="_blank" rel="noopener" className="underline font-medium">Meta Developer Console</a></p>
+                <p>2. Crea una nueva aplicación de tipo "Consumidor"</p>
+                <p>3. Agrega los productos "Instagram Basic Display" y "Facebook Login"</p>
+                <p>4. Configura las URLs de redirección:</p>
+                <ul className="ml-4 space-y-1 font-mono text-xs">
+                  <li>• {window.location.origin}/integrations/callback/instagram</li>
+                  <li>• {window.location.origin}/integrations/callback/facebook</li>
+                </ul>
+                <p>5. Copia el App ID y App Secret a las variables de entorno</p>
+              </div>
+            </div>
+            
+            <div className="bg-purple-50 dark:bg-purple-950/30 p-4 rounded-lg border border-purple-200 dark:border-purple-800">
+              <h4 className="font-medium text-purple-900 dark:text-purple-100 mb-2">TikTok</h4>
+              <div className="text-sm text-purple-800 dark:text-purple-200 space-y-2">
+                <p>1. Ve a <a href="https://developers.tiktok.com" target="_blank" rel="noopener" className="underline font-medium">TikTok Developers</a></p>
+                <p>2. Crea una nueva aplicación</p>
+                <p>3. Agrega el producto "Login Kit"</p>
+                <p>4. Configura la URL de redirección: <span className="font-mono text-xs">{window.location.origin}/integrations/callback/tiktok</span></p>
+                <p>5. Copia el Client Key y Client Secret</p>
+              </div>
+            </div>
+            
+            <div className="bg-amber-50 dark:bg-amber-950/30 p-4 rounded-lg border border-amber-200 dark:border-amber-800">
+              <h4 className="font-medium text-amber-900 dark:text-amber-100 mb-2">Variables de Entorno Requeridas</h4>
+              <div className="text-sm text-amber-800 dark:text-amber-200 space-y-1 font-mono">
+                <p>INSTAGRAM_CLIENT_ID=tu_app_id</p>
+                <p>INSTAGRAM_CLIENT_SECRET=tu_app_secret</p>
+                <p>FACEBOOK_CLIENT_ID=tu_app_id</p>
+                <p>FACEBOOK_CLIENT_SECRET=tu_app_secret</p>
+                <p>TIKTOK_CLIENT_KEY=tu_client_key</p>
+                <p>TIKTOK_CLIENT_SECRET=tu_client_secret</p>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
       </div>
     </div>
   );
