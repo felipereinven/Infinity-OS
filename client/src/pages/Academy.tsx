@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { 
   BookOpen, Clock, Users, Star, Play, Search, Filter, 
-  GraduationCap, Award, TrendingUp, Calendar, User,
+  GraduationCap, Award, TrendingUp, Calendar, User, Trophy,
   PlayCircle, CheckCircle, Timer
 } from 'lucide-react';
 import { Link } from 'wouter';
