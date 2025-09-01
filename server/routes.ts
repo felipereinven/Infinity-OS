@@ -991,6 +991,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/academy/course/:slug", async (req, res) => {
+    try {
+      const courseSlug = req.params.slug;
+      const course = await storage.getAcademyCourseBySlug(courseSlug);
+      
+      if (!course) {
+        return res.status(404).json({ message: "Course not found" });
+      }
+      
+      res.json(course);
+    } catch (error) {
+      console.error("Error fetching course by slug:", error);
+      res.status(500).json({ message: "Failed to fetch course" });
+    }
+  });
+
   app.get("/api/academy/lessons/:id", async (req, res) => {
     try {
       const lessonId = parseInt(req.params.id);
@@ -1003,6 +1019,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(lesson);
     } catch (error) {
       console.error("Error fetching academy lesson:", error);
+      res.status(500).json({ message: "Failed to fetch lesson" });
+    }
+  });
+
+  app.get("/api/academy/lesson/:courseSlug/:lessonSlug", async (req, res) => {
+    try {
+      const { courseSlug, lessonSlug } = req.params;
+      const lesson = await storage.getAcademyLessonBySlug(courseSlug, lessonSlug);
+      
+      if (!lesson) {
+        return res.status(404).json({ message: "Lesson not found" });
+      }
+      
+      res.json(lesson);
+    } catch (error) {
+      console.error("Error fetching lesson by slug:", error);
       res.status(500).json({ message: "Failed to fetch lesson" });
     }
   });

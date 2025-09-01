@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'wouter';
 import type { AcademyCourse } from '@shared/schema';
+import { createSlug } from '@/lib/slugUtils';
 
 export default function Academy() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -394,7 +395,7 @@ function CourseCard({
             {Number(course.price) > 0 ? `$${course.price}` : 'Gratis'}
           </div>
           
-          <Link href={`/academy/course/${course.id}`}>
+          <Link href={`/academy/${createSlug(course.title)}`}>
             <Button className="bg-purple-600 hover:bg-purple-700 text-white shadow-lg hover:shadow-xl transition-all duration-200">
               {isEnrolled ? (
                 <>

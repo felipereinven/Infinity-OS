@@ -15,38 +15,45 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
+import { createSlug } from '@/lib/slugUtils';
 import type { AcademyCourse, AcademyLesson } from '@shared/schema';
 
 export default function CourseDetail() {
-  const { id } = useParams();
-  const courseId = parseInt(id!);
+  const params = useParams();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [enrolling, setEnrolling] = useState(false);
 
+  // Check if parameter is a slug or ID
+  const courseParam = params.id || params.courseSlug;
+  const isSlug = isNaN(parseInt(courseParam!));
+
   const { data: course, isLoading: courseLoading } = useQuery({
-    queryKey: ['/api/academy/courses', courseId],
+    queryKey: isSlug ? ['/api/academy/course', courseParam] : ['/api/academy/courses', parseInt(courseParam!)],
     queryFn: async () => {
-      const response = await fetch(`/api/academy/courses/${courseId}`);
+      const url = isSlug ? `/api/academy/course/${courseParam}` : `/api/academy/courses/${courseParam}`;
+      const response = await fetch(url);
       if (!response.ok) throw new Error('Failed to fetch course');
       return response.json() as Promise<AcademyCourse & { lessons: AcademyLesson[] }>;
     }
   });
 
   const { data: progress } = useQuery({
-    queryKey: ['/api/academy/progress', courseId],
+    queryKey: ['/api/academy/progress', course?.id],
     queryFn: async () => {
-      const response = await fetch(`/api/academy/progress/${courseId}`);
+      if (!course?.id) return null;
+      const response = await fetch(`/api/academy/progress/${course.id}`);
       if (response.status === 404) return null; // Not enrolled
       if (!response.ok) throw new Error('Failed to fetch progress');
       return response.json();
-    }
+    },
+    enabled: !!course?.id
   });
 
   const enrollMutation = useMutation({
     mutationFn: async () => {
       setEnrolling(true);
-      const response = await fetch(`/api/academy/enroll/${courseId}`, {
+      const response = await fetch(`/api/academy/enroll/${course?.id}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -56,7 +63,7 @@ export default function CourseDetail() {
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/academy/progress', courseId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/academy/progress', course?.id] });
       queryClient.invalidateQueries({ queryKey: ['/api/academy/my-enrollments'] });
       toast({
         title: "¡Inscripción exitosa!",
@@ -247,7 +254,7 @@ export default function CourseDetail() {
                           {module.lessons.map((lesson, lessonIndex) => {
                             const LessonItem = ({ children }: { children: React.ReactNode }) => 
                               isEnrolled ? (
-                                <Link href={`/academy/course/${course.id}/lesson/${lesson.id}`}>
+                                <Link href={`/academy/${createSlug(course.title)}/${createSlug(lesson.title)}`}>
                                   {children}
                                 </Link>
                               ) : (

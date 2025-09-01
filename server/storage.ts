@@ -1063,6 +1063,37 @@ export class DatabaseStorage implements IStorage {
     return lesson;
   }
 
+  // Helper functions for slug-based lookups
+  private createSlug(text: string): string {
+    return text
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9\s-]/g, '')
+      .trim()
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-');
+  }
+
+  async getAcademyCourseBySlug(slug: string): Promise<(AcademyCourse & { lessons: AcademyLesson[] }) | undefined> {
+    const courses = await db.select().from(academyCourses).where(eq(academyCourses.isPublished, true));
+    const course = courses.find(c => this.createSlug(c.title) === slug);
+    
+    if (!course) return undefined;
+
+    const lessons = await db.select().from(academyLessons).where(and(eq(academyLessons.courseId, course.id), eq(academyLessons.isPublished, true))).orderBy(academyLessons.order);
+    
+    return { ...course, lessons };
+  }
+
+  async getAcademyLessonBySlug(courseSlug: string, lessonSlug: string): Promise<AcademyLesson | undefined> {
+    const course = await this.getAcademyCourseBySlug(courseSlug);
+    if (!course) return undefined;
+
+    const lesson = course.lessons.find(l => this.createSlug(l.title) === lessonSlug);
+    return lesson;
+  }
+
   async createAcademyCourse(course: InsertAcademyCourse): Promise<AcademyCourse> {
     const [newCourse] = await db.insert(academyCourses).values(course).returning();
     return newCourse;

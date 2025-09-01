@@ -12,55 +12,69 @@ import {
   FileText, Download, Menu, X, Award, Target, ChevronRight
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { createSlug } from '@/lib/slugUtils';
 import type { AcademyCourse, AcademyLesson } from '@shared/schema';
 
 export default function LessonPlayer() {
-  const { courseId, lessonId } = useParams();
+  const params = useParams();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
 
-  const currentCourseId = parseInt(courseId!);
-  const currentLessonId = parseInt(lessonId!);
-
+  // Handle both old ID-based URLs and new slug-based URLs
+  const courseParam = params.courseId || params.courseSlug;
+  const lessonParam = params.lessonId || params.lessonSlug;
+  
+  const isSlugBased = !params.courseId; // If no courseId, it's slug-based
+  
   const { data: course, isLoading: courseLoading } = useQuery({
-    queryKey: ['/api/academy/courses', currentCourseId],
+    queryKey: isSlugBased ? ['/api/academy/course', courseParam] : ['/api/academy/courses', parseInt(courseParam!)],
     queryFn: async () => {
-      const response = await fetch(`/api/academy/courses/${currentCourseId}`);
+      const url = isSlugBased 
+        ? `/api/academy/course/${courseParam}` 
+        : `/api/academy/courses/${courseParam}`;
+      const response = await fetch(url);
       if (!response.ok) throw new Error('Failed to fetch course');
       return response.json() as Promise<AcademyCourse & { lessons: AcademyLesson[] }>;
     }
   });
 
   const { data: lesson, isLoading: lessonLoading } = useQuery({
-    queryKey: ['/api/academy/lessons', currentLessonId],
+    queryKey: isSlugBased 
+      ? ['/api/academy/lesson', courseParam, lessonParam] 
+      : ['/api/academy/lessons', parseInt(lessonParam!)],
     queryFn: async () => {
-      const response = await fetch(`/api/academy/lessons/${currentLessonId}`);
+      const url = isSlugBased 
+        ? `/api/academy/lesson/${courseParam}/${lessonParam}`
+        : `/api/academy/lessons/${lessonParam}`;
+      const response = await fetch(url);
       if (!response.ok) throw new Error('Failed to fetch lesson');
       return response.json() as Promise<AcademyLesson>;
     }
   });
 
   const { data: progress } = useQuery({
-    queryKey: ['/api/academy/progress', currentCourseId],
+    queryKey: ['/api/academy/progress', course?.id],
     queryFn: async () => {
-      const response = await fetch(`/api/academy/progress/${currentCourseId}`);
+      if (!course?.id) return null;
+      const response = await fetch(`/api/academy/progress/${course.id}`);
       if (!response.ok) throw new Error('Failed to fetch progress');
       return response.json();
-    }
+    },
+    enabled: !!course?.id
   });
 
   const markCompleteMutation = useMutation({
     mutationFn: async () => {
-      const response = await fetch(`/api/academy/lesson-progress/${currentLessonId}`, {
+      const response = await fetch(`/api/academy/lesson-progress/${lesson?.id}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          courseId: currentCourseId,
+          courseId: course?.id,
           isCompleted: true,
           watchTime: lesson?.duration ? lesson.duration * 60 : 0
         }),
@@ -70,7 +84,7 @@ export default function LessonPlayer() {
     },
     onSuccess: () => {
       setIsCompleted(true);
-      queryClient.invalidateQueries({ queryKey: ['/api/academy/progress', currentCourseId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/academy/progress', course?.id] });
       toast({
         title: "¡Lección completada!",
         description: "Tu progreso ha sido guardado",
@@ -78,7 +92,7 @@ export default function LessonPlayer() {
     }
   });
 
-  const currentLessonIndex = course?.lessons?.findIndex(l => l.id === currentLessonId) ?? -1;
+  const currentLessonIndex = course?.lessons?.findIndex(l => l.id === lesson?.id) ?? -1;
   const nextLesson = course?.lessons?.[currentLessonIndex + 1];
   const previousLesson = course?.lessons?.[currentLessonIndex - 1];
 
@@ -96,16 +110,16 @@ export default function LessonPlayer() {
 
   const goToNextLesson = () => {
     if (nextLesson) {
-      setLocation(`/academy/course/${currentCourseId}/lesson/${nextLesson.id}`);
+      setLocation(`/academy/${createSlug(course?.title || '')}/${createSlug(nextLesson.title)}`);
     } else {
       // Ir al examen final
-      setLocation(`/academy/course/${currentCourseId}/exam`);
+      setLocation(`/academy/${createSlug(course?.title || '')}/exam`);
     }
   };
 
   const goToPreviousLesson = () => {
     if (previousLesson) {
-      setLocation(`/academy/course/${currentCourseId}/lesson/${previousLesson.id}`);
+      setLocation(`/academy/${createSlug(course?.title || '')}/${createSlug(previousLesson.title)}`);
     }
   };
 
@@ -128,7 +142,7 @@ export default function LessonPlayer() {
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-4">
-            <Link href={`/academy/course/${currentCourseId}`}>
+            <Link href={`/academy/${createSlug(course?.title || '')}`}>
               <Button variant="ghost" size="sm">
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Volver al curso
@@ -180,19 +194,19 @@ export default function LessonPlayer() {
                       {module.lessons.map((moduleLesson) => (
                         <Link 
                           key={moduleLesson.id} 
-                          href={`/academy/course/${currentCourseId}/lesson/${moduleLesson.id}`}
+                          href={`/academy/${createSlug(course?.title || '')}/${createSlug(moduleLesson.title)}`}
                         >
                           <div className={`flex items-center gap-2 p-2 rounded-lg text-sm transition-colors ${
-                            moduleLesson.id === currentLessonId 
+                            moduleLesson.id === lesson?.id 
                               ? 'bg-purple-100 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400'
                               : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300'
                           }`}>
                             <div className={`w-5 h-5 rounded-full flex items-center justify-center ${
-                              moduleLesson.id === currentLessonId
+                              moduleLesson.id === lesson?.id
                                 ? 'bg-purple-600 text-white'
                                 : 'bg-gray-200 dark:bg-gray-700 text-gray-500'
                             }`}>
-                              {isCompleted && moduleLesson.id === currentLessonId ? (
+                              {isCompleted && moduleLesson.id === lesson?.id ? (
                                 <CheckCircle className="h-3 w-3" />
                               ) : (
                                 <span className="text-xs">{moduleLesson.order}</span>
@@ -210,7 +224,7 @@ export default function LessonPlayer() {
                 <Separator />
 
                 {/* Final Exam */}
-                <Link href={`/academy/course/${currentCourseId}/exam`}>
+                <Link href={`/academy/${createSlug(course?.title || '')}/exam`}>
                   <div className="flex items-center gap-2 p-2 rounded-lg text-sm hover:bg-amber-50 dark:hover:bg-amber-900/10 text-amber-600 dark:text-amber-400 transition-colors">
                     <div className="w-5 h-5 rounded-full bg-amber-100 dark:bg-amber-900/20 flex items-center justify-center">
                       <Award className="h-3 w-3" />

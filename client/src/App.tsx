@@ -163,8 +163,20 @@ function Router() {
           <CourseDetail />
         </ProtectedRoute>
       </Route>
+
+      <Route path="/academy/:courseSlug">
+        <ProtectedRoute>
+          <CourseDetail />
+        </ProtectedRoute>
+      </Route>
       
       <Route path="/academy/course/:courseId/lesson/:lessonId">
+        <ProtectedRoute>
+          <LessonPlayer />
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/academy/:courseSlug/:lessonSlug">
         <ProtectedRoute>
           <LessonPlayer />
         </ProtectedRoute>
