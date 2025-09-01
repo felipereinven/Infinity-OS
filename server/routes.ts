@@ -399,7 +399,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!req.session.userId) {
         return res.status(401).json({ message: "Not authenticated" });
       }
-      const client = await storage.getClient(parseInt(req.params.id), req.session.userId);
+      const client = await storage.getClient(parseInt(req.params.id));
       if (!client) {
         return res.status(404).json({ message: "Client not found" });
       }
@@ -432,7 +432,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: "Not authenticated" });
       }
       const validatedData = insertClientSchema.partial().parse(req.body);
-      const client = await storage.updateClient(parseInt(req.params.id), validatedData, req.session.userId);
+      const client = await storage.updateClient(parseInt(req.params.id), validatedData);
       res.json(client);
     } catch (error) {
       console.error("Error updating client:", error);
@@ -1614,12 +1614,66 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const id = parseInt(req.params.id);
-      const integration = await storage.updateChatIntegration(id, req.body, req.session.userId);
+      const integration = await storage.updateChatIntegration(id, req.body);
       res.json(integration);
     } catch (error) {
       console.error("Error updating chat integration:", error);
       res.status(500).json({ message: "Internal server error" });
     }
+  });
+
+  // OAuth callback routes
+  app.get("/integrations/callback/:platform", async (req, res) => {
+    const { platform } = req.params;
+    const { code, error } = req.query;
+
+    if (error) {
+      console.log(`OAuth error for ${platform}:`, error);
+      res.send(`
+        <html>
+          <body>
+            <script>
+              window.opener.postMessage({ success: false, error: '${error}' }, '*');
+              window.close();
+            </script>
+          </body>
+        </html>
+      `);
+      return;
+    }
+
+    if (!code) {
+      res.send(`
+        <html>
+          <body>
+            <script>
+              window.opener.postMessage({ success: false, error: 'No authorization code received' }, '*');
+              window.close();
+            </script>
+          </body>
+        </html>
+      `);
+      return;
+    }
+
+    // In a real implementation, you would exchange the code for an access token
+    // For demo purposes, we'll just send success
+    console.log(`OAuth success for ${platform} with code:`, code);
+    
+    res.send(`
+      <html>
+        <body>
+          <script>
+            window.opener.postMessage({ 
+              success: true, 
+              platform: '${platform}',
+              code: '${code}'
+            }, '*');
+            window.close();
+          </script>
+        </body>
+      </html>
+    `);
   });
 
   // Conversations routes

@@ -225,10 +225,10 @@ export default function Integrations() {
     
     switch (platform.id) {
       case 2: // Instagram
-        authUrl = `https://api.instagram.com/oauth/authorize?client_id=demo_client_id&redirect_uri=${encodeURIComponent(window.location.origin + '/integrations/callback/instagram')}&scope=user_profile,user_media&response_type=code`;
+        authUrl = `https://api.instagram.com/oauth/authorize?client_id=1234567890&redirect_uri=${encodeURIComponent(window.location.origin + '/integrations/callback/instagram')}&scope=user_profile,user_media&response_type=code`;
         break;
       case 3: // Facebook
-        authUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=demo_client_id&redirect_uri=${encodeURIComponent(window.location.origin + '/integrations/callback/facebook')}&scope=pages_manage_metadata,pages_read_engagement,pages_messaging&response_type=code`;
+        authUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=1234567890&redirect_uri=${encodeURIComponent(window.location.origin + '/integrations/callback/facebook')}&scope=pages_manage_metadata,pages_read_engagement,pages_messaging&response_type=code`;
         break;
       case 4: // TikTok
         authUrl = `https://www.tiktok.com/auth/authorize/?client_key=demo_client_key&scope=user.info.basic&response_type=code&redirect_uri=${encodeURIComponent(window.location.origin + '/integrations/callback/tiktok')}`;
@@ -238,7 +238,7 @@ export default function Integrations() {
     if (authUrl) {
       toast({
         title: 'Abriendo ventana de autorización',
-        description: `Se abrirá una ventana de ${platform.name}. Autoriza la aplicación y cierra la ventana cuando termines.`,
+        description: `Se abrirá una ventana de ${platform.name}. Autoriza la aplicación para continuar.`,
       });
       
       // Open OAuth popup
@@ -259,24 +259,43 @@ export default function Integrations() {
         return;
       }
       
-      // Listen for popup to close (user completed or cancelled OAuth)
+      // Listen for messages from the callback page
+      const messageHandler = (event: MessageEvent) => {
+        if (event.origin !== window.location.origin) return;
+        
+        if (event.data.success) {
+          // OAuth successful, create integration
+          const data = {
+            platformId: platform.id,
+            isActive: true,
+            syncStatus: 'connected'
+          };
+          createIntegrationMutation.mutate(data);
+          toast({
+            title: '¡Conectado exitosamente!',
+            description: `${platform.name} se ha conectado correctamente`,
+          });
+        } else {
+          // OAuth failed
+          toast({
+            title: 'Error de conexión',
+            description: event.data.error || 'No se pudo conectar con la plataforma',
+            variant: 'destructive'
+          });
+        }
+        
+        // Clean up
+        window.removeEventListener('message', messageHandler);
+      };
+      
+      // Add message listener
+      window.addEventListener('message', messageHandler);
+      
+      // Fallback: Check if popup was closed manually
       const checkClosed = setInterval(() => {
         if (popup?.closed) {
           clearInterval(checkClosed);
-          // In a real implementation, you'd check for success/failure
-          // For now, simulate success after OAuth popup closes
-          setTimeout(() => {
-            const data = {
-              platformId: platform.id,
-              isActive: true,
-              syncStatus: 'connected'
-            };
-            createIntegrationMutation.mutate(data);
-            toast({
-              title: '¡Conectado exitosamente!',
-              description: `${platform.name} se ha conectado correctamente`,
-            });
-          }, 500);
+          window.removeEventListener('message', messageHandler);
         }
       }, 1000);
     }
