@@ -76,9 +76,9 @@ class AIAssistant {
       }
 
       // Generate response using OpenAI
-      // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+      // Using GPT-4o for better compatibility and reliability
       const response = await openai.chat.completions.create({
-        model: "gpt-5",
+        model: "gpt-4o",
         messages: [
           {
             role: "system",
@@ -106,7 +106,8 @@ class AIAssistant {
             content: query
           }
         ],
-        max_completion_tokens: 500,
+        max_tokens: 500,
+        temperature: 0.7,
       });
 
       return response.choices[0].message.content || "No pude procesar tu solicitud. Por favor reformula tu pregunta.";
@@ -123,9 +124,9 @@ class AIAssistant {
     confidence: number;
   }> {
     try {
-      // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+      // Using GPT-4o for better compatibility and reliability
       const response = await openai.chat.completions.create({
-        model: "gpt-5",
+        model: "gpt-4o",
         messages: [
           {
             role: "system",
@@ -152,7 +153,8 @@ class AIAssistant {
           }
         ],
         response_format: { type: "json_object" },
-        max_completion_tokens: 200,
+        max_tokens: 200,
+        temperature: 0.3,
       });
 
       const result = JSON.parse(response.choices[0].message.content || '{"type": "general", "confidence": 0.5}');
