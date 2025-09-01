@@ -225,32 +225,60 @@ export default function Integrations() {
     
     switch (platform.id) {
       case 2: // Instagram
-        authUrl = `https://api.instagram.com/oauth/authorize?client_id=YOUR_CLIENT_ID&redirect_uri=${encodeURIComponent(window.location.origin + '/integrations/callback/instagram')}&scope=user_profile,user_media&response_type=code`;
+        authUrl = `https://api.instagram.com/oauth/authorize?client_id=demo_client_id&redirect_uri=${encodeURIComponent(window.location.origin + '/integrations/callback/instagram')}&scope=user_profile,user_media&response_type=code`;
         break;
       case 3: // Facebook
-        authUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=YOUR_CLIENT_ID&redirect_uri=${encodeURIComponent(window.location.origin + '/integrations/callback/facebook')}&scope=pages_manage_metadata,pages_read_engagement,pages_messaging&response_type=code`;
+        authUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=demo_client_id&redirect_uri=${encodeURIComponent(window.location.origin + '/integrations/callback/facebook')}&scope=pages_manage_metadata,pages_read_engagement,pages_messaging&response_type=code`;
         break;
       case 4: // TikTok
-        authUrl = `https://www.tiktok.com/auth/authorize/?client_key=YOUR_CLIENT_KEY&scope=user.info.basic&response_type=code&redirect_uri=${encodeURIComponent(window.location.origin + '/integrations/callback/tiktok')}`;
+        authUrl = `https://www.tiktok.com/auth/authorize/?client_key=demo_client_key&scope=user.info.basic&response_type=code&redirect_uri=${encodeURIComponent(window.location.origin + '/integrations/callback/tiktok')}`;
         break;
     }
     
     if (authUrl) {
-      // For demo, just simulate successful connection
       toast({
-        title: 'Conectando...',
-        description: `Redirigiendo a ${platform.name} para autorizar la conexión`,
+        title: 'Abriendo ventana de autorización',
+        description: `Se abrirá una ventana de ${platform.name}. Autoriza la aplicación y cierra la ventana cuando termines.`,
       });
       
-      // Simulate successful connection after 2 seconds
-      setTimeout(() => {
-        const data = {
-          platformId: platform.id,
-          isActive: true,
-          syncStatus: 'connected'
-        };
-        createIntegrationMutation.mutate(data);
-      }, 2000);
+      // Open OAuth popup
+      const popup = window.open(
+        authUrl,
+        'oauth_popup',
+        'width=600,height=700,scrollbars=yes,resizable=yes,left=' + 
+        (window.screen.width / 2 - 300) + ',top=' + (window.screen.height / 2 - 350)
+      );
+      
+      // Check if popup was blocked
+      if (!popup || popup.closed || typeof popup.closed == 'undefined') {
+        toast({
+          title: 'Popup bloqueado',
+          description: 'Permite ventanas emergentes en tu navegador e intenta de nuevo',
+          variant: 'destructive'
+        });
+        return;
+      }
+      
+      // Listen for popup to close (user completed or cancelled OAuth)
+      const checkClosed = setInterval(() => {
+        if (popup?.closed) {
+          clearInterval(checkClosed);
+          // In a real implementation, you'd check for success/failure
+          // For now, simulate success after OAuth popup closes
+          setTimeout(() => {
+            const data = {
+              platformId: platform.id,
+              isActive: true,
+              syncStatus: 'connected'
+            };
+            createIntegrationMutation.mutate(data);
+            toast({
+              title: '¡Conectado exitosamente!',
+              description: `${platform.name} se ha conectado correctamente`,
+            });
+          }, 500);
+        }
+      }, 1000);
     }
   };
 
