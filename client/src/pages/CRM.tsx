@@ -80,11 +80,14 @@ export default function CRM() {
   });
 
   // Initialize default stages for new users
+  const [hasInitialized, setHasInitialized] = useState(false);
+  
   useEffect(() => {
-    if (stages.length === 0 && !stagesLoading) {
+    if (stages.length === 0 && !stagesLoading && !hasInitialized) {
       initializeDefaultStages();
+      setHasInitialized(true);
     }
-  }, [stages, stagesLoading]);
+  }, [stages, stagesLoading, hasInitialized]);
 
   const initializeDefaultStages = async () => {
     const defaultStages = [
