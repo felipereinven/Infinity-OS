@@ -13,7 +13,7 @@ export const users = pgTable("users", {
   lastName: text("last_name"),
   organizationName: text("organization_name"), // Nombre de la agencia/organización
   avatar: text("avatar"), // URL del avatar del usuario
-  role: text("role").notNull().default("sales"), // admin, sales, accounting, customer_service
+  role: text("role").notNull().default("sales"), // super_admin, admin, sales, accounting, customer_service
   isActive: boolean("is_active").notNull().default(true),
   tfaEnabled: boolean("tfa_enabled").notNull().default(false),
   tfaSecret: text("tfa_secret"),

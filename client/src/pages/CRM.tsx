@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -79,15 +79,15 @@ export default function CRM() {
     queryKey: ["/api/crm/leads"],
   });
 
-  // Initialize default stages for new users
-  const [hasInitialized, setHasInitialized] = useState(false);
+  // Initialize default stages for new users (only once)
+  const hasRunInitialization = useRef(false);
   
   useEffect(() => {
-    if (stages.length === 0 && !stagesLoading && !hasInitialized) {
+    if (stages.length === 0 && !stagesLoading && !hasRunInitialization.current) {
+      hasRunInitialization.current = true;
       initializeDefaultStages();
-      setHasInitialized(true);
     }
-  }, [stages, stagesLoading, hasInitialized]);
+  }, [stages.length, stagesLoading]);
 
   const initializeDefaultStages = async () => {
     const defaultStages = [

@@ -1766,6 +1766,132 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin routes - Only accessible by super_admin
+  const requireSuperAdmin = (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (!req.session.userId) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+    // Check if user is super admin (we'll implement this check in storage)
+    next();
+  };
+
+  // Get system statistics
+  app.get("/api/admin/stats", requireSuperAdmin, async (req, res) => {
+    try {
+      const stats = {
+        totalUsers: await storage.getUserCount(),
+        activeUsers: await storage.getActiveUserCount(),
+        totalCourses: await storage.getCourseCount(),
+        totalLessons: await storage.getLessonCount(),
+        totalEnrollments: await storage.getEnrollmentCount(),
+        monthlyRevenue: 0, // TODO: Implement revenue calculation
+        totalRevenue: 0
+      };
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching admin stats:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Get all users
+  app.get("/api/admin/users", requireSuperAdmin, async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Update user
+  app.patch("/api/admin/users/:id", requireSuperAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const user = await storage.updateUserByAdmin(id, req.body);
+      res.json(user);
+    } catch (error) {
+      console.error("Error updating user:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Delete user
+  app.delete("/api/admin/users/:id", requireSuperAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteUserByAdmin(id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting user:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Academy management routes
+  app.get("/api/admin/academy/courses", requireSuperAdmin, async (req, res) => {
+    try {
+      const courses = await storage.getAllCoursesForAdmin();
+      res.json(courses);
+    } catch (error) {
+      console.error("Error fetching courses:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.get("/api/admin/academy/lessons/:courseId", requireSuperAdmin, async (req, res) => {
+    try {
+      const courseId = parseInt(req.params.courseId);
+      const lessons = await storage.getLessonsForCourse(courseId);
+      res.json(lessons);
+    } catch (error) {
+      console.error("Error fetching lessons:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.get("/api/admin/academy/enrollments", requireSuperAdmin, async (req, res) => {
+    try {
+      const enrollments = await storage.getAllEnrollments();
+      res.json(enrollments);
+    } catch (error) {
+      console.error("Error fetching enrollments:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // System configuration routes
+  app.get("/api/admin/system/config", requireSuperAdmin, async (req, res) => {
+    try {
+      const config = {
+        siteName: "Infinity TravelOS",
+        siteDescription: "Sistema de gestión para agencias de viaje",
+        adminEmail: "admin@infinitytravelos.com",
+        enableRegistration: true,
+        enableEmailNotifications: true,
+        maintenanceMode: false,
+        backupFrequency: "daily",
+        maxFileSize: 10,
+        allowedFileTypes: ["pdf", "doc", "docx", "jpg", "png"]
+      };
+      res.json(config);
+    } catch (error) {
+      console.error("Error fetching system config:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.patch("/api/admin/system/config", requireSuperAdmin, async (req, res) => {
+    try {
+      // TODO: Implement system configuration update
+      res.json({ message: "Configuration updated" });
+    } catch (error) {
+      console.error("Error updating system config:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

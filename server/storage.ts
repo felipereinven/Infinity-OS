@@ -216,6 +216,19 @@ export interface IStorage {
   
   getUserLessonProgress(userId: number, lessonId: number): Promise<AcademyLessonProgress | undefined>;
   updateLessonProgress(userId: number, lessonId: number, courseId: number, data: Partial<InsertAcademyLessonProgress>): Promise<AcademyLessonProgress>;
+
+  // Admin functions
+  getUserCount(): Promise<number>;
+  getActiveUserCount(): Promise<number>;
+  getCourseCount(): Promise<number>;
+  getLessonCount(): Promise<number>;
+  getEnrollmentCount(): Promise<number>;
+  getAllUsers(): Promise<User[]>;
+  updateUserByAdmin(id: number, user: Partial<InsertUser>): Promise<User>;
+  deleteUserByAdmin(id: number): Promise<void>;
+  getAllCoursesForAdmin(): Promise<AcademyCourse[]>;
+  getLessonsForCourse(courseId: number): Promise<AcademyLesson[]>;
+  getAllEnrollments(): Promise<(AcademyEnrollment & { user: { firstName: string; lastName: string; email: string }; course: { title: string } })[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1782,6 +1795,86 @@ export class DatabaseStorage implements IStorage {
     await db.update(quickReplies)
       .set({ isActive: false })
       .where(eq(quickReplies.id, id));
+  }
+
+  // ====================================
+  // ADMIN FUNCTIONS
+  // ====================================
+
+  async getUserCount(): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)`.mapWith(Number) }).from(users);
+    return result[0].count;
+  }
+
+  async getActiveUserCount(): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)`.mapWith(Number) })
+      .from(users)
+      .where(eq(users.isActive, true));
+    return result[0].count;
+  }
+
+  async getCourseCount(): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)`.mapWith(Number) }).from(academyCourses);
+    return result[0].count;
+  }
+
+  async getLessonCount(): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)`.mapWith(Number) }).from(academyLessons);
+    return result[0].count;
+  }
+
+  async getEnrollmentCount(): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)`.mapWith(Number) }).from(academyEnrollments);
+    return result[0].count;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return db.select().from(users).orderBy(users.createdAt);
+  }
+
+  async updateUserByAdmin(id: number, user: Partial<InsertUser>): Promise<User> {
+    const [updatedUser] = await db
+      .update(users)
+      .set({ ...user, updatedAt: new Date() })
+      .where(eq(users.id, id))
+      .returning();
+    return updatedUser;
+  }
+
+  async deleteUserByAdmin(id: number): Promise<void> {
+    await db.delete(users).where(eq(users.id, id));
+  }
+
+  async getAllCoursesForAdmin(): Promise<AcademyCourse[]> {
+    return db.select().from(academyCourses).orderBy(academyCourses.createdAt);
+  }
+
+  async getLessonsForCourse(courseId: number): Promise<AcademyLesson[]> {
+    return db.select().from(academyLessons)
+      .where(eq(academyLessons.courseId, courseId))
+      .orderBy(academyLessons.order);
+  }
+
+  async getAllEnrollments(): Promise<(AcademyEnrollment & { user: { firstName: string; lastName: string; email: string }; course: { title: string } })[]> {
+    return db.select({
+      id: academyEnrollments.id,
+      userId: academyEnrollments.userId,
+      courseId: academyEnrollments.courseId,
+      progress: academyEnrollments.progress,
+      enrolledAt: academyEnrollments.enrolledAt,
+      user: {
+        firstName: users.firstName,
+        lastName: users.lastName,
+        email: users.email
+      },
+      course: {
+        title: academyCourses.title
+      }
+    })
+    .from(academyEnrollments)
+    .leftJoin(users, eq(academyEnrollments.userId, users.id))
+    .leftJoin(academyCourses, eq(academyEnrollments.courseId, academyCourses.id))
+    .orderBy(academyEnrollments.enrolledAt);
   }
 }
 

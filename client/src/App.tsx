@@ -17,6 +17,7 @@ import Reports from "@/pages/Reports";
 import SalesAdvisors from "@/pages/SalesAdvisors";
 import AdvisorDetails from "@/pages/AdvisorDetails";
 import SystemAdmin from "@/pages/SystemAdmin";
+import Admin from "@/pages/Admin";
 import Academy from "@/pages/Academy";
 import MyCourses from "@/pages/MyCourses";
 import Achievements from "@/pages/Achievements";
@@ -151,7 +152,7 @@ function Router() {
       <Route path="/admin">
         <ProtectedRoute>
           <MainLayout>
-            <SystemAdmin />
+            <Admin />
           </MainLayout>
         </ProtectedRoute>
       </Route>

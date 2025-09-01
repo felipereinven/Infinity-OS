@@ -104,6 +104,48 @@ export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen, setIsSe
           {/* Navigation */}
           <nav className="flex-1 px-2 space-y-1 overflow-y-auto">
             <TooltipProvider>
+              {/* Super Admin Panel - Only show for super_admin role */}
+              {currentUser?.role === 'super_admin' && (
+                (() => {
+                  const isActive = location === '/admin';
+                  const navItem = (
+                    <Link key="admin" href="/admin" className={cn(
+                      "group flex items-center px-2 py-2 text-sm font-medium rounded-md transition-colors",
+                      isActive
+                        ? "bg-red-50 dark:bg-red-900/20 border-r-4 border-red-500 text-red-700 dark:text-red-300"
+                        : "text-gray-600 dark:text-gray-300 hover:bg-red-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-100",
+                      isCollapsed ? "justify-center" : ""
+                    )}>
+                      <Settings className={cn(
+                        "flex-shrink-0 h-5 w-5",
+                        !isCollapsed ? "mr-3" : "",
+                        isActive
+                          ? "text-red-500 dark:text-red-400"
+                          : "text-gray-400 dark:text-gray-500 group-hover:text-gray-500 dark:group-hover:text-gray-300"
+                      )} />
+                      {!isCollapsed && (
+                        <span className="transition-opacity duration-300">Super Admin</span>
+                      )}
+                    </Link>
+                  );
+                  
+                  if (isCollapsed) {
+                    return (
+                      <Tooltip key="admin" delayDuration={0}>
+                        <TooltipTrigger asChild>
+                          {navItem}
+                        </TooltipTrigger>
+                        <TooltipContent side="right" className="font-medium">
+                          Super Admin
+                        </TooltipContent>
+                      </Tooltip>
+                    );
+                  }
+                  
+                  return navItem;
+                })()
+              )}
+              
               {navigation.map((item) => {
                 const isActive = location === item.href;
                 const Icon = item.icon;
