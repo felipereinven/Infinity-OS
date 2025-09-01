@@ -433,17 +433,17 @@ export class DatabaseStorage implements IStorage {
     const [totalResult] = await db
       .select({ count: count() })
       .from(sales)
-      .where(eq(sales.assignedUserId, userId));
+      .where(eq(sales.salesUserId, userId));
 
     const [monthlyResult] = await db
       .select({ count: count() })
       .from(sales)
-      .where(and(gte(sales.createdAt, monthStart), eq(sales.assignedUserId, userId)));
+      .where(and(gte(sales.createdAt, monthStart), eq(sales.salesUserId, userId)));
 
     const [pendingResult] = await db
-      .select({ total: sum(sql`${sales.totalAmount} - ${sales.paidAmount}`) })
+      .select({ total: sum(sql`cast(${sales.totalAmount} as decimal) - cast(${sales.paidAmount} as decimal)`) })
       .from(sales)
-      .where(and(sql`${sales.totalAmount} > ${sales.paidAmount}`, eq(sales.assignedUserId, userId)));
+      .where(and(sql`cast(${sales.totalAmount} as decimal) > cast(${sales.paidAmount} as decimal)`, eq(sales.salesUserId, userId)));
 
     const [weeklyResult] = await db
       .select({ count: count() })
@@ -451,7 +451,7 @@ export class DatabaseStorage implements IStorage {
       .where(and(
         gte(sales.travelDate, weekStart),
         lte(sales.travelDate, now),
-        eq(sales.assignedUserId, userId)
+        eq(sales.salesUserId, userId)
       ));
 
     return {
@@ -533,10 +533,10 @@ export class DatabaseStorage implements IStorage {
       .from(itineraries)
       .leftJoin(sales, eq(itineraries.saleId, sales.id))
       .leftJoin(clients, eq(itineraries.clientId, clients.id))
-      .where(eq(sales.userId, userId));
+      .where(eq(sales.salesUserId, userId));
     
     if (saleId) {
-      query = query.where(and(eq(itineraries.saleId, saleId), eq(sales.userId, userId)));
+      query = query.where(and(eq(itineraries.saleId, saleId), eq(sales.salesUserId, userId)));
     }
     
     return await query.orderBy(desc(itineraries.startDate));
@@ -602,8 +602,8 @@ export class DatabaseStorage implements IStorage {
       .leftJoin(clients, eq(reminders.clientId, clients.id))
       .leftJoin(sales, eq(reminders.saleId, sales.id))
       .where(or(
-        eq(clients.userId, userId),
-        eq(sales.userId, userId)
+        eq(clients.assignedUserId, userId),
+        eq(sales.salesUserId, userId)
       ))
       .orderBy(reminders.reminderDate)
       .limit(limit);
@@ -637,8 +637,8 @@ export class DatabaseStorage implements IStorage {
           eq(reminders.isCompleted, false),
           lte(reminders.reminderDate, nextWeek),
           or(
-            eq(clients.userId, userId),
-            eq(sales.userId, userId)
+            eq(clients.assignedUserId, userId),
+            eq(sales.salesUserId, userId)
           )
         )
       )
@@ -1021,11 +1021,11 @@ export class DatabaseStorage implements IStorage {
     await db.delete(tfaTrustedDevices).where(eq(tfaTrustedDevices.userId, userId));
     
     // Eliminar datos relacionados con clientes del usuario
-    const userClients = await db.select({ id: clients.id }).from(clients).where(eq(clients.userId, userId));
+    const userClients = await db.select({ id: clients.id }).from(clients).where(eq(clients.assignedUserId, userId));
     const clientIds = userClients.map(c => c.id);
     
     // Eliminar datos relacionados con ventas del usuario
-    const userSales = await db.select({ id: sales.id }).from(sales).where(eq(sales.userId, userId));
+    const userSales = await db.select({ id: sales.id }).from(sales).where(eq(sales.salesUserId, userId));
     const saleIds = userSales.map(s => s.id);
     
     if (saleIds.length > 0) {
@@ -1039,8 +1039,8 @@ export class DatabaseStorage implements IStorage {
       await db.delete(reminders).where(inArray(reminders.clientId, clientIds));
     }
     
-    await db.delete(sales).where(eq(sales.userId, userId));
-    await db.delete(clients).where(eq(clients.userId, userId));
+    await db.delete(sales).where(eq(sales.salesUserId, userId));
+    await db.delete(clients).where(eq(clients.assignedUserId, userId));
     await db.delete(users).where(eq(users.id, userId));
   }
 
