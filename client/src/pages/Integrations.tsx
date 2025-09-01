@@ -303,13 +303,19 @@ export default function Integrations() {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Integraciones de Chat</h1>
-        <p className="text-muted-foreground">
-          Conecta tus plataformas de comunicación para gestionar todos los mensajes desde un solo lugar
-        </p>
-      </div>
+    <div className="py-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
+        {/* Page header */}
+        <div className="md:flex md:items-center md:justify-between mb-8">
+          <div className="flex-1 min-w-0">
+            <h2 className="text-2xl font-bold leading-7 text-gray-900 dark:text-gray-100 sm:text-3xl sm:truncate">
+              Integraciones de Chat
+            </h2>
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              Conecta tus plataformas de comunicación para gestionar todos los mensajes desde un solo lugar
+            </p>
+          </div>
+        </div>
 
       {/* Overview Stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
@@ -657,6 +663,7 @@ export default function Integrations() {
           </div>
         </DialogContent>
       </Dialog>
+      </div>
     </div>
   );
 }

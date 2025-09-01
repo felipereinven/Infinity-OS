@@ -310,20 +310,28 @@ export default function CRM() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold">CRM Pipeline</h1>
-          <p className="text-muted-foreground">Gestiona tus leads y prospectos</p>
+    <div className="py-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
+        {/* Page header */}
+        <div className="md:flex md:items-center md:justify-between mb-8">
+          <div className="flex-1 min-w-0">
+            <h2 className="text-2xl font-bold leading-7 text-gray-900 dark:text-gray-100 sm:text-3xl sm:truncate">
+              CRM Pipeline
+            </h2>
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              Gestiona tus leads y prospectos a través del embudo de ventas
+            </p>
+          </div>
+          <div className="mt-4 flex md:mt-0 md:ml-4">
+            <Button 
+              onClick={() => openNewLeadDialog()}
+              className="bg-primary-500 hover:bg-primary-600 flex items-center"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Nuevo Lead
+            </Button>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Button onClick={() => openNewLeadDialog()}>
-            <Plus className="h-4 w-4 mr-2" />
-            Nuevo Lead
-          </Button>
-        </div>
-      </div>
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
@@ -758,6 +766,7 @@ export default function CRM() {
           </Form>
         </DialogContent>
       </Dialog>
+      </div>
     </div>
   );
 }
