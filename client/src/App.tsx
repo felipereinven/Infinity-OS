@@ -18,6 +18,8 @@ import SalesAdvisors from "@/pages/SalesAdvisors";
 import AdvisorDetails from "@/pages/AdvisorDetails";
 import SystemAdmin from "@/pages/SystemAdmin";
 import Academy from "@/pages/Academy";
+import MyCourses from "@/pages/MyCourses";
+import Achievements from "@/pages/Achievements";
 import CourseDetail from "@/pages/CourseDetail";
 import LessonPlayer from "@/pages/LessonPlayer";
 import LandingPage from "@/pages/LandingPage";
@@ -155,6 +157,18 @@ function Router() {
       <Route path="/academy">
         <ProtectedRoute>
           <Academy />
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/academy/my-courses">
+        <ProtectedRoute>
+          <MyCourses />
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/academy/achievements">
+        <ProtectedRoute>
+          <Achievements />
         </ProtectedRoute>
       </Route>
       
