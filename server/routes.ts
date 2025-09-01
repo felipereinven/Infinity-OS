@@ -1413,6 +1413,289 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ====================================
+  // CRM ROUTES
+  // ====================================
+
+  // Pipeline stages routes
+  app.get("/api/crm/pipeline-stages", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const stages = await storage.getPipelineStages(req.session.userId);
+      res.json(stages);
+    } catch (error) {
+      console.error("Error fetching pipeline stages:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.post("/api/crm/pipeline-stages", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const stage = await storage.createPipelineStage({
+        ...req.body,
+        organizationId: req.session.userId
+      });
+      res.status(201).json(stage);
+    } catch (error) {
+      console.error("Error creating pipeline stage:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Leads routes
+  app.get("/api/crm/leads", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const stageId = req.query.stageId ? parseInt(req.query.stageId as string) : undefined;
+      const leads = await storage.getLeads(req.session.userId, stageId);
+      res.json(leads);
+    } catch (error) {
+      console.error("Error fetching leads:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.get("/api/crm/leads/:id", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const id = parseInt(req.params.id);
+      const lead = await storage.getLead(id, req.session.userId);
+      
+      if (!lead) {
+        return res.status(404).json({ message: "Lead not found" });
+      }
+
+      res.json(lead);
+    } catch (error) {
+      console.error("Error fetching lead:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.post("/api/crm/leads", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const lead = await storage.createLead({
+        ...req.body,
+        assignedUserId: req.session.userId
+      });
+      res.status(201).json(lead);
+    } catch (error) {
+      console.error("Error creating lead:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.patch("/api/crm/leads/:id", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const id = parseInt(req.params.id);
+      const lead = await storage.updateLead(id, req.body, req.session.userId);
+      res.json(lead);
+    } catch (error) {
+      console.error("Error updating lead:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.patch("/api/crm/leads/:id/stage", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const id = parseInt(req.params.id);
+      const { stageId } = req.body;
+      const lead = await storage.updateLeadStage(id, stageId, req.session.userId);
+      res.json(lead);
+    } catch (error) {
+      console.error("Error updating lead stage:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.post("/api/crm/leads/:id/convert", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const id = parseInt(req.params.id);
+      const result = await storage.convertLeadToClient(id, req.session.userId);
+      res.json(result);
+    } catch (error) {
+      console.error("Error converting lead to client:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/crm/leads/:id", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const id = parseInt(req.params.id);
+      await storage.deleteLead(id, req.session.userId);
+      res.json({ message: "Lead deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting lead:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Chat platforms routes
+  app.get("/api/crm/chat-platforms", async (req, res) => {
+    try {
+      const platforms = await storage.getChatPlatforms();
+      res.json(platforms);
+    } catch (error) {
+      console.error("Error fetching chat platforms:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Chat integrations routes
+  app.get("/api/crm/chat-integrations", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const integrations = await storage.getChatIntegrations(req.session.userId);
+      res.json(integrations);
+    } catch (error) {
+      console.error("Error fetching chat integrations:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.post("/api/crm/chat-integrations", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const integration = await storage.createChatIntegration({
+        ...req.body,
+        agencyUserId: req.session.userId
+      });
+      res.status(201).json(integration);
+    } catch (error) {
+      console.error("Error creating chat integration:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Conversations routes
+  app.get("/api/crm/conversations", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const status = req.query.status as string | undefined;
+      const conversations = await storage.getConversations(req.session.userId, status);
+      res.json(conversations);
+    } catch (error) {
+      console.error("Error fetching conversations:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.get("/api/crm/conversations/:id", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const id = parseInt(req.params.id);
+      const conversation = await storage.getConversation(id, req.session.userId);
+      
+      if (!conversation) {
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+
+      res.json(conversation);
+    } catch (error) {
+      console.error("Error fetching conversation:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Messages routes
+  app.post("/api/crm/conversations/:id/messages", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const conversationId = parseInt(req.params.id);
+      const message = await storage.createMessage({
+        ...req.body,
+        conversationId,
+        userId: req.session.userId,
+        isFromCustomer: false
+      });
+      res.status(201).json(message);
+    } catch (error) {
+      console.error("Error creating message:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Quick replies routes
+  app.get("/api/crm/quick-replies", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const category = req.query.category as string | undefined;
+      const replies = await storage.getQuickReplies(req.session.userId, category);
+      res.json(replies);
+    } catch (error) {
+      console.error("Error fetching quick replies:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.post("/api/crm/quick-replies", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const reply = await storage.createQuickReply({
+        ...req.body,
+        organizationId: req.session.userId
+      });
+      res.status(201).json(reply);
+    } catch (error) {
+      console.error("Error creating quick reply:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

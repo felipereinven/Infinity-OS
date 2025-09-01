@@ -22,6 +22,8 @@ import MyCourses from "@/pages/MyCourses";
 import Achievements from "@/pages/Achievements";
 import CourseDetail from "@/pages/CourseDetail";
 import LessonPlayer from "@/pages/LessonPlayer";
+import CRM from "@/pages/CRM";
+import ChatInbox from "@/pages/ChatInbox";
 import LandingPage from "@/pages/LandingPage";
 import AuthPage from "@/pages/AuthPage";
 import TFAVerificationPage from "@/pages/TFAVerificationPage";
@@ -149,6 +151,22 @@ function Router() {
         <ProtectedRoute>
           <MainLayout>
             <SystemAdmin />
+          </MainLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/crm">
+        <ProtectedRoute>
+          <MainLayout>
+            <CRM />
+          </MainLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/chat-inbox">
+        <ProtectedRoute>
+          <MainLayout>
+            <ChatInbox />
           </MainLayout>
         </ProtectedRoute>
       </Route>

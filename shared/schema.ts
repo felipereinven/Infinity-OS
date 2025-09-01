@@ -689,3 +689,268 @@ export type AcademyExamAttempt = typeof academyExamAttempts.$inferSelect;
 export type InsertAcademyExamAttempt = z.infer<typeof insertAcademyExamAttemptSchema>;
 export type AcademyCertificate = typeof academyCertificates.$inferSelect;
 export type InsertAcademyCertificate = z.infer<typeof insertAcademyCertificateSchema>;
+
+// ================================
+// CRM & LEAD MANAGEMENT SYSTEM
+// ================================
+
+// Pipeline stages/states for lead management
+export const pipelineStages = pgTable("pipeline_stages", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(), // prospecto, conversación, cotización, negociación, venta ganada, venta perdida, seguimiento
+  position: integer("position").notNull(), // order in pipeline
+  color: text("color"), // hex color for UI
+  isActive: boolean("is_active").notNull().default(true),
+  organizationId: integer("organization_id").references(() => users.id), // admin user who owns this stage
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Leads table for CRM pipeline
+export const leads = pgTable("leads", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  company: text("company"),
+  
+  // Lead details
+  source: text("source"), // whatsapp, instagram, facebook, tiktok, website, referral, etc.
+  interest: text("interest"), // what they're interested in
+  budget: decimal("budget", { precision: 10, scale: 2 }),
+  travelDate: timestamp("travel_date"),
+  destination: text("destination"),
+  notes: text("notes"),
+  
+  // Pipeline management
+  stageId: integer("stage_id").references(() => pipelineStages.id).notNull(),
+  assignedUserId: integer("assigned_user_id").references(() => users.id).notNull(),
+  priority: text("priority").default("medium"), // high, medium, low
+  score: integer("score").default(0), // lead scoring 0-100
+  
+  // Conversion tracking
+  convertedToClientId: integer("converted_to_client_id").references(() => clients.id),
+  convertedToSaleId: integer("converted_to_sale_id").references(() => sales.id),
+  convertedAt: timestamp("converted_at"),
+  
+  // Timestamps
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  lastContactAt: timestamp("last_contact_at"),
+});
+
+// Chat platforms integration
+export const chatPlatforms = pgTable("chat_platforms", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(), // whatsapp, instagram, facebook, tiktok
+  displayName: text("display_name").notNull(),
+  icon: text("icon"), // icon identifier
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Agency chat integrations
+export const chatIntegrations = pgTable("chat_integrations", {
+  id: serial("id").primaryKey(),
+  agencyUserId: integer("agency_user_id").references(() => users.id).notNull(), // admin user
+  platformId: integer("platform_id").references(() => chatPlatforms.id).notNull(),
+  
+  // Platform credentials/config
+  accessToken: text("access_token"), // encrypted
+  refreshToken: text("refresh_token"), // encrypted
+  phoneNumber: text("phone_number"), // for WhatsApp
+  pageId: text("page_id"), // for Facebook/Instagram
+  businessAccountId: text("business_account_id"),
+  
+  // Integration settings
+  isActive: boolean("is_active").notNull().default(true),
+  autoAssignTo: integer("auto_assign_to").references(() => users.id), // auto-assign chats to this user
+  
+  // Status
+  lastSyncAt: timestamp("last_sync_at"),
+  syncStatus: text("sync_status").default("pending"), // pending, connected, error
+  errorMessage: text("error_message"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Unified conversations from all platforms
+export const conversations = pgTable("conversations", {
+  id: serial("id").primaryKey(),
+  leadId: integer("lead_id").references(() => leads.id),
+  clientId: integer("client_id").references(() => clients.id), // if converted
+  
+  // Chat details
+  platformId: integer("platform_id").references(() => chatPlatforms.id).notNull(),
+  integrationId: integer("integration_id").references(() => chatIntegrations.id).notNull(),
+  externalId: text("external_id").notNull(), // ID from the platform
+  
+  // Participants
+  customerName: text("customer_name"),
+  customerPhone: text("customer_phone"),
+  customerEmail: text("customer_email"),
+  assignedUserId: integer("assigned_user_id").references(() => users.id),
+  
+  // Conversation status
+  status: text("status").default("open"), // open, closed, pending
+  priority: text("priority").default("normal"), // urgent, high, normal, low
+  tags: jsonb("tags"), // array of tags
+  
+  // Last activity
+  lastMessageAt: timestamp("last_message_at"),
+  lastMessagePreview: text("last_message_preview"),
+  unreadCount: integer("unread_count").default(0),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Messages within conversations
+export const messages = pgTable("messages", {
+  id: serial("id").primaryKey(),
+  conversationId: integer("conversation_id").references(() => conversations.id).notNull(),
+  
+  // Message details
+  externalId: text("external_id"), // ID from the platform
+  type: text("type").notNull(), // text, image, video, audio, document, location
+  content: text("content"), // message text
+  mediaUrl: text("media_url"), // for media messages
+  
+  // Sender info
+  isFromCustomer: boolean("is_from_customer").notNull(),
+  senderName: text("sender_name"),
+  userId: integer("user_id").references(() => users.id), // if sent by agent
+  
+  // Message status
+  isRead: boolean("is_read").default(false),
+  deliveredAt: timestamp("delivered_at"),
+  readAt: timestamp("read_at"),
+  
+  // AI integration
+  sentimentScore: decimal("sentiment_score", { precision: 3, scale: 2 }), // -1 to 1
+  aiSuggestions: jsonb("ai_suggestions"), // AI-powered reply suggestions
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  
+  // Metadata from platform
+  metadata: jsonb("metadata"),
+});
+
+// Quick reply templates
+export const quickReplies = pgTable("quick_replies", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").references(() => users.id).notNull(),
+  
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  category: text("category"), // greeting, pricing, booking, support
+  language: text("language").default("es"),
+  
+  // Usage tracking
+  useCount: integer("use_count").default(0),
+  
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Chat automation rules
+export const chatAutomationRules = pgTable("chat_automation_rules", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").references(() => users.id).notNull(),
+  
+  name: text("name").notNull(),
+  description: text("description"),
+  
+  // Triggers
+  triggerType: text("trigger_type").notNull(), // keyword, first_message, business_hours, etc.
+  triggerCondition: jsonb("trigger_condition"), // detailed trigger config
+  
+  // Actions
+  actionType: text("action_type").notNull(), // auto_reply, assign_agent, create_lead, tag
+  actionData: jsonb("action_data"), // detailed action config
+  
+  isActive: boolean("is_active").default(true),
+  priority: integer("priority").default(1),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// ================================
+// CRM SCHEMA VALIDATIONS
+// ================================
+
+// Pipeline stages
+export const insertPipelineStageSchema = createInsertSchema(pipelineStages).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Leads
+export const insertLeadSchema = createInsertSchema(leads).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Chat platforms
+export const insertChatPlatformSchema = createInsertSchema(chatPlatforms).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Chat integrations
+export const insertChatIntegrationSchema = createInsertSchema(chatIntegrations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Conversations
+export const insertConversationSchema = createInsertSchema(conversations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Messages
+export const insertMessageSchema = createInsertSchema(messages).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Quick replies
+export const insertQuickReplySchema = createInsertSchema(quickReplies).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Automation rules
+export const insertChatAutomationRuleSchema = createInsertSchema(chatAutomationRules).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// ================================
+// CRM TYPES
+// ================================
+
+export type PipelineStage = typeof pipelineStages.$inferSelect;
+export type InsertPipelineStage = z.infer<typeof insertPipelineStageSchema>;
+export type Lead = typeof leads.$inferSelect;
+export type InsertLead = z.infer<typeof insertLeadSchema>;
+export type ChatPlatform = typeof chatPlatforms.$inferSelect;
+export type InsertChatPlatform = z.infer<typeof insertChatPlatformSchema>;
+export type ChatIntegration = typeof chatIntegrations.$inferSelect;
+export type InsertChatIntegration = z.infer<typeof insertChatIntegrationSchema>;
+export type Conversation = typeof conversations.$inferSelect;
+export type InsertConversation = z.infer<typeof insertConversationSchema>;
+export type Message = typeof messages.$inferSelect;
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+export type QuickReply = typeof quickReplies.$inferSelect;
+export type InsertQuickReply = z.infer<typeof insertQuickReplySchema>;
+export type ChatAutomationRule = typeof chatAutomationRules.$inferSelect;
+export type InsertChatAutomationRule = z.infer<typeof insertChatAutomationRuleSchema>;

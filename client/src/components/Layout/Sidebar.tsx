@@ -14,7 +14,9 @@ import {
   Shield,
   BookOpen,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Target,
+  MessageSquare
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -33,6 +35,8 @@ interface SidebarProps {
 
 const navigation = [
   { name: "Dashboard", href: "/dashboard", icon: ChartLine },
+  { name: "CRM Pipeline", href: "/crm", icon: Target },
+  { name: "Chat Inbox", href: "/chat-inbox", icon: MessageSquare },
   { name: "Clientes", href: "/clients", icon: Users },
   { name: "Ventas", href: "/sales", icon: ShoppingCart },
   { name: "Cobros", href: "/payments", icon: CreditCard },

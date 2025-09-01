@@ -2,6 +2,7 @@ import {
   users, clients, products, sales, payments, paymentPlans, itineraries, documents, reminders, activityLogs,
   salesTargets, salesAchievements, salesCommissions, tfaTrustedDevices,
   academyCourses, academyLessons, academyEnrollments, academyLessonProgress,
+  pipelineStages, leads, chatPlatforms, chatIntegrations, conversations, messages, quickReplies, chatAutomationRules,
   type User, type InsertUser, type Client, type InsertClient, type Product, type InsertProduct,
   type Sale, type InsertSale, type Payment, type InsertPayment, type PaymentPlan, type InsertPaymentPlan,
   type Itinerary, type InsertItinerary, type Document, type InsertDocument, type Reminder, type InsertReminder,
@@ -9,7 +10,11 @@ import {
   type SalesAchievement, type InsertSalesAchievement, type SalesCommission, type InsertSalesCommission,
   type TfaTrustedDevice, type InsertTfaTrustedDevice,
   type AcademyCourse, type InsertAcademyCourse, type AcademyLesson, type InsertAcademyLesson,
-  type AcademyEnrollment, type InsertAcademyEnrollment, type AcademyLessonProgress, type InsertAcademyLessonProgress
+  type AcademyEnrollment, type InsertAcademyEnrollment, type AcademyLessonProgress, type InsertAcademyLessonProgress,
+  type PipelineStage, type InsertPipelineStage, type Lead, type InsertLead,
+  type ChatPlatform, type InsertChatPlatform, type ChatIntegration, type InsertChatIntegration,
+  type Conversation, type InsertConversation, type Message, type InsertMessage,
+  type QuickReply, type InsertQuickReply, type ChatAutomationRule, type InsertChatAutomationRule
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, gte, lte, sum, count, sql, inArray } from "drizzle-orm";
@@ -35,6 +40,48 @@ export interface IStorage {
     clientAnalytics: { totalClients: number; newThisMonth: number; topClient: string | null };
     upcomingEvents: Array<{ date: string; event: string; type: string }>;
   }>;
+  
+  // CRM Pipeline
+  getPipelineStages(organizationId: number): Promise<PipelineStage[]>;
+  createPipelineStage(stage: InsertPipelineStage): Promise<PipelineStage>;
+  updatePipelineStage(id: number, stage: Partial<InsertPipelineStage>): Promise<PipelineStage>;
+  deletePipelineStage(id: number): Promise<void>;
+  
+  // Leads Management
+  getLeads(userId: number, stageId?: number): Promise<(Lead & { stage: PipelineStage })[]>;
+  getLead(id: number, userId: number): Promise<(Lead & { stage: PipelineStage }) | undefined>;
+  createLead(lead: InsertLead): Promise<Lead>;
+  updateLead(id: number, lead: Partial<InsertLead>, userId: number): Promise<Lead>;
+  updateLeadStage(id: number, stageId: number, userId: number): Promise<Lead>;
+  deleteLead(id: number, userId: number): Promise<void>;
+  convertLeadToClient(leadId: number, userId: number): Promise<{ lead: Lead; client: Client }>;
+  
+  // Chat Platforms
+  getChatPlatforms(): Promise<ChatPlatform[]>;
+  createChatPlatform(platform: InsertChatPlatform): Promise<ChatPlatform>;
+  
+  // Chat Integrations
+  getChatIntegrations(agencyUserId: number): Promise<ChatIntegration[]>;
+  createChatIntegration(integration: InsertChatIntegration): Promise<ChatIntegration>;
+  updateChatIntegration(id: number, integration: Partial<InsertChatIntegration>): Promise<ChatIntegration>;
+  deleteChatIntegration(id: number): Promise<void>;
+  
+  // Conversations
+  getConversations(userId: number, status?: string): Promise<(Conversation & { platform: ChatPlatform; lead?: Lead; client?: Client })[]>;
+  getConversation(id: number, userId: number): Promise<(Conversation & { platform: ChatPlatform; messages: Message[] }) | undefined>;
+  createConversation(conversation: InsertConversation): Promise<Conversation>;
+  updateConversation(id: number, conversation: Partial<InsertConversation>): Promise<Conversation>;
+  
+  // Messages
+  getMessages(conversationId: number, limit?: number): Promise<Message[]>;
+  createMessage(message: InsertMessage): Promise<Message>;
+  markMessageAsRead(id: number): Promise<void>;
+  
+  // Quick Replies
+  getQuickReplies(organizationId: number, category?: string): Promise<QuickReply[]>;
+  createQuickReply(reply: InsertQuickReply): Promise<QuickReply>;
+  updateQuickReply(id: number, reply: Partial<InsertQuickReply>): Promise<QuickReply>;
+  deleteQuickReply(id: number): Promise<void>;
   
   // Clients
   getClients(userId: number, limit?: number): Promise<Client[]>;
@@ -1414,6 +1461,327 @@ export class DatabaseStorage implements IStorage {
     ));
 
     return certificates.map(row => ({ ...row.certificate, course: row.course }));
+  }
+
+  // ====================================
+  // CRM PIPELINE MANAGEMENT
+  // ====================================
+
+  // Pipeline stages
+  async getPipelineStages(organizationId: number): Promise<PipelineStage[]> {
+    return db.select().from(pipelineStages)
+      .where(and(
+        eq(pipelineStages.organizationId, organizationId),
+        eq(pipelineStages.isActive, true)
+      ))
+      .orderBy(pipelineStages.position);
+  }
+
+  async createPipelineStage(stage: InsertPipelineStage): Promise<PipelineStage> {
+    const [created] = await db.insert(pipelineStages).values(stage).returning();
+    return created;
+  }
+
+  async updatePipelineStage(id: number, stage: Partial<InsertPipelineStage>): Promise<PipelineStage> {
+    const [updated] = await db.update(pipelineStages)
+      .set(stage)
+      .where(eq(pipelineStages.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deletePipelineStage(id: number): Promise<void> {
+    await db.update(pipelineStages)
+      .set({ isActive: false })
+      .where(eq(pipelineStages.id, id));
+  }
+
+  // ====================================
+  // LEADS MANAGEMENT
+  // ====================================
+
+  async getLeads(userId: number, stageId?: number): Promise<(Lead & { stage: PipelineStage })[]> {
+    let query = db.select({
+      lead: leads,
+      stage: pipelineStages
+    })
+    .from(leads)
+    .innerJoin(pipelineStages, eq(leads.stageId, pipelineStages.id))
+    .where(eq(leads.assignedUserId, userId));
+
+    if (stageId) {
+      query = query.where(and(eq(leads.assignedUserId, userId), eq(leads.stageId, stageId)));
+    }
+
+    const result = await query.orderBy(desc(leads.updatedAt));
+    return result.map(row => ({ ...row.lead, stage: row.stage }));
+  }
+
+  async getLead(id: number, userId: number): Promise<(Lead & { stage: PipelineStage }) | undefined> {
+    const result = await db.select({
+      lead: leads,
+      stage: pipelineStages
+    })
+    .from(leads)
+    .innerJoin(pipelineStages, eq(leads.stageId, pipelineStages.id))
+    .where(and(eq(leads.id, id), eq(leads.assignedUserId, userId)))
+    .limit(1);
+
+    return result[0] ? { ...result[0].lead, stage: result[0].stage } : undefined;
+  }
+
+  async createLead(lead: InsertLead): Promise<Lead> {
+    const [created] = await db.insert(leads).values({
+      ...lead,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return created;
+  }
+
+  async updateLead(id: number, lead: Partial<InsertLead>, userId: number): Promise<Lead> {
+    const [updated] = await db.update(leads)
+      .set({ ...lead, updatedAt: new Date() })
+      .where(and(eq(leads.id, id), eq(leads.assignedUserId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async updateLeadStage(id: number, stageId: number, userId: number): Promise<Lead> {
+    const [updated] = await db.update(leads)
+      .set({ 
+        stageId, 
+        updatedAt: new Date(),
+        lastContactAt: new Date()
+      })
+      .where(and(eq(leads.id, id), eq(leads.assignedUserId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async deleteLead(id: number, userId: number): Promise<void> {
+    await db.delete(leads)
+      .where(and(eq(leads.id, id), eq(leads.assignedUserId, userId)));
+  }
+
+  async convertLeadToClient(leadId: number, userId: number): Promise<{ lead: Lead; client: Client }> {
+    const lead = await this.getLead(leadId, userId);
+    if (!lead) throw new Error('Lead not found');
+
+    // Create new client from lead data
+    const clientData: InsertClient = {
+      name: lead.name,
+      email: lead.email || '',
+      phone: lead.phone || '',
+      company: lead.company,
+      notes: lead.notes,
+      assignedUserId: lead.assignedUserId,
+      preferences: lead.destination ? `Destino preferido: ${lead.destination}` : '',
+    };
+
+    const client = await this.createClient(clientData);
+
+    // Update lead with conversion info
+    const updatedLead = await this.updateLead(leadId, {
+      convertedToClientId: client.id,
+      convertedAt: new Date()
+    }, userId);
+
+    return { lead: updatedLead, client };
+  }
+
+  // ====================================
+  // CHAT PLATFORMS & INTEGRATIONS
+  // ====================================
+
+  async getChatPlatforms(): Promise<ChatPlatform[]> {
+    return db.select().from(chatPlatforms)
+      .where(eq(chatPlatforms.isActive, true))
+      .orderBy(chatPlatforms.name);
+  }
+
+  async createChatPlatform(platform: InsertChatPlatform): Promise<ChatPlatform> {
+    const [created] = await db.insert(chatPlatforms).values(platform).returning();
+    return created;
+  }
+
+  async getChatIntegrations(agencyUserId: number): Promise<ChatIntegration[]> {
+    return db.select().from(chatIntegrations)
+      .where(eq(chatIntegrations.agencyUserId, agencyUserId))
+      .orderBy(desc(chatIntegrations.createdAt));
+  }
+
+  async createChatIntegration(integration: InsertChatIntegration): Promise<ChatIntegration> {
+    const [created] = await db.insert(chatIntegrations)
+      .values({
+        ...integration,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      })
+      .returning();
+    return created;
+  }
+
+  async updateChatIntegration(id: number, integration: Partial<InsertChatIntegration>): Promise<ChatIntegration> {
+    const [updated] = await db.update(chatIntegrations)
+      .set({ ...integration, updatedAt: new Date() })
+      .where(eq(chatIntegrations.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteChatIntegration(id: number): Promise<void> {
+    await db.delete(chatIntegrations)
+      .where(eq(chatIntegrations.id, id));
+  }
+
+  // ====================================
+  // CONVERSATIONS & MESSAGES
+  // ====================================
+
+  async getConversations(userId: number, status?: string): Promise<(Conversation & { platform: ChatPlatform; lead?: Lead; client?: Client })[]> {
+    let query = db.select({
+      conversation: conversations,
+      platform: chatPlatforms,
+      lead: leads,
+      client: clients
+    })
+    .from(conversations)
+    .innerJoin(chatPlatforms, eq(conversations.platformId, chatPlatforms.id))
+    .leftJoin(leads, eq(conversations.leadId, leads.id))
+    .leftJoin(clients, eq(conversations.clientId, clients.id))
+    .where(eq(conversations.assignedUserId, userId));
+
+    if (status) {
+      query = query.where(and(
+        eq(conversations.assignedUserId, userId),
+        eq(conversations.status, status)
+      ));
+    }
+
+    const result = await query.orderBy(desc(conversations.lastMessageAt));
+    return result.map(row => ({
+      ...row.conversation,
+      platform: row.platform,
+      lead: row.lead || undefined,
+      client: row.client || undefined
+    }));
+  }
+
+  async getConversation(id: number, userId: number): Promise<(Conversation & { platform: ChatPlatform; messages: Message[] }) | undefined> {
+    const conversationResult = await db.select({
+      conversation: conversations,
+      platform: chatPlatforms
+    })
+    .from(conversations)
+    .innerJoin(chatPlatforms, eq(conversations.platformId, chatPlatforms.id))
+    .where(and(eq(conversations.id, id), eq(conversations.assignedUserId, userId)))
+    .limit(1);
+
+    if (!conversationResult[0]) return undefined;
+
+    const messagesResult = await this.getMessages(id);
+
+    return {
+      ...conversationResult[0].conversation,
+      platform: conversationResult[0].platform,
+      messages: messagesResult
+    };
+  }
+
+  async createConversation(conversation: InsertConversation): Promise<Conversation> {
+    const [created] = await db.insert(conversations)
+      .values({
+        ...conversation,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      })
+      .returning();
+    return created;
+  }
+
+  async updateConversation(id: number, conversation: Partial<InsertConversation>): Promise<Conversation> {
+    const [updated] = await db.update(conversations)
+      .set({ ...conversation, updatedAt: new Date() })
+      .where(eq(conversations.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getMessages(conversationId: number, limit = 50): Promise<Message[]> {
+    return db.select().from(messages)
+      .where(eq(messages.conversationId, conversationId))
+      .orderBy(desc(messages.createdAt))
+      .limit(limit);
+  }
+
+  async createMessage(message: InsertMessage): Promise<Message> {
+    const [created] = await db.insert(messages).values(message).returning();
+
+    // Update conversation last message info
+    await db.update(conversations)
+      .set({
+        lastMessageAt: new Date(),
+        lastMessagePreview: message.content?.substring(0, 100),
+        unreadCount: sql`${conversations.unreadCount} + 1`,
+        updatedAt: new Date()
+      })
+      .where(eq(conversations.id, message.conversationId));
+
+    return created;
+  }
+
+  async markMessageAsRead(id: number): Promise<void> {
+    await db.update(messages)
+      .set({ isRead: true, readAt: new Date() })
+      .where(eq(messages.id, id));
+  }
+
+  // ====================================
+  // QUICK REPLIES
+  // ====================================
+
+  async getQuickReplies(organizationId: number, category?: string): Promise<QuickReply[]> {
+    let query = db.select().from(quickReplies)
+      .where(and(
+        eq(quickReplies.organizationId, organizationId),
+        eq(quickReplies.isActive, true)
+      ));
+
+    if (category) {
+      query = query.where(and(
+        eq(quickReplies.organizationId, organizationId),
+        eq(quickReplies.isActive, true),
+        eq(quickReplies.category, category)
+      ));
+    }
+
+    return query.orderBy(quickReplies.category, quickReplies.title);
+  }
+
+  async createQuickReply(reply: InsertQuickReply): Promise<QuickReply> {
+    const [created] = await db.insert(quickReplies)
+      .values({
+        ...reply,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      })
+      .returning();
+    return created;
+  }
+
+  async updateQuickReply(id: number, reply: Partial<InsertQuickReply>): Promise<QuickReply> {
+    const [updated] = await db.update(quickReplies)
+      .set({ ...reply, updatedAt: new Date() })
+      .where(eq(quickReplies.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteQuickReply(id: number): Promise<void> {
+    await db.update(quickReplies)
+      .set({ isActive: false })
+      .where(eq(quickReplies.id, id));
   }
 }
 
