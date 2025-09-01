@@ -1063,6 +1063,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/academy/lessons/:id", async (req, res) => {
+    try {
+      const lessonId = parseInt(req.params.id);
+      const lesson = await storage.getAcademyLesson(lessonId);
+      
+      if (!lesson) {
+        return res.status(404).json({ message: "Lesson not found" });
+      }
+      
+      res.json(lesson);
+    } catch (error) {
+      console.error("Error fetching lesson:", error);
+      res.status(500).json({ message: "Failed to fetch lesson" });
+    }
+  });
+
   app.post("/api/academy/lesson-progress/:lessonId", async (req, res) => {
     try {
       if (!req.session.userId) {
@@ -1078,6 +1094,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         courseId,
         { isCompleted, watchTime, completedAt: isCompleted ? new Date() : undefined }
       );
+
+      // Update course progress when lesson is completed
+      if (isCompleted) {
+        await storage.updateCourseProgress(req.session.userId, courseId);
+      }
       
       res.json(progress);
     } catch (error) {

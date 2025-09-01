@@ -1058,6 +1058,11 @@ export class DatabaseStorage implements IStorage {
     return { ...course, lessons };
   }
 
+  async getAcademyLesson(id: number): Promise<AcademyLesson | undefined> {
+    const [lesson] = await db.select().from(academyLessons).where(and(eq(academyLessons.id, id), eq(academyLessons.isPublished, true)));
+    return lesson;
+  }
+
   async createAcademyCourse(course: InsertAcademyCourse): Promise<AcademyCourse> {
     const [newCourse] = await db.insert(academyCourses).values(course).returning();
     return newCourse;
@@ -1132,6 +1137,79 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return created;
     }
+  }
+
+  // Calculate course progress based on completed lessons
+  async calculateCourseProgress(userId: number, courseId: number): Promise<number> {
+    const course = await this.getAcademyCourse(courseId);
+    if (!course || !course.lessons.length) return 0;
+
+    const completedLessons = await db.select()
+      .from(academyLessonProgress)
+      .where(and(
+        eq(academyLessonProgress.userId, userId),
+        eq(academyLessonProgress.courseId, courseId),
+        eq(academyLessonProgress.isCompleted, true)
+      ));
+
+    return (completedLessons.length / course.lessons.length) * 100;
+  }
+
+  // Update course enrollment progress
+  async updateCourseProgress(userId: number, courseId: number): Promise<void> {
+    const progress = await this.calculateCourseProgress(userId, courseId);
+    
+    await db.update(academyEnrollments)
+      .set({ 
+        progress: progress.toString(),
+        lastAccessedAt: new Date(),
+        completedAt: progress >= 100 ? new Date() : null
+      })
+      .where(and(
+        eq(academyEnrollments.userId, userId),
+        eq(academyEnrollments.courseId, courseId)
+      ));
+  }
+
+  // Generate certificate for completed course
+  async generateCertificate(userId: number, courseId: number, finalScore?: number): Promise<AcademyCertificate> {
+    const certificateNumber = `INFINITY-${Date.now()}-${userId}-${courseId}`;
+    
+    const [certificate] = await db.insert(academyCertificates)
+      .values({
+        userId,
+        courseId,
+        certificateNumber,
+        finalScore,
+        issuedAt: new Date()
+      })
+      .returning();
+
+    // Mark enrollment as certificate issued
+    await db.update(academyEnrollments)
+      .set({ certificateIssued: true })
+      .where(and(
+        eq(academyEnrollments.userId, userId),
+        eq(academyEnrollments.courseId, courseId)
+      ));
+
+    return certificate;
+  }
+
+  // Get user certificates
+  async getUserCertificates(userId: number): Promise<(AcademyCertificate & { course: AcademyCourse })[]> {
+    const certificates = await db.select({
+      certificate: academyCertificates,
+      course: academyCourses
+    })
+    .from(academyCertificates)
+    .innerJoin(academyCourses, eq(academyCertificates.courseId, academyCourses.id))
+    .where(and(
+      eq(academyCertificates.userId, userId),
+      eq(academyCertificates.isRevoked, false)
+    ));
+
+    return certificates.map(row => ({ ...row.certificate, course: row.course }));
   }
 }
 

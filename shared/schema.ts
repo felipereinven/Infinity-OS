@@ -412,10 +412,50 @@ export const academyLessonProgress = pgTable("academy_lesson_progress", {
   lastAccessedAt: timestamp("last_accessed_at").defaultNow(),
 });
 
+export const academyExams = pgTable("academy_exams", {
+  id: serial("id").primaryKey(),
+  courseId: integer("course_id").references(() => academyCourses.id, { onDelete: "cascade" }).notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  questions: jsonb("questions"), // Array of questions with options and correct answers
+  passingScore: integer("passing_score").notNull().default(70), // minimum score to pass
+  timeLimit: integer("time_limit").default(60), // time limit in minutes
+  isPublished: boolean("is_published").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const academyExamAttempts = pgTable("academy_exam_attempts", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  examId: integer("exam_id").references(() => academyExams.id, { onDelete: "cascade" }).notNull(),
+  courseId: integer("course_id").references(() => academyCourses.id, { onDelete: "cascade" }).notNull(),
+  score: integer("score").notNull(), // score obtained
+  answers: jsonb("answers"), // user's answers
+  isPassed: boolean("is_passed").notNull().default(false),
+  startedAt: timestamp("started_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
+  timeSpent: integer("time_spent"), // time spent in seconds
+});
+
+export const academyCertificates = pgTable("academy_certificates", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  courseId: integer("course_id").references(() => academyCourses.id, { onDelete: "cascade" }).notNull(),
+  certificateNumber: text("certificate_number").notNull().unique(),
+  issuedAt: timestamp("issued_at").defaultNow().notNull(),
+  validUntil: timestamp("valid_until"), // for certificates with expiration
+  finalScore: integer("final_score"), // final course score
+  certificateUrl: text("certificate_url"), // URL to generated certificate PDF
+  isRevoked: boolean("is_revoked").notNull().default(false),
+});
+
 // Academy Relations
 export const academyCoursesRelations = relations(academyCourses, ({ many }) => ({
   lessons: many(academyLessons),
   enrollments: many(academyEnrollments),
+  exams: many(academyExams),
+  certificates: many(academyCertificates),
 }));
 
 export const academyLessonsRelations = relations(academyLessons, ({ one, many }) => ({
@@ -448,6 +488,40 @@ export const academyLessonProgressRelations = relations(academyLessonProgress, (
   }),
   course: one(academyCourses, {
     fields: [academyLessonProgress.courseId],
+    references: [academyCourses.id],
+  }),
+}));
+
+export const academyExamsRelations = relations(academyExams, ({ one, many }) => ({
+  course: one(academyCourses, {
+    fields: [academyExams.courseId],
+    references: [academyCourses.id],
+  }),
+  attempts: many(academyExamAttempts),
+}));
+
+export const academyExamAttemptsRelations = relations(academyExamAttempts, ({ one }) => ({
+  user: one(users, {
+    fields: [academyExamAttempts.userId],
+    references: [users.id],
+  }),
+  exam: one(academyExams, {
+    fields: [academyExamAttempts.examId],
+    references: [academyExams.id],
+  }),
+  course: one(academyCourses, {
+    fields: [academyExamAttempts.courseId],
+    references: [academyCourses.id],
+  }),
+}));
+
+export const academyCertificatesRelations = relations(academyCertificates, ({ one }) => ({
+  user: one(users, {
+    fields: [academyCertificates.userId],
+    references: [users.id],
+  }),
+  course: one(academyCourses, {
+    fields: [academyCertificates.courseId],
     references: [academyCourses.id],
   }),
 }));
@@ -554,6 +628,22 @@ export const insertAcademyLessonProgressSchema = createInsertSchema(academyLesso
   lastAccessedAt: true,
 });
 
+export const insertAcademyExamSchema = createInsertSchema(academyExams).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertAcademyExamAttemptSchema = createInsertSchema(academyExamAttempts).omit({
+  id: true,
+  startedAt: true,
+});
+
+export const insertAcademyCertificateSchema = createInsertSchema(academyCertificates).omit({
+  id: true,
+  issuedAt: true,
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -593,3 +683,9 @@ export type AcademyEnrollment = typeof academyEnrollments.$inferSelect;
 export type InsertAcademyEnrollment = z.infer<typeof insertAcademyEnrollmentSchema>;
 export type AcademyLessonProgress = typeof academyLessonProgress.$inferSelect;
 export type InsertAcademyLessonProgress = z.infer<typeof insertAcademyLessonProgressSchema>;
+export type AcademyExam = typeof academyExams.$inferSelect;
+export type InsertAcademyExam = z.infer<typeof insertAcademyExamSchema>;
+export type AcademyExamAttempt = typeof academyExamAttempts.$inferSelect;
+export type InsertAcademyExamAttempt = z.infer<typeof insertAcademyExamAttemptSchema>;
+export type AcademyCertificate = typeof academyCertificates.$inferSelect;
+export type InsertAcademyCertificate = z.infer<typeof insertAcademyCertificateSchema>;
