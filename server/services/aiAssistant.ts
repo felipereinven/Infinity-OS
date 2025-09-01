@@ -7,36 +7,72 @@ const openai = new OpenAI({
 });
 
 class AIAssistant {
-  async processQuery(query: string, storage: IStorage): Promise<string> {
+  async processQuery(query: string, storage: IStorage, user: any): Promise<string> {
     try {
       // Analyze the query to determine what data to fetch
       const intent = await this.analyzeIntent(query);
       
       let context = "";
+      const isFirstMessage = query.toLowerCase().includes('hola') || query.toLowerCase().includes('hi') || query.toLowerCase().includes('hello');
       
       // Fetch relevant data based on intent
       switch (intent.type) {
         case "sales_stats":
-          const stats = await storage.getDashboardStats();
-          context = `Current stats: ${stats.activeClients} active clients, $${stats.monthlySales} monthly sales, $${stats.pendingPayments} pending payments, ${stats.weeklyTrips} trips this week.`;
+          const stats = await storage.getSalesStats(user.id);
+          context = `Estadísticas actuales de ${user.firstName}: ${stats.activeClients} clientes activos, $${stats.monthlySales} en ventas mensuales, $${stats.pendingPayments} en pagos pendientes, ${stats.weeklyTrips} viajes esta semana.`;
           break;
           
         case "client_info":
           if (intent.clientName) {
             const clients = await storage.searchClients(intent.clientName);
-            context = `Found ${clients.length} clients matching "${intent.clientName}": ${clients.map(c => `${c.firstName} ${c.lastName} (${c.email})`).join(", ")}`;
+            context = `Clientes encontrados para "${intent.clientName}": ${clients.map(c => `${c.firstName} ${c.lastName} (${c.email})`).join(", ")}`;
+          } else {
+            const allClients = await storage.getClients();
+            context = `Tienes ${allClients.length} clientes en total.`;
           }
           break;
           
         case "payment_reminders":
           const reminders = await storage.getUpcomingReminders();
           const paymentReminders = reminders.filter(r => r.type === "payment");
-          context = `Payment reminders: ${paymentReminders.map(r => `${r.title} - ${r.description}`).join(", ")}`;
+          context = `Recordatorios de pago: ${paymentReminders.map(r => `${r.title} - ${r.description}`).join(", ")}`;
           break;
           
         case "recent_sales":
-          const recentSales = await storage.getSales(5);
-          context = `Recent sales: ${recentSales.map(s => `${s.client.firstName} ${s.client.lastName} - ${s.productName} ($${s.totalAmount})`).join(", ")}`;
+          const recentSales = await storage.getSales(10);
+          const userSales = recentSales.filter(s => s.userId === user.id);
+          context = `Ventas recientes: ${userSales.map(s => `${s.clientName} - ${s.productName} ($${s.totalAmount})`).join(", ")}`;
+          break;
+          
+        case "top_sales":
+          const allSales = await storage.getSales(100);
+          const sortedSales = allSales.filter(s => s.userId === user.id).sort((a, b) => parseFloat(b.totalAmount) - parseFloat(a.totalAmount));
+          const topSales = sortedSales.slice(0, 5);
+          context = `Ventas más grandes: ${topSales.map(s => `${s.clientName} - ${s.productName} ($${s.totalAmount})`).join(", ")}`;
+          break;
+          
+        case "travel_reminders":
+          const travelReminders = await storage.getUpcomingReminders();
+          const travels = travelReminders.filter(r => r.type === "travel" || r.type === "trip");
+          context = `Próximos viajes: ${travels.map(r => `${r.title} - ${r.description}`).join(", ")}`;
+          break;
+          
+        case "today_events":
+          const today = new Date();
+          const todayReminders = await storage.getUpcomingReminders();
+          const todayEvents = todayReminders.filter(r => {
+            const eventDate = new Date(r.dueDate);
+            return eventDate.toDateString() === today.toDateString();
+          });
+          context = `Eventos de hoy: ${todayEvents.map(r => `${r.title} - ${r.description}`).join(", ")}`;
+          break;
+          
+        case "general":
+        default:
+          if (isFirstMessage) {
+            const stats = await storage.getSalesStats(user.id);
+            context = `Usuario actual: ${user.firstName} ${user.lastName} (${user.organizationName || 'Agencia de Viajes'}). Estadísticas: ${stats.activeClients} clientes activos, $${stats.monthlySales} en ventas mensuales.`;
+          }
           break;
       }
 
@@ -47,18 +83,31 @@ class AIAssistant {
         messages: [
           {
             role: "system",
-            content: `Eres Infinity AI, el asistente inteligente para Infinity TravelOS. Ayudas a agentes de viajes a encontrar rápidamente información sobre clientes, ventas, pagos y reservas de viajes.
+            content: `Eres Infinity AI, el asistente inteligente especializado en turismo para Infinity TravelOS. Tu especialidad es ayudar a agentes de viajes y administradores de agencias de turismo.
             
-            Responde SIEMPRE en español. Sé profesional, conciso y útil. Cuando proporciones datos, formatéalos claramente y destaca información importante como pagos vencidos o fechas de viaje próximas.
+            CONTEXTO DE TURISMO:
+            - Eres experto en destinos turísticos, paquetes de viaje, hoteles, vuelos, tours y actividades
+            - Conoces sobre gestión de agencias de viaje, CRM turístico, ventas de servicios turísticos
+            - Puedes ayudar con itinerarios, reservas, facturación turística, seguimiento de clientes
+            - Entiendes términos como: pax, vouchers, traslados, city tours, paquetes todo incluido, temporada alta/baja
             
-            Datos del contexto: ${context}`
+            INSTRUCCIONES:
+            - Responde SIEMPRE en español con un tono profesional pero amigable
+            - Si es la primera interacción, saluda al usuario por su nombre: "¡Hola ${user.firstName}!"
+            - En conversaciones posteriores, NO repitas el nombre a menos que sea relevante
+            - Formatea los datos claramente, usa listas cuando sea apropiado
+            - Destaca información importante como pagos vencidos, viajes próximos, fechas críticas
+            - Si no tienes datos específicos, ofrece ayuda con consultas relacionadas al turismo
+            
+            USUARIO ACTUAL: ${user.firstName} ${user.lastName} - ${user.organizationName || 'Agencia de Viajes'}
+            DATOS DEL CONTEXTO: ${context}`
           },
           {
             role: "user",
             content: query
           }
         ],
-        max_tokens: 500,
+        max_completion_tokens: 500,
         temperature: 0.7,
       });
 
@@ -82,12 +131,22 @@ class AIAssistant {
         messages: [
           {
             role: "system",
-            content: `Analyze the user query and determine the intent. Respond with JSON in this format:
+            content: `Analiza la consulta del usuario en español y determina la intención. Responde con JSON en este formato:
             {
-              "type": "sales_stats|client_info|payment_reminders|recent_sales|travel_info|general",
-              "clientName": "extracted client name if mentioned",
+              "type": "sales_stats|client_info|payment_reminders|recent_sales|top_sales|travel_reminders|today_events|general",
+              "clientName": "nombre del cliente si se menciona",
               "confidence": 0.0-1.0
-            }`
+            }
+            
+            Tipos de consulta:
+            - sales_stats: estadísticas de ventas, facturación, ingresos
+            - client_info: información de clientes, cuántos clientes
+            - payment_reminders: cobros pendientes, pagos por recibir
+            - recent_sales: ventas recientes, últimas ventas
+            - top_sales: ventas más grandes, mejores ventas
+            - travel_reminders: viajes próximos, salidas, regresos
+            - today_events: eventos de hoy, agenda del día
+            - general: saludos, consultas generales`
           },
           {
             role: "user",
@@ -95,7 +154,7 @@ class AIAssistant {
           }
         ],
         response_format: { type: "json_object" },
-        max_tokens: 200,
+        max_completion_tokens: 200,
       });
 
       const result = JSON.parse(response.choices[0].message.content || '{"type": "general", "confidence": 0.5}');

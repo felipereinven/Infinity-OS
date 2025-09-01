@@ -745,12 +745,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // AI Assistant endpoint
   app.post("/api/ai/query", async (req, res) => {
     try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
       const { query } = req.body;
       if (!query) {
         return res.status(400).json({ message: "Query is required" });
       }
 
-      const response = await aiAssistant.processQuery(query, storage);
+      // Get current user info
+      const user = await storage.getUserById(req.session.userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const response = await aiAssistant.processQuery(query, storage, user);
       res.json({ response });
     } catch (error) {
       console.error("Error processing AI query:", error);
