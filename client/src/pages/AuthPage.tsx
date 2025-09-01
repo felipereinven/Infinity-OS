@@ -245,15 +245,20 @@ export default function AuthPage() {
       return;
     }
 
-    // Get reCAPTCHA token
-    const recaptchaToken = loginRecaptchaRef.current?.getValue();
-    if (!recaptchaToken) {
-      toast({
-        title: "Verificación requerida",
-        description: "Por favor completa la verificación reCAPTCHA.",
-        variant: "destructive",
-      });
-      return;
+    // Get reCAPTCHA token (skip in development)
+    let recaptchaToken = null;
+    if (import.meta.env.MODE === "production") {
+      recaptchaToken = loginRecaptchaRef.current?.getValue();
+      if (!recaptchaToken) {
+        toast({
+          title: "Verificación requerida",
+          description: "Por favor completa la verificación reCAPTCHA.",
+          variant: "destructive",
+        });
+        return;
+      }
+    } else {
+      recaptchaToken = "dev-skip";
     }
 
     loginMutation.mutate({ ...loginData, recaptchaToken });
@@ -296,15 +301,20 @@ export default function AuthPage() {
       registerData.username = registerData.email.split('@')[0];
     }
 
-    // Get reCAPTCHA token
-    const recaptchaToken = registerRecaptchaRef.current?.getValue();
-    if (!recaptchaToken) {
-      toast({
-        title: "Verificación requerida",
-        description: "Por favor completa la verificación reCAPTCHA.",
-        variant: "destructive",
-      });
-      return;
+    // Get reCAPTCHA token (skip in development)
+    let recaptchaToken = null;
+    if (import.meta.env.MODE === "production") {
+      recaptchaToken = registerRecaptchaRef.current?.getValue();
+      if (!recaptchaToken) {
+        toast({
+          title: "Verificación requerida",
+          description: "Por favor completa la verificación reCAPTCHA.",
+          variant: "destructive",
+        });
+        return;
+      }
+    } else {
+      recaptchaToken = "dev-skip";
     }
     
     registerMutation.mutate({ ...registerData, recaptchaToken });
@@ -484,8 +494,8 @@ export default function AuthPage() {
                       </div>
                     </div>
 
-                    {/* reCAPTCHA for login */}
-                    {recaptchaSiteKey && (
+                    {/* reCAPTCHA for login - only in production */}
+                    {recaptchaSiteKey && import.meta.env.MODE === "production" && (
                       <div className="w-full">
                         <ReCAPTCHA
                           ref={loginRecaptchaRef}
@@ -494,6 +504,11 @@ export default function AuthPage() {
                           size="normal"
                           className="w-full"
                         />
+                      </div>
+                    )}
+                    {import.meta.env.MODE === "development" && (
+                      <div className="w-full p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                        <p className="text-sm text-yellow-800">🚧 Modo desarrollo: reCAPTCHA deshabilitado</p>
                       </div>
                     )}
 
@@ -692,8 +707,8 @@ export default function AuthPage() {
                       </AlertDescription>
                     </Alert>
 
-                    {/* reCAPTCHA for register */}
-                    {recaptchaSiteKey && (
+                    {/* reCAPTCHA for register - only in production */}
+                    {recaptchaSiteKey && import.meta.env.MODE === "production" && (
                       <div className="w-full">
                         <ReCAPTCHA
                           ref={registerRecaptchaRef}
@@ -702,6 +717,11 @@ export default function AuthPage() {
                           size="normal"
                           className="w-full"
                         />
+                      </div>
+                    )}
+                    {import.meta.env.MODE === "development" && (
+                      <div className="w-full p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                        <p className="text-sm text-yellow-800">🚧 Modo desarrollo: reCAPTCHA deshabilitado</p>
                       </div>
                     )}
 

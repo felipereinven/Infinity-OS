@@ -16,6 +16,12 @@ import multer from "multer";
 
 // reCAPTCHA verification function
 async function verifyRecaptcha(token: string): Promise<boolean> {
+  // Skip reCAPTCHA validation in development environment
+  if (process.env.NODE_ENV === "development") {
+    console.log("Skipping reCAPTCHA validation in development mode");
+    return true;
+  }
+  
   if (!token) return false;
   
   const secretKey = process.env.RECAPTCHA_SECRET_KEY;
