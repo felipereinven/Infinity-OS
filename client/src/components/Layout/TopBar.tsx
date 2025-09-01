@@ -16,7 +16,7 @@ export default function TopBar({
   setIsMobileMenuOpen 
 }: TopBarProps) {
   return (
-    <div className="fixed top-0 left-0 right-0 z-30 flex-shrink-0 flex h-16 bg-white dark:bg-gray-900 shadow-lg border-b border-gray-200 dark:border-gray-800 backdrop-blur-md bg-opacity-95 dark:bg-opacity-95">
+    <div className="flex-shrink-0 flex h-16 bg-white dark:bg-gray-900 shadow-lg border-b border-gray-200 dark:border-gray-800">
       {/* Mobile menu button */}
       <button
         type="button"
