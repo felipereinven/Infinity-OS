@@ -41,16 +41,17 @@ class AIAssistant {
       }
 
       // Generate response using OpenAI
+      // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
       const response = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: "gpt-5",
         messages: [
           {
             role: "system",
-            content: `You are Infinity AI, the intelligent assistant for Infinity TravelOS. You help travel agents quickly find information about clients, sales, payments, and travel bookings. 
+            content: `Eres Infinity AI, el asistente inteligente para Infinity TravelOS. Ayudas a agentes de viajes a encontrar rápidamente información sobre clientes, ventas, pagos y reservas de viajes.
             
-            Be professional, concise, and helpful. When providing data, format it clearly and highlight important information like overdue payments or upcoming travel dates.
+            Responde SIEMPRE en español. Sé profesional, conciso y útil. Cuando proporciones datos, formatéalos claramente y destaca información importante como pagos vencidos o fechas de viaje próximas.
             
-            Context data: ${context}`
+            Datos del contexto: ${context}`
           },
           {
             role: "user",
@@ -61,11 +62,11 @@ class AIAssistant {
         temperature: 0.7,
       });
 
-      return response.choices[0].message.content || "I couldn't process your request. Please try rephrasing your question.";
+      return response.choices[0].message.content || "No pude procesar tu solicitud. Por favor reformula tu pregunta.";
       
     } catch (error) {
       console.error("AI Assistant error:", error);
-      return "I'm sorry, I'm having trouble processing your request right now. Please try again later.";
+      return "Lo siento, tengo problemas para procesar tu solicitud en este momento. Por favor inténtalo de nuevo más tarde.";
     }
   }
 
@@ -75,8 +76,9 @@ class AIAssistant {
     confidence: number;
   }> {
     try {
+      // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
       const response = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: "gpt-5",
         messages: [
           {
             role: "system",

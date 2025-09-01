@@ -8,6 +8,7 @@ import TopProducts from "@/components/Dashboard/TopProducts";
 import { MobileGrid } from "@/components/Mobile/MobileOptimized";
 import { PageContainer } from "@/components/Layout/PageContainer";
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrency } from "@/lib/formatters";
 import { useIsMobile } from "@/hooks/useIsMobile";
@@ -38,6 +39,31 @@ export default function Dashboard() {
   });
   
   const isMobile = useIsMobile();
+  const [, setLocation] = useLocation();
+
+  const handleNewSale = () => {
+    setLocation('/sales');
+  };
+
+  const handleExport = () => {
+    // Create CSV export of dashboard data
+    const csvData = [
+      ['Métrica', 'Valor'],
+      ['Clientes Activos', stats?.activeClients || 0],
+      ['Ventas del Mes', stats?.monthlySales || '0'],
+      ['Pagos Pendientes', stats?.pendingPayments || '0'],
+      ['Viajes Semanales', stats?.weeklyTrips || 0]
+    ];
+    
+    const csvContent = csvData.map(row => row.join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dashboard-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+  };
 
   return (
     <PageContainer>
@@ -53,11 +79,18 @@ export default function Dashboard() {
         </div>
         {!isMobile && (
           <div className="mt-4 flex md:mt-0 md:ml-4 space-x-3">
-            <Button variant="outline" className="flex items-center">
+            <Button 
+              variant="outline" 
+              className="flex items-center"
+              onClick={handleExport}
+            >
               <Download className="h-4 w-4 mr-2" />
               Exportar
             </Button>
-            <Button className="bg-primary-500 hover:bg-primary-600 flex items-center">
+            <Button 
+              className="bg-primary-500 hover:bg-primary-600 flex items-center"
+              onClick={handleNewSale}
+            >
               <Plus className="h-4 w-4 mr-2" />
               Nueva Venta
             </Button>

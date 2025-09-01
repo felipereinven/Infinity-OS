@@ -4,17 +4,91 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useQuery } from "@tanstack/react-query";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { formatDate, formatFullName } from "@/lib/formatters";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { Itinerary, Sale } from "@shared/schema";
 
 
 export default function Itineraries() {
   const [showForm, setShowForm] = useState(false);
+  const [formData, setFormData] = useState({
+    saleId: '',
+    title: '',
+    description: '',
+    startDate: '',
+    endDate: '',
+    details: {}
+  });
+  
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   // Fetch real itineraries from API
-  const { data: itineraries = [], isLoading } = useQuery({
+  const { data: itineraries = [], isLoading } = useQuery<Itinerary[]>({
     queryKey: ["/api/itineraries"],
   });
+
+  // Fetch sales for dropdown
+  const { data: sales = [] } = useQuery<Sale[]>({
+    queryKey: ["/api/sales"],
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: any) => {
+      return apiRequest('/api/itineraries', 'POST', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/itineraries'] });
+      setShowForm(false);
+      setFormData({
+        saleId: '',
+        title: '',
+        description: '',
+        startDate: '',
+        endDate: '',
+        details: {}
+      });
+      toast({
+        title: "¡Éxito!",
+        description: "Itinerario creado correctamente.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Error al crear el itinerario.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.saleId || !formData.title || !formData.startDate || !formData.endDate) {
+      toast({
+        title: "Error",
+        description: "Por favor completa todos los campos requeridos.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    createMutation.mutate({
+      saleId: parseInt(formData.saleId),
+      title: formData.title,
+      description: formData.description,
+      startDate: new Date(formData.startDate).toISOString(),
+      endDate: new Date(formData.endDate).toISOString(),
+      details: formData.details
+    });
+  };
 
   const getStatusColor = (status: string) => {
     switch (status.toLowerCase()) {
@@ -261,6 +335,98 @@ export default function Itineraries() {
             </CardContent>
           </Card>
         )}
+
+        {/* Create Itinerary Dialog */}
+        <Dialog open={showForm} onOpenChange={setShowForm}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Crear Nuevo Itinerario</DialogTitle>
+              <DialogDescription>
+                Completa la información para crear un nuevo itinerario.
+              </DialogDescription>
+            </DialogHeader>
+            
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="saleId">Venta Asociada *</Label>
+                  <Select value={formData.saleId} onValueChange={(value) => setFormData({...formData, saleId: value})}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Seleccionar venta" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {sales.map((sale) => (
+                        <SelectItem key={sale.id} value={sale.id.toString()}>
+                          {sale.productName} - {sale.clientName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <Label htmlFor="title">Título *</Label>
+                  <Input
+                    id="title"
+                    value={formData.title}
+                    onChange={(e) => setFormData({...formData, title: e.target.value})}
+                    placeholder="Ej. Viaje a París"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <Label htmlFor="description">Descripción</Label>
+                <Textarea
+                  id="description"
+                  value={formData.description}
+                  onChange={(e) => setFormData({...formData, description: e.target.value})}
+                  placeholder="Descripción del itinerario..."
+                  rows={3}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="startDate">Fecha de Inicio *</Label>
+                  <Input
+                    id="startDate"
+                    type="date"
+                    value={formData.startDate}
+                    onChange={(e) => setFormData({...formData, startDate: e.target.value})}
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="endDate">Fecha de Fin *</Label>
+                  <Input
+                    id="endDate"
+                    type="date"
+                    value={formData.endDate}
+                    onChange={(e) => setFormData({...formData, endDate: e.target.value})}
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end space-x-2 pt-4">
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={() => setShowForm(false)}
+                >
+                  Cancelar
+                </Button>
+                <Button 
+                  type="submit" 
+                  disabled={createMutation.isPending}
+                  className="bg-primary-500 hover:bg-primary-600"
+                >
+                  {createMutation.isPending ? "Creando..." : "Crear Itinerario"}
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
