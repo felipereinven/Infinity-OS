@@ -244,35 +244,50 @@ export default function CourseDetail() {
                           </p>
                         </div>
                         <div className="divide-y divide-gray-200 dark:divide-gray-700">
-                          {module.lessons.map((lesson, lessonIndex) => (
-                            <div key={lesson.id} className="p-4 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                              <div className="flex items-center gap-3">
-                                <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                                  isEnrolled 
-                                    ? 'bg-purple-100 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400'
-                                    : 'bg-gray-100 dark:bg-gray-700 text-gray-400'
+                          {module.lessons.map((lesson, lessonIndex) => {
+                            const LessonItem = ({ children }: { children: React.ReactNode }) => 
+                              isEnrolled ? (
+                                <Link href={`/academy/course/${course.id}/lesson/${lesson.id}`}>
+                                  {children}
+                                </Link>
+                              ) : (
+                                <>{children}</>
+                              );
+
+                            return (
+                              <LessonItem key={lesson.id}>
+                                <div className={`p-4 flex items-center justify-between transition-colors ${
+                                  isEnrolled ? 'hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer' : ''
                                 }`}>
-                                  {isEnrolled ? (
-                                    <PlayCircle className="h-4 w-4" />
-                                  ) : (
-                                    <Lock className="h-4 w-4" />
-                                  )}
+                                  <div className="flex items-center gap-3">
+                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                                      isEnrolled 
+                                        ? 'bg-purple-100 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400'
+                                        : 'bg-gray-100 dark:bg-gray-700 text-gray-400'
+                                    }`}>
+                                      {isEnrolled ? (
+                                        <PlayCircle className="h-4 w-4" />
+                                      ) : (
+                                        <Lock className="h-4 w-4" />
+                                      )}
+                                    </div>
+                                    <div>
+                                      <h4 className="font-medium text-gray-900 dark:text-white">
+                                        {lesson.order}. {lesson.title}
+                                      </h4>
+                                      <p className="text-sm text-gray-500 dark:text-gray-400">
+                                        {lesson.description}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                                    <Clock className="h-4 w-4" />
+                                    <span>{lesson.duration} min</span>
+                                  </div>
                                 </div>
-                                <div>
-                                  <h4 className="font-medium text-gray-900 dark:text-white">
-                                    {lesson.order}. {lesson.title}
-                                  </h4>
-                                  <p className="text-sm text-gray-500 dark:text-gray-400">
-                                    {lesson.description}
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-                                <Clock className="h-4 w-4" />
-                                <span>{lesson.duration} min</span>
-                              </div>
-                            </div>
-                          ))}
+                              </LessonItem>
+                            );
+                          })}
                         </div>
                       </div>
                     ))}

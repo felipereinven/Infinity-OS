@@ -153,6 +153,76 @@ export default function LessonPlayer() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          {/* Sidebar - Course Progress (Left) */}
+          <div className={`lg:block ${isSidebarOpen ? 'block' : 'hidden'} space-y-6`}>
+            {/* Progress Card */}
+            <Card className="sticky top-6">
+              <CardHeader>
+                <CardTitle className="text-lg">Tu Progreso</CardTitle>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-600 dark:text-gray-300">Completado</span>
+                    <span className="font-medium text-purple-600 dark:text-purple-400">
+                      {Math.round(Number(progress?.progress || 0))}%
+                    </span>
+                  </div>
+                  <Progress value={Number(progress?.progress || 0)} className="h-2" />
+                </div>
+              </CardHeader>
+              
+              <CardContent className="space-y-4">
+                {modules.map((module, moduleIndex) => (
+                  <div key={moduleIndex} className="space-y-2">
+                    <h4 className="font-medium text-gray-900 dark:text-white text-sm">
+                      {module.title}
+                    </h4>
+                    <div className="space-y-1">
+                      {module.lessons.map((moduleLesson) => (
+                        <Link 
+                          key={moduleLesson.id} 
+                          href={`/academy/course/${currentCourseId}/lesson/${moduleLesson.id}`}
+                        >
+                          <div className={`flex items-center gap-2 p-2 rounded-lg text-sm transition-colors ${
+                            moduleLesson.id === currentLessonId 
+                              ? 'bg-purple-100 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400'
+                              : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300'
+                          }`}>
+                            <div className={`w-5 h-5 rounded-full flex items-center justify-center ${
+                              moduleLesson.id === currentLessonId
+                                ? 'bg-purple-600 text-white'
+                                : 'bg-gray-200 dark:bg-gray-700 text-gray-500'
+                            }`}>
+                              {isCompleted && moduleLesson.id === currentLessonId ? (
+                                <CheckCircle className="h-3 w-3" />
+                              ) : (
+                                <span className="text-xs">{moduleLesson.order}</span>
+                              )}
+                            </div>
+                            <span className="flex-1 truncate">{moduleLesson.title}</span>
+                            <span className="text-xs text-gray-400">{moduleLesson.duration}m</span>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+
+                <Separator />
+
+                {/* Final Exam */}
+                <Link href={`/academy/course/${currentCourseId}/exam`}>
+                  <div className="flex items-center gap-2 p-2 rounded-lg text-sm hover:bg-amber-50 dark:hover:bg-amber-900/10 text-amber-600 dark:text-amber-400 transition-colors">
+                    <div className="w-5 h-5 rounded-full bg-amber-100 dark:bg-amber-900/20 flex items-center justify-center">
+                      <Award className="h-3 w-3" />
+                    </div>
+                    <span className="flex-1">Examen Final</span>
+                    <span className="text-xs">45m</span>
+                  </div>
+                </Link>
+              </CardContent>
+            </Card>
+          </div>
+
           {/* Main Content */}
           <div className="lg:col-span-3 space-y-6">
             {/* Video Player */}
@@ -303,76 +373,6 @@ export default function LessonPlayer() {
                     </Button>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Sidebar - Course Progress */}
-          <div className={`lg:block ${isSidebarOpen ? 'block' : 'hidden'} space-y-6`}>
-            {/* Progress Card */}
-            <Card className="sticky top-6">
-              <CardHeader>
-                <CardTitle className="text-lg">Tu Progreso</CardTitle>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-gray-600 dark:text-gray-300">Completado</span>
-                    <span className="font-medium text-purple-600 dark:text-purple-400">
-                      {Math.round(Number(progress?.progress || 0))}%
-                    </span>
-                  </div>
-                  <Progress value={Number(progress?.progress || 0)} className="h-2" />
-                </div>
-              </CardHeader>
-              
-              <CardContent className="space-y-4">
-                {modules.map((module, moduleIndex) => (
-                  <div key={moduleIndex} className="space-y-2">
-                    <h4 className="font-medium text-gray-900 dark:text-white text-sm">
-                      {module.title}
-                    </h4>
-                    <div className="space-y-1">
-                      {module.lessons.map((moduleLesson) => (
-                        <Link 
-                          key={moduleLesson.id} 
-                          href={`/academy/course/${currentCourseId}/lesson/${moduleLesson.id}`}
-                        >
-                          <div className={`flex items-center gap-2 p-2 rounded-lg text-sm transition-colors ${
-                            moduleLesson.id === currentLessonId 
-                              ? 'bg-purple-100 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400'
-                              : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300'
-                          }`}>
-                            <div className={`w-5 h-5 rounded-full flex items-center justify-center ${
-                              moduleLesson.id === currentLessonId
-                                ? 'bg-purple-600 text-white'
-                                : 'bg-gray-200 dark:bg-gray-700 text-gray-500'
-                            }`}>
-                              {isCompleted && moduleLesson.id === currentLessonId ? (
-                                <CheckCircle className="h-3 w-3" />
-                              ) : (
-                                <span className="text-xs">{moduleLesson.order}</span>
-                              )}
-                            </div>
-                            <span className="flex-1 truncate">{moduleLesson.title}</span>
-                            <span className="text-xs text-gray-400">{moduleLesson.duration}m</span>
-                          </div>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-
-                <Separator />
-
-                {/* Final Exam */}
-                <Link href={`/academy/course/${currentCourseId}/exam`}>
-                  <div className="flex items-center gap-2 p-2 rounded-lg text-sm hover:bg-amber-50 dark:hover:bg-amber-900/10 text-amber-600 dark:text-amber-400 transition-colors">
-                    <div className="w-5 h-5 rounded-full bg-amber-100 dark:bg-amber-900/20 flex items-center justify-center">
-                      <Award className="h-3 w-3" />
-                    </div>
-                    <span className="flex-1">Examen Final</span>
-                    <span className="text-xs">45m</span>
-                  </div>
-                </Link>
               </CardContent>
             </Card>
           </div>
