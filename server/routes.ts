@@ -1595,6 +1595,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: "Not authenticated" });
       }
 
+      
       const integration = await storage.createChatIntegration({
         ...req.body,
         agencyUserId: req.session.userId

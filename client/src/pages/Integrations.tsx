@@ -184,7 +184,7 @@ export default function Integrations() {
       // Disconnect
       updateIntegrationMutation.mutate({
         id: existingIntegration.id,
-        data: { is_active: false }
+        data: { isActive: false }
       });
     } else if (platform.id === 1) {
       // WhatsApp QR Code flow
@@ -203,10 +203,10 @@ export default function Integrations() {
     setTimeout(() => {
       setWhatsAppConnecting(false);
       const data = {
-        platform_id: 1,
-        phone_number: '+1234567890', // This would come from QR scan
-        is_active: true,
-        sync_status: 'connected'
+        platformId: 1,
+        phoneNumber: '+1234567890', // This would come from QR scan
+        isActive: true,
+        syncStatus: 'connected'
       };
       
       createIntegrationMutation.mutate(data);
@@ -245,9 +245,9 @@ export default function Integrations() {
       // Simulate successful connection after 2 seconds
       setTimeout(() => {
         const data = {
-          platform_id: platform.id,
-          is_active: true,
-          sync_status: 'connected'
+          platformId: platform.id,
+          isActive: true,
+          syncStatus: 'connected'
         };
         createIntegrationMutation.mutate(data);
       }, 2000);
@@ -257,7 +257,7 @@ export default function Integrations() {
   const toggleIntegration = (integration: ChatIntegration) => {
     updateIntegrationMutation.mutate({
       id: integration.id,
-      data: { is_active: !integration.is_active }
+      data: { isActive: !integration.is_active }
     });
   };
 
