@@ -195,7 +195,7 @@ export default function CourseDetail() {
                   </div>
                   <div>
                     <h4 className="text-white font-medium">{course.instructorName}</h4>
-                    <p className="text-purple-200 text-sm">Experta en Turismo Sostenible</p>
+                    <p className="text-purple-200 text-sm">Experto en Turismo Sostenible</p>
                   </div>
                 </div>
 
@@ -210,7 +210,7 @@ export default function CourseDetail() {
                   </div>
                   <div className="flex items-center gap-1">
                     <Award className="h-4 w-4" />
-                    <span>Certificada</span>
+                    <span>Certificado</span>
                   </div>
                 </div>
               </div>
