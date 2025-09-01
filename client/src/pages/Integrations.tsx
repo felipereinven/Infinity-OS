@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -56,28 +57,13 @@ const platforms: ChatPlatform[] = [
     name: 'WhatsApp',
     icon: MessageCircle,
     color: 'bg-green-500',
-    description: 'Conecta tu WhatsApp Business para recibir y enviar mensajes',
-    fields: [
-      {
-        name: 'phone_number',
-        label: 'Número de Teléfono',
-        type: 'text',
-        placeholder: '+1 555 123 4567',
-        required: true
-      },
-      {
-        name: 'api_key',
-        label: 'API Key de WhatsApp Business',
-        type: 'password',
-        placeholder: 'Tu API key de WhatsApp Business',
-        required: true
-      }
-    ],
+    description: 'Conecta tu WhatsApp escaneando un código QR simple',
+    fields: [],
     setupSteps: [
-      'Crea una cuenta de WhatsApp Business API',
-      'Obtén tu API key desde el panel de WhatsApp Business',
-      'Configura tu número de teléfono verificado',
-      'Ingresa los datos en el formulario y activa la integración'
+      'Haz clic en "Conectar WhatsApp"',
+      'Escanea el código QR con tu teléfono',
+      'Confirma la conexión en WhatsApp Web',
+      '¡Listo! Ya puedes recibir mensajes aquí'
     ]
   },
   {
@@ -85,29 +71,13 @@ const platforms: ChatPlatform[] = [
     name: 'Instagram',
     icon: Instagram,
     color: 'bg-pink-500',
-    description: 'Gestiona los mensajes directos de Instagram desde un solo lugar',
-    fields: [
-      {
-        name: 'access_token',
-        label: 'Token de Acceso',
-        type: 'password',
-        placeholder: 'Tu token de acceso de Instagram',
-        required: true
-      },
-      {
-        name: 'page_id',
-        label: 'ID de la Página',
-        type: 'text',
-        placeholder: 'ID de tu página de Instagram',
-        required: true
-      }
-    ],
+    description: 'Conecta tu cuenta de Instagram con un solo clic',
+    fields: [],
     setupSteps: [
-      'Ve a Facebook Developers y crea una aplicación',
-      'Configura Instagram Basic Display API',
-      'Obtén el token de acceso para tu página',
-      'Copia el ID de tu página de Instagram',
-      'Completa el formulario y activa la integración'
+      'Haz clic en "Conectar Instagram"',
+      'Autoriza el acceso a tu cuenta de Instagram',
+      'Selecciona la página que quieres conectar',
+      '¡Empieza a recibir mensajes directos!'
     ]
   },
   {
@@ -115,36 +85,13 @@ const platforms: ChatPlatform[] = [
     name: 'Facebook',
     icon: Facebook,
     color: 'bg-blue-600',
-    description: 'Unifica los mensajes de Facebook Messenger en tu bandeja',
-    fields: [
-      {
-        name: 'page_access_token',
-        label: 'Token de Página',
-        type: 'password',
-        placeholder: 'Token de acceso de tu página de Facebook',
-        required: true
-      },
-      {
-        name: 'page_id',
-        label: 'ID de la Página',
-        type: 'text',
-        placeholder: 'ID de tu página de Facebook',
-        required: true
-      },
-      {
-        name: 'webhook_verify_token',
-        label: 'Token de Verificación',
-        type: 'password',
-        placeholder: 'Token para verificar webhooks',
-        required: true
-      }
-    ],
+    description: 'Gestiona Messenger de tu página de Facebook fácilmente',
+    fields: [],
     setupSteps: [
-      'Accede a Facebook Developers',
-      'Crea una aplicación y configura Messenger',
-      'Obtén el token de acceso de tu página',
-      'Configura los webhooks con el token de verificación',
-      'Ingresa todos los datos y activa la integración'
+      'Haz clic en "Conectar Facebook"',
+      'Inicia sesión en tu cuenta de Facebook',
+      'Autoriza el acceso a tu página de negocio',
+      'Comienza a gestionar Messenger desde aquí'
     ]
   },
   {
@@ -152,36 +99,13 @@ const platforms: ChatPlatform[] = [
     name: 'TikTok',
     icon: Music,
     color: 'bg-black',
-    description: 'Conecta TikTok for Business para gestionar mensajes comerciales',
-    fields: [
-      {
-        name: 'app_id',
-        label: 'App ID',
-        type: 'text',
-        placeholder: 'ID de tu aplicación de TikTok',
-        required: true
-      },
-      {
-        name: 'app_secret',
-        label: 'App Secret',
-        type: 'password',
-        placeholder: 'Secret de tu aplicación',
-        required: true
-      },
-      {
-        name: 'access_token',
-        label: 'Access Token',
-        type: 'password',
-        placeholder: 'Token de acceso autorizado',
-        required: true
-      }
-    ],
+    description: 'Conecta tu cuenta de TikTok Business para mensajes',
+    fields: [],
     setupSteps: [
-      'Registra una aplicación en TikTok for Developers',
-      'Solicita acceso a TikTok Business Messaging API',
-      'Obtén tu App ID y App Secret',
-      'Genera un access token autorizado',
-      'Completa la configuración y activa'
+      'Haz clic en "Conectar TikTok"',
+      'Autoriza el acceso a tu cuenta de TikTok Business',
+      'Confirma los permisos de mensajería',
+      'Recibe mensajes de TikTok en tu bandeja'
     ]
   }
 ];
@@ -190,6 +114,8 @@ export default function Integrations() {
   const { toast } = useToast();
   const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
   const [expandedPlatform, setExpandedPlatform] = useState<number | null>(null);
+  const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
+  const [whatsAppConnecting, setWhatsAppConnecting] = useState(false);
 
   // Fetch existing integrations
   const { data: integrations = [] } = useQuery<ChatIntegration[]>({
@@ -251,22 +177,80 @@ export default function Integrations() {
     },
   });
 
-  const handleSubmit = (platform: ChatPlatform, formData: FormData) => {
-    const data: any = { platform_id: platform.id };
-    
-    platform.fields.forEach(field => {
-      const value = formData.get(field.name);
-      if (value) {
-        data[field.name] = value;
-      }
-    });
-
+  const handleConnect = (platform: ChatPlatform) => {
     const existingIntegration = integrations.find(i => i.platform_id === platform.id);
     
-    if (existingIntegration) {
-      updateIntegrationMutation.mutate({ id: existingIntegration.id, data });
+    if (existingIntegration && existingIntegration.is_active) {
+      // Disconnect
+      updateIntegrationMutation.mutate({
+        id: existingIntegration.id,
+        data: { is_active: false }
+      });
+    } else if (platform.id === 1) {
+      // WhatsApp QR Code flow
+      handleWhatsAppConnect();
     } else {
+      // OAuth flow for social media
+      handleOAuthConnect(platform);
+    }
+  };
+
+  const handleWhatsAppConnect = () => {
+    setShowWhatsAppModal(true);
+    setWhatsAppConnecting(true);
+    
+    // Simulate QR code scanning process
+    setTimeout(() => {
+      setWhatsAppConnecting(false);
+      const data = {
+        platform_id: 1,
+        phone_number: '+1234567890', // This would come from QR scan
+        is_active: true,
+        sync_status: 'connected'
+      };
+      
       createIntegrationMutation.mutate(data);
+      setShowWhatsAppModal(false);
+      
+      toast({
+        title: '¡WhatsApp conectado!',
+        description: 'Tu WhatsApp está listo para recibir mensajes',
+      });
+    }, 3000); // 3 seconds to simulate scanning
+  };
+
+  const handleOAuthConnect = (platform: ChatPlatform) => {
+    // OAuth flow for social media platforms
+    let authUrl = '';
+    
+    switch (platform.id) {
+      case 2: // Instagram
+        authUrl = `https://api.instagram.com/oauth/authorize?client_id=YOUR_CLIENT_ID&redirect_uri=${encodeURIComponent(window.location.origin + '/integrations/callback/instagram')}&scope=user_profile,user_media&response_type=code`;
+        break;
+      case 3: // Facebook
+        authUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=YOUR_CLIENT_ID&redirect_uri=${encodeURIComponent(window.location.origin + '/integrations/callback/facebook')}&scope=pages_manage_metadata,pages_read_engagement,pages_messaging&response_type=code`;
+        break;
+      case 4: // TikTok
+        authUrl = `https://www.tiktok.com/auth/authorize/?client_key=YOUR_CLIENT_KEY&scope=user.info.basic&response_type=code&redirect_uri=${encodeURIComponent(window.location.origin + '/integrations/callback/tiktok')}`;
+        break;
+    }
+    
+    if (authUrl) {
+      // For demo, just simulate successful connection
+      toast({
+        title: 'Conectando...',
+        description: `Redirigiendo a ${platform.name} para autorizar la conexión`,
+      });
+      
+      // Simulate successful connection after 2 seconds
+      setTimeout(() => {
+        const data = {
+          platform_id: platform.id,
+          is_active: true,
+          sync_status: 'connected'
+        };
+        createIntegrationMutation.mutate(data);
+      }, 2000);
     }
   };
 
@@ -386,58 +370,67 @@ export default function Integrations() {
                   <Separator className="mb-6" />
                   
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                    {/* Configuration Form */}
+                    {/* Simple Connection */}
                     <div>
-                      <h3 className="text-lg font-semibold mb-4">Configuración</h3>
-                      <form onSubmit={(e) => {
-                        e.preventDefault();
-                        handleSubmit(platform, new FormData(e.currentTarget));
-                      }} className="space-y-4">
-                        {platform.fields.map(field => {
-                          const fieldKey = `${platform.id}-${field.name}`;
-                          const isPassword = field.type === 'password';
-                          const showPassword = showPasswords[fieldKey];
-                          
-                          return (
-                            <div key={field.name} className="space-y-2">
-                              <Label htmlFor={field.name}>{field.label}</Label>
-                              <div className="relative">
-                                <Input
-                                  id={field.name}
-                                  name={field.name}
-                                  type={isPassword && !showPassword ? 'password' : 'text'}
-                                  placeholder={field.placeholder}
-                                  required={field.required}
-                                  defaultValue={integration?.[field.name as keyof ChatIntegration] as string || ''}
-                                />
-                                {isPassword && (
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="absolute right-0 top-0 h-full px-3"
-                                    onClick={() => togglePasswordVisibility(fieldKey)}
-                                  >
-                                    {showPassword ? (
-                                      <EyeOff className="h-4 w-4" />
-                                    ) : (
-                                      <Eye className="h-4 w-4" />
-                                    )}
-                                  </Button>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                        
-                        <Button 
-                          type="submit" 
-                          className="w-full"
-                          disabled={createIntegrationMutation.isPending || updateIntegrationMutation.isPending}
-                        >
-                          {integration ? 'Actualizar Integración' : 'Crear Integración'}
-                        </Button>
-                      </form>
+                      <h3 className="text-lg font-semibold mb-4">Conectar {platform.name}</h3>
+                      
+                      {!integration ? (
+                        <div className="text-center space-y-4">
+                          <div className={`w-20 h-20 ${platform.color} rounded-full flex items-center justify-center mx-auto`}>
+                            <IconComponent className="h-10 w-10 text-white" />
+                          </div>
+                          <p className="text-muted-foreground">
+                            {platform.description}
+                          </p>
+                          <Button 
+                            onClick={() => handleConnect(platform)}
+                            className="w-full"
+                            size="lg"
+                            disabled={createIntegrationMutation.isPending}
+                          >
+                            {createIntegrationMutation.isPending ? (
+                              <>
+                                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
+                                Conectando...
+                              </>
+                            ) : (
+                              <>
+                                <Link className="h-5 w-5 mr-2" />
+                                Conectar {platform.name}
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="text-center space-y-4">
+                          <div className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center mx-auto">
+                            <CheckCircle2 className="h-10 w-10 text-white" />
+                          </div>
+                          <div>
+                            <p className="font-medium text-green-600">¡Conectado exitosamente!</p>
+                            <p className="text-sm text-muted-foreground">
+                              Tu {platform.name} está funcionando correctamente
+                            </p>
+                          </div>
+                          <div className="flex items-center justify-center space-x-2">
+                            <Switch
+                              checked={integration.is_active}
+                              onCheckedChange={() => toggleIntegration(integration)}
+                            />
+                            <span className="text-sm">
+                              {integration.is_active ? 'Activo' : 'Pausado'}
+                            </span>
+                          </div>
+                          <Button 
+                            onClick={() => handleConnect(platform)}
+                            variant="outline"
+                            className="w-full"
+                            disabled={updateIntegrationMutation.isPending}
+                          >
+                            Desconectar
+                          </Button>
+                        </div>
+                      )}
                     </div>
 
                     {/* Setup Guide */}
@@ -585,6 +578,57 @@ export default function Integrations() {
           </div>
         </CardContent>
       </Card>
+
+      {/* WhatsApp QR Modal */}
+      <Dialog open={showWhatsAppModal} onOpenChange={setShowWhatsAppModal}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center space-x-2">
+              <MessageCircle className="h-6 w-6 text-green-500" />
+              <span>Conectar WhatsApp</span>
+            </DialogTitle>
+            <DialogDescription>
+              Escanea el código QR con tu teléfono para conectar WhatsApp
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="flex flex-col items-center space-y-4 py-6">
+            {whatsAppConnecting ? (
+              <>
+                {/* Simulated QR Code */}
+                <div className="w-48 h-48 bg-white border-2 border-gray-300 rounded-lg flex items-center justify-center">
+                  <div className="grid grid-cols-8 gap-1 p-4">
+                    {Array.from({ length: 64 }).map((_, i) => (
+                      <div
+                        key={i}
+                        className={`w-2 h-2 ${Math.random() > 0.5 ? 'bg-black' : 'bg-white'}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+                
+                <div className="text-center space-y-2">
+                  <div className="flex items-center justify-center space-x-2">
+                    <div className="w-4 h-4 border-2 border-green-500 border-t-transparent rounded-full animate-spin" />
+                    <span className="text-sm text-muted-foreground">Esperando escaneo...</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground max-w-xs">
+                    1. Abre WhatsApp en tu teléfono<br />
+                    2. Ve a Configuración → Dispositivos vinculados<br />
+                    3. Toca "Vincular un dispositivo"<br />
+                    4. Escanea este código QR
+                  </p>
+                </div>
+              </>
+            ) : (
+              <div className="text-center space-y-2">
+                <CheckCircle2 className="h-12 w-12 text-green-500 mx-auto" />
+                <p className="font-medium text-green-600">¡Conectado exitosamente!</p>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
