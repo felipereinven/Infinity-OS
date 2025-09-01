@@ -12,6 +12,7 @@ import {
   Settings,
   Trophy,
   Shield,
+  BookOpen,
   ChevronLeft,
   ChevronRight
 } from "lucide-react";
@@ -40,6 +41,7 @@ const navigation = [
   { name: "Documentos", href: "/documents", icon: FileText },
   { name: "Reportes", href: "/reports", icon: BarChart3 },
   { name: "Asesores", href: "/sales-advisors", icon: Trophy },
+  { name: "Academia", href: "/academy", icon: BookOpen },
 ];
 
 export default function Sidebar({ isMobileMenuOpen, setIsMobileMenuOpen, setIsSettingsPanelOpen, isCollapsed, setIsCollapsed }: SidebarProps) {

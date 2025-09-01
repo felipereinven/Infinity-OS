@@ -352,6 +352,106 @@ export const salesCommissionsRelations = relations(salesCommissions, ({ one }) =
   }),
 }));
 
+// Academy tables
+export const academyCourses = pgTable("academy_courses", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description"),
+  thumbnail: text("thumbnail"), // URL of course image
+  category: text("category").notNull(), // tourism, sales, management, etc
+  level: text("level").notNull().default("beginner"), // beginner, intermediate, advanced
+  duration: integer("duration"), // duration in minutes
+  price: decimal("price", { precision: 10, scale: 2 }).default("0.00"),
+  isFeatured: boolean("is_featured").notNull().default(false),
+  isPublished: boolean("is_published").notNull().default(false),
+  instructorName: text("instructor_name"),
+  instructorAvatar: text("instructor_avatar"),
+  totalLessons: integer("total_lessons").default(0),
+  totalStudents: integer("total_students").default(0),
+  rating: decimal("rating", { precision: 3, scale: 2 }).default("0.00"),
+  tags: text("tags").array(), // array of tags
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const academyLessons = pgTable("academy_lessons", {
+  id: serial("id").primaryKey(),
+  courseId: integer("course_id").references(() => academyCourses.id, { onDelete: "cascade" }).notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  content: text("content"), // HTML content of the lesson
+  videoUrl: text("video_url"), // URL to video content
+  duration: integer("duration"), // duration in minutes
+  order: integer("order").notNull().default(0), // lesson order within course
+  isPreview: boolean("is_preview").notNull().default(false), // free preview lesson
+  isPublished: boolean("is_published").notNull().default(false),
+  resources: jsonb("resources"), // additional resources, downloads, etc
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const academyEnrollments = pgTable("academy_enrollments", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  courseId: integer("course_id").references(() => academyCourses.id, { onDelete: "cascade" }).notNull(),
+  enrolledAt: timestamp("enrolled_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
+  progress: decimal("progress", { precision: 5, scale: 2 }).default("0.00"), // percentage completed
+  lastAccessedAt: timestamp("last_accessed_at"),
+  certificateIssued: boolean("certificate_issued").notNull().default(false),
+});
+
+export const academyLessonProgress = pgTable("academy_lesson_progress", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  lessonId: integer("lesson_id").references(() => academyLessons.id, { onDelete: "cascade" }).notNull(),
+  courseId: integer("course_id").references(() => academyCourses.id, { onDelete: "cascade" }).notNull(),
+  isCompleted: boolean("is_completed").notNull().default(false),
+  watchTime: integer("watch_time").default(0), // time watched in seconds
+  completedAt: timestamp("completed_at"),
+  lastAccessedAt: timestamp("last_accessed_at").defaultNow(),
+});
+
+// Academy Relations
+export const academyCoursesRelations = relations(academyCourses, ({ many }) => ({
+  lessons: many(academyLessons),
+  enrollments: many(academyEnrollments),
+}));
+
+export const academyLessonsRelations = relations(academyLessons, ({ one, many }) => ({
+  course: one(academyCourses, {
+    fields: [academyLessons.courseId],
+    references: [academyCourses.id],
+  }),
+  progress: many(academyLessonProgress),
+}));
+
+export const academyEnrollmentsRelations = relations(academyEnrollments, ({ one }) => ({
+  user: one(users, {
+    fields: [academyEnrollments.userId],
+    references: [users.id],
+  }),
+  course: one(academyCourses, {
+    fields: [academyEnrollments.courseId],
+    references: [academyCourses.id],
+  }),
+}));
+
+export const academyLessonProgressRelations = relations(academyLessonProgress, ({ one }) => ({
+  user: one(users, {
+    fields: [academyLessonProgress.userId],
+    references: [users.id],
+  }),
+  lesson: one(academyLessons, {
+    fields: [academyLessonProgress.lessonId],
+    references: [academyLessons.id],
+  }),
+  course: one(academyCourses, {
+    fields: [academyLessonProgress.courseId],
+    references: [academyCourses.id],
+  }),
+}));
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
@@ -429,6 +529,31 @@ export const insertTfaTrustedDeviceSchema = createInsertSchema(tfaTrustedDevices
   createdAt: true,
 });
 
+// Academy Insert Schemas
+export const insertAcademyCourseSchema = createInsertSchema(academyCourses).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  totalLessons: true,
+  totalStudents: true,
+});
+
+export const insertAcademyLessonSchema = createInsertSchema(academyLessons).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertAcademyEnrollmentSchema = createInsertSchema(academyEnrollments).omit({
+  id: true,
+  enrolledAt: true,
+});
+
+export const insertAcademyLessonProgressSchema = createInsertSchema(academyLessonProgress).omit({
+  id: true,
+  lastAccessedAt: true,
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -458,3 +583,13 @@ export type SalesAchievement = typeof salesAchievements.$inferSelect;
 export type InsertSalesAchievement = z.infer<typeof insertSalesAchievementSchema>;
 export type SalesCommission = typeof salesCommissions.$inferSelect;
 export type InsertSalesCommission = z.infer<typeof insertSalesCommissionSchema>;
+
+// Academy Types
+export type AcademyCourse = typeof academyCourses.$inferSelect;
+export type InsertAcademyCourse = z.infer<typeof insertAcademyCourseSchema>;
+export type AcademyLesson = typeof academyLessons.$inferSelect;
+export type InsertAcademyLesson = z.infer<typeof insertAcademyLessonSchema>;
+export type AcademyEnrollment = typeof academyEnrollments.$inferSelect;
+export type InsertAcademyEnrollment = z.infer<typeof insertAcademyEnrollmentSchema>;
+export type AcademyLessonProgress = typeof academyLessonProgress.$inferSelect;
+export type InsertAcademyLessonProgress = z.infer<typeof insertAcademyLessonProgressSchema>;

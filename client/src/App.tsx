@@ -17,6 +17,7 @@ import Reports from "@/pages/Reports";
 import SalesAdvisors from "@/pages/SalesAdvisors";
 import AdvisorDetails from "@/pages/AdvisorDetails";
 import SystemAdmin from "@/pages/SystemAdmin";
+import Academy from "@/pages/Academy";
 import LandingPage from "@/pages/LandingPage";
 import AuthPage from "@/pages/AuthPage";
 import TFAVerificationPage from "@/pages/TFAVerificationPage";
@@ -145,6 +146,13 @@ function Router() {
           <MainLayout>
             <SystemAdmin />
           </MainLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      {/* Academy routes - independent layout */}
+      <Route path="/academy">
+        <ProtectedRoute>
+          <Academy />
         </ProtectedRoute>
       </Route>
       

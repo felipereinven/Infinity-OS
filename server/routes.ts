@@ -964,6 +964,128 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Academy Routes
+  app.get("/api/academy/courses", async (req, res) => {
+    try {
+      const courses = await storage.getAcademyCourses();
+      res.json(courses);
+    } catch (error) {
+      console.error("Error fetching academy courses:", error);
+      res.status(500).json({ message: "Failed to fetch courses" });
+    }
+  });
+
+  app.get("/api/academy/courses/:id", async (req, res) => {
+    try {
+      const courseId = parseInt(req.params.id);
+      const course = await storage.getAcademyCourse(courseId);
+      
+      if (!course) {
+        return res.status(404).json({ message: "Course not found" });
+      }
+      
+      res.json(course);
+    } catch (error) {
+      console.error("Error fetching academy course:", error);
+      res.status(500).json({ message: "Failed to fetch course" });
+    }
+  });
+
+  app.get("/api/academy/lessons/:id", async (req, res) => {
+    try {
+      const lessonId = parseInt(req.params.id);
+      const lesson = await storage.getAcademyLesson(lessonId);
+      
+      if (!lesson) {
+        return res.status(404).json({ message: "Lesson not found" });
+      }
+      
+      res.json(lesson);
+    } catch (error) {
+      console.error("Error fetching academy lesson:", error);
+      res.status(500).json({ message: "Failed to fetch lesson" });
+    }
+  });
+
+  app.get("/api/academy/my-enrollments", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      
+      const enrollments = await storage.getUserEnrollments(req.session.userId);
+      res.json(enrollments);
+    } catch (error) {
+      console.error("Error fetching user enrollments:", error);
+      res.status(500).json({ message: "Failed to fetch enrollments" });
+    }
+  });
+
+  app.post("/api/academy/enroll/:courseId", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      
+      const courseId = parseInt(req.params.courseId);
+      
+      // Check if already enrolled
+      const existing = await storage.getUserCourseProgress(req.session.userId, courseId);
+      if (existing) {
+        return res.status(400).json({ message: "Already enrolled in this course" });
+      }
+      
+      const enrollment = await storage.enrollUserInCourse(req.session.userId, courseId);
+      res.json(enrollment);
+    } catch (error) {
+      console.error("Error enrolling in course:", error);
+      res.status(500).json({ message: "Failed to enroll in course" });
+    }
+  });
+
+  app.get("/api/academy/progress/:courseId", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      
+      const courseId = parseInt(req.params.courseId);
+      const progress = await storage.getUserCourseProgress(req.session.userId, courseId);
+      
+      if (!progress) {
+        return res.status(404).json({ message: "Not enrolled in this course" });
+      }
+      
+      res.json(progress);
+    } catch (error) {
+      console.error("Error fetching course progress:", error);
+      res.status(500).json({ message: "Failed to fetch progress" });
+    }
+  });
+
+  app.post("/api/academy/lesson-progress/:lessonId", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      
+      const lessonId = parseInt(req.params.lessonId);
+      const { courseId, isCompleted, watchTime } = req.body;
+      
+      const progress = await storage.updateLessonProgress(
+        req.session.userId, 
+        lessonId, 
+        courseId,
+        { isCompleted, watchTime, completedAt: isCompleted ? new Date() : undefined }
+      );
+      
+      res.json(progress);
+    } catch (error) {
+      console.error("Error updating lesson progress:", error);
+      res.status(500).json({ message: "Failed to update progress" });
+    }
+  });
+
   // TFA Routes
   app.get("/api/tfa/status", async (req, res) => {
     try {

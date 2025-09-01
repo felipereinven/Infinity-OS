@@ -1,12 +1,15 @@
 import {
   users, clients, products, sales, payments, paymentPlans, itineraries, documents, reminders, activityLogs,
   salesTargets, salesAchievements, salesCommissions, tfaTrustedDevices,
+  academyCourses, academyLessons, academyEnrollments, academyLessonProgress,
   type User, type InsertUser, type Client, type InsertClient, type Product, type InsertProduct,
   type Sale, type InsertSale, type Payment, type InsertPayment, type PaymentPlan, type InsertPaymentPlan,
   type Itinerary, type InsertItinerary, type Document, type InsertDocument, type Reminder, type InsertReminder,
   type ActivityLog, type InsertActivityLog, type SalesTarget, type InsertSalesTarget,
   type SalesAchievement, type InsertSalesAchievement, type SalesCommission, type InsertSalesCommission,
-  type TfaTrustedDevice, type InsertTfaTrustedDevice
+  type TfaTrustedDevice, type InsertTfaTrustedDevice,
+  type AcademyCourse, type InsertAcademyCourse, type AcademyLesson, type InsertAcademyLesson,
+  type AcademyEnrollment, type InsertAcademyEnrollment, type AcademyLessonProgress, type InsertAcademyLessonProgress
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, gte, lte, sum, count, sql, inArray } from "drizzle-orm";
@@ -132,6 +135,26 @@ export interface IStorage {
 
   // Account Management
   deleteUserAccount(userId: number): Promise<void>;
+
+  // Academy
+  getAcademyCourses(): Promise<AcademyCourse[]>;
+  getAcademyCourse(id: number): Promise<(AcademyCourse & { lessons: AcademyLesson[] }) | undefined>;
+  createAcademyCourse(course: InsertAcademyCourse): Promise<AcademyCourse>;
+  updateAcademyCourse(id: number, course: Partial<InsertAcademyCourse>): Promise<AcademyCourse>;
+  deleteAcademyCourse(id: number): Promise<void>;
+  
+  getAcademyLessons(courseId: number): Promise<AcademyLesson[]>;
+  getAcademyLesson(id: number): Promise<AcademyLesson | undefined>;
+  createAcademyLesson(lesson: InsertAcademyLesson): Promise<AcademyLesson>;
+  updateAcademyLesson(id: number, lesson: Partial<InsertAcademyLesson>): Promise<AcademyLesson>;
+  deleteAcademyLesson(id: number): Promise<void>;
+  
+  getUserEnrollments(userId: number): Promise<(AcademyEnrollment & { course: AcademyCourse })[]>;
+  enrollUserInCourse(userId: number, courseId: number): Promise<AcademyEnrollment>;
+  getUserCourseProgress(userId: number, courseId: number): Promise<AcademyEnrollment | undefined>;
+  
+  getUserLessonProgress(userId: number, lessonId: number): Promise<AcademyLessonProgress | undefined>;
+  updateLessonProgress(userId: number, lessonId: number, courseId: number, data: Partial<InsertAcademyLessonProgress>): Promise<AcademyLessonProgress>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1019,6 +1042,96 @@ export class DatabaseStorage implements IStorage {
     await db.delete(sales).where(eq(sales.userId, userId));
     await db.delete(clients).where(eq(clients.userId, userId));
     await db.delete(users).where(eq(users.id, userId));
+  }
+
+  // Academy Methods
+  async getAcademyCourses(): Promise<AcademyCourse[]> {
+    return await db.select().from(academyCourses).where(eq(academyCourses.isPublished, true)).orderBy(desc(academyCourses.createdAt));
+  }
+
+  async getAcademyCourse(id: number): Promise<(AcademyCourse & { lessons: AcademyLesson[] }) | undefined> {
+    const [course] = await db.select().from(academyCourses).where(eq(academyCourses.id, id));
+    if (!course) return undefined;
+
+    const lessons = await db.select().from(academyLessons).where(and(eq(academyLessons.courseId, id), eq(academyLessons.isPublished, true))).orderBy(academyLessons.order);
+    
+    return { ...course, lessons };
+  }
+
+  async createAcademyCourse(course: InsertAcademyCourse): Promise<AcademyCourse> {
+    const [newCourse] = await db.insert(academyCourses).values(course).returning();
+    return newCourse;
+  }
+
+  async updateAcademyCourse(id: number, course: Partial<InsertAcademyCourse>): Promise<AcademyCourse> {
+    const [updatedCourse] = await db.update(academyCourses).set({ ...course, updatedAt: new Date() }).where(eq(academyCourses.id, id)).returning();
+    return updatedCourse;
+  }
+
+  async deleteAcademyCourse(id: number): Promise<void> {
+    await db.delete(academyCourses).where(eq(academyCourses.id, id));
+  }
+
+  async getAcademyLessons(courseId: number): Promise<AcademyLesson[]> {
+    return await db.select().from(academyLessons).where(and(eq(academyLessons.courseId, courseId), eq(academyLessons.isPublished, true))).orderBy(academyLessons.order);
+  }
+
+  async getAcademyLesson(id: number): Promise<AcademyLesson | undefined> {
+    const [lesson] = await db.select().from(academyLessons).where(eq(academyLessons.id, id));
+    return lesson;
+  }
+
+  async createAcademyLesson(lesson: InsertAcademyLesson): Promise<AcademyLesson> {
+    const [newLesson] = await db.insert(academyLessons).values(lesson).returning();
+    return newLesson;
+  }
+
+  async updateAcademyLesson(id: number, lesson: Partial<InsertAcademyLesson>): Promise<AcademyLesson> {
+    const [updatedLesson] = await db.update(academyLessons).set({ ...lesson, updatedAt: new Date() }).where(eq(academyLessons.id, id)).returning();
+    return updatedLesson;
+  }
+
+  async deleteAcademyLesson(id: number): Promise<void> {
+    await db.delete(academyLessons).where(eq(academyLessons.id, id));
+  }
+
+  async getUserEnrollments(userId: number): Promise<(AcademyEnrollment & { course: AcademyCourse })[]> {
+    return await db.select().from(academyEnrollments)
+      .leftJoin(academyCourses, eq(academyEnrollments.courseId, academyCourses.id))
+      .where(eq(academyEnrollments.userId, userId))
+      .then(results => results.map(r => ({ ...r.academy_enrollments, course: r.academy_courses! })));
+  }
+
+  async enrollUserInCourse(userId: number, courseId: number): Promise<AcademyEnrollment> {
+    const [enrollment] = await db.insert(academyEnrollments).values({ userId, courseId }).returning();
+    return enrollment;
+  }
+
+  async getUserCourseProgress(userId: number, courseId: number): Promise<AcademyEnrollment | undefined> {
+    const [enrollment] = await db.select().from(academyEnrollments).where(and(eq(academyEnrollments.userId, userId), eq(academyEnrollments.courseId, courseId)));
+    return enrollment;
+  }
+
+  async getUserLessonProgress(userId: number, lessonId: number): Promise<AcademyLessonProgress | undefined> {
+    const [progress] = await db.select().from(academyLessonProgress).where(and(eq(academyLessonProgress.userId, userId), eq(academyLessonProgress.lessonId, lessonId)));
+    return progress;
+  }
+
+  async updateLessonProgress(userId: number, lessonId: number, courseId: number, data: Partial<InsertAcademyLessonProgress>): Promise<AcademyLessonProgress> {
+    const existing = await this.getUserLessonProgress(userId, lessonId);
+    
+    if (existing) {
+      const [updated] = await db.update(academyLessonProgress)
+        .set({ ...data, lastAccessedAt: new Date() })
+        .where(and(eq(academyLessonProgress.userId, userId), eq(academyLessonProgress.lessonId, lessonId)))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(academyLessonProgress)
+        .values({ userId, lessonId, courseId, ...data })
+        .returning();
+      return created;
+    }
   }
 }
 
