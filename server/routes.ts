@@ -1606,6 +1606,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.patch("/api/crm/chat-integrations/:id", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const id = parseInt(req.params.id);
+      const integration = await storage.updateChatIntegration(id, req.body, req.session.userId);
+      res.json(integration);
+    } catch (error) {
+      console.error("Error updating chat integration:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
   // Conversations routes
   app.get("/api/crm/conversations", async (req, res) => {
     try {

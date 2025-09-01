@@ -24,6 +24,7 @@ import CourseDetail from "@/pages/CourseDetail";
 import LessonPlayer from "@/pages/LessonPlayer";
 import CRM from "@/pages/CRM";
 import ChatInbox from "@/pages/ChatInbox";
+import Integrations from "@/pages/Integrations";
 import LandingPage from "@/pages/LandingPage";
 import AuthPage from "@/pages/AuthPage";
 import TFAVerificationPage from "@/pages/TFAVerificationPage";
@@ -167,6 +168,14 @@ function Router() {
         <ProtectedRoute>
           <MainLayout>
             <ChatInbox />
+          </MainLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/integrations">
+        <ProtectedRoute>
+          <MainLayout>
+            <Integrations />
           </MainLayout>
         </ProtectedRoute>
       </Route>
