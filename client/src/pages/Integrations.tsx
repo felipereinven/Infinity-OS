@@ -312,14 +312,14 @@ export default function Integrations() {
       </div>
 
       {/* Overview Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
         {platforms.map(platform => {
           const status = getIntegrationStatus(platform.id);
           const IconComponent = platform.icon;
           
           return (
             <Card key={platform.id} className="relative">
-              <CardContent className="p-4">
+              <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-3">
                     <div className={`p-2 rounded-lg ${platform.color} text-white`}>
@@ -397,10 +397,10 @@ export default function Integrations() {
                 <CardContent className="pt-0">
                   <Separator className="mb-6" />
                   
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                  <div className="grid grid-cols-1 xl:grid-cols-2 gap-12">
                     {/* Simple Connection */}
-                    <div>
-                      <h3 className="text-lg font-semibold mb-4">Conectar {platform.name}</h3>
+                    <div className="space-y-6">
+                      <h3 className="text-xl font-semibold mb-6">Conectar {platform.name}</h3>
                       
                       {!integration ? (
                         <div className="text-center space-y-4">
@@ -462,15 +462,15 @@ export default function Integrations() {
                     </div>
 
                     {/* Setup Guide */}
-                    <div>
-                      <h3 className="text-lg font-semibold mb-4">Guía de Configuración</h3>
-                      <div className="space-y-3">
+                    <div className="space-y-6">
+                      <h3 className="text-xl font-semibold mb-6">Guía de Configuración</h3>
+                      <div className="space-y-4">
                         {platform.setupSteps.map((step, index) => (
-                          <div key={index} className="flex items-start space-x-3">
-                            <div className="flex-shrink-0 w-6 h-6 rounded-full bg-primary text-primary-foreground text-sm flex items-center justify-center font-medium">
+                          <div key={index} className="flex items-start space-x-4 p-3 bg-muted/50 rounded-lg">
+                            <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm flex items-center justify-center font-medium">
                               {index + 1}
                             </div>
-                            <p className="text-sm text-muted-foreground">{step}</p>
+                            <p className="text-sm text-muted-foreground leading-relaxed">{step}</p>
                           </div>
                         ))}
                       </div>

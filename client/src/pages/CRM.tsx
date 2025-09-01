@@ -381,10 +381,11 @@ export default function CRM() {
 
       {/* Kanban Board */}
       <DragDropContext onDragEnd={handleDragEnd}>
-        <div className="grid grid-cols-1 lg:grid-cols-7 gap-4 min-h-[600px]">
-          {stages.map((stage: PipelineStage) => (
-            <div key={stage.id} className="flex flex-col">
-              <Card className="flex-1">
+        <div className="overflow-x-auto">
+          <div className="flex gap-6 min-w-max pb-4" style={{ minWidth: 'calc(320px * 7)' }}>
+            {stages.map((stage: PipelineStage) => (
+              <div key={stage.id} className="flex flex-col w-80 flex-shrink-0">
+                <Card className="flex-1 min-h-[600px]">
                 <CardHeader className="pb-3">
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-sm font-medium flex items-center gap-2">
@@ -514,6 +515,7 @@ export default function CRM() {
               </Card>
             </div>
           ))}
+          </div>
         </div>
       </DragDropContext>
 
