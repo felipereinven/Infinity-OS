@@ -120,7 +120,7 @@ export default function Academy() {
                     Explorar Cursos
                   </Button>
                   <Link href="/academy/achievements">
-                    <Button size="lg" variant="outline" className="border-white text-white hover:bg-white/10 hover:border-white transition-all duration-200 shadow-lg backdrop-blur-sm">
+                    <Button size="lg" className="bg-transparent border-2 border-white text-white hover:bg-white hover:text-purple-600 transition-all duration-200 shadow-lg">
                       <Award className="h-5 w-5 mr-2" />
                       Mis Certificaciones
                     </Button>
