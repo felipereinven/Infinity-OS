@@ -479,7 +479,7 @@ export default function CourseDetail() {
               
               <CardContent className="space-y-4">
                 {isEnrolled ? (
-                  <Link href={`/academy/course/${courseId}/lesson/1`}>
+                  <Link href={`/academy/${createSlug(course.title)}/${createSlug(modules[0]?.lessons?.[0]?.title || 'primera-leccion')}`}>
                     <Button className="w-full bg-purple-600 hover:bg-purple-700 text-white" size="lg">
                       <PlayCircle className="h-5 w-5 mr-2" />
                       {Number(progressPercentage) > 0 ? 'Continuar Curso' : 'Comenzar Curso'}
