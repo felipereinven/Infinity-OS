@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, Link } from 'wouter';
 import { AcademyLayout } from '@/components/Academy/AcademyLayout';
@@ -27,6 +27,11 @@ export default function CourseDetail() {
   // Check if parameter is a slug or ID
   const courseParam = params.id || params.courseSlug;
   const isSlug = isNaN(parseInt(courseParam!));
+
+  // Scroll to top when component loads or courseParam changes
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [courseParam]);
 
   const { data: course, isLoading: courseLoading } = useQuery({
     queryKey: isSlug ? ['/api/academy/course', courseParam] : ['/api/academy/courses', parseInt(courseParam!)],
