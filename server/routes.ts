@@ -1111,6 +1111,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/academy/lesson-progress/:lessonId", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      
+      const lessonId = parseInt(req.params.lessonId);
+      const progress = await storage.getUserLessonProgress(req.session.userId, lessonId);
+      
+      if (!progress) {
+        return res.status(404).json({ message: "No progress found for this lesson" });
+      }
+      
+      res.json(progress);
+    } catch (error) {
+      console.error("Error fetching lesson progress:", error);
+      res.status(500).json({ message: "Failed to fetch lesson progress" });
+    }
+  });
+
   app.post("/api/academy/lesson-progress/:lessonId", async (req, res) => {
     try {
       if (!req.session.userId) {

@@ -66,6 +66,28 @@ export default function LessonPlayer() {
     enabled: !!course?.id
   });
 
+  // Fetch lesson-specific progress
+  const { data: lessonProgress } = useQuery({
+    queryKey: ['/api/academy/lesson-progress', lesson?.id],
+    queryFn: async () => {
+      if (!lesson?.id) return null;
+      const response = await fetch(`/api/academy/lesson-progress/${lesson.id}`);
+      if (response.status === 404) return null; // No progress yet
+      if (!response.ok) throw new Error('Failed to fetch lesson progress');
+      return response.json();
+    },
+    enabled: !!lesson?.id
+  });
+
+  // Sync isCompleted state with server data
+  useEffect(() => {
+    if (lessonProgress) {
+      setIsCompleted(lessonProgress.isCompleted || false);
+    } else {
+      setIsCompleted(false);
+    }
+  }, [lessonProgress]);
+
   const markCompleteMutation = useMutation({
     mutationFn: async () => {
       const response = await fetch(`/api/academy/lesson-progress/${lesson?.id}`, {
@@ -85,6 +107,7 @@ export default function LessonPlayer() {
     onSuccess: () => {
       setIsCompleted(true);
       queryClient.invalidateQueries({ queryKey: ['/api/academy/progress', course?.id] });
+      queryClient.invalidateQueries({ queryKey: ['/api/academy/lesson-progress', lesson?.id] });
       toast({
         title: "¡Lección completada!",
         description: "Tu progreso ha sido guardado",
