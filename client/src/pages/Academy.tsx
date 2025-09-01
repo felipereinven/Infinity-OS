@@ -19,6 +19,16 @@ export default function Academy() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
 
+  // Fetch current user data
+  const { data: user } = useQuery({
+    queryKey: ['/api/user/current'],
+    queryFn: async () => {
+      const response = await fetch('/api/user/current');
+      if (!response.ok) throw new Error('Failed to fetch user');
+      return response.json();
+    }
+  });
+
   const { data: courses = [], isLoading } = useQuery({
     queryKey: ['/api/academy/courses'],
     queryFn: async () => {
@@ -83,6 +93,17 @@ export default function Academy() {
           <div className="relative px-8 py-12 lg:py-16">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
               <div>
+                {user && (
+                  <div className="flex items-center gap-4 mb-4">
+                    <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm">
+                      <User className="h-6 w-6 text-white" />
+                    </div>
+                    <div>
+                      <p className="text-purple-100 text-sm">¡Bienvenido de vuelta!</p>
+                      <p className="text-white font-semibold text-lg">{user.username}</p>
+                    </div>
+                  </div>
+                )}
                 <h1 className="text-3xl lg:text-5xl font-bold text-white mb-4">
                   Impulsa tu 
                   <span className="block bg-gradient-to-r from-amber-300 to-orange-400 bg-clip-text text-transparent">
@@ -98,10 +119,12 @@ export default function Academy() {
                     <Play className="h-5 w-5 mr-2" />
                     Explorar Cursos
                   </Button>
-                  <Button size="lg" variant="outline" className="border-white/80 text-white hover:bg-white hover:text-purple-600 transition-all duration-200 shadow-lg">
-                    <Award className="h-5 w-5 mr-2" />
-                    Mis Certificaciones
-                  </Button>
+                  <Link href="/academy/achievements">
+                    <Button size="lg" variant="outline" className="border-white text-white hover:bg-white/10 hover:border-white transition-all duration-200 shadow-lg backdrop-blur-sm">
+                      <Award className="h-5 w-5 mr-2" />
+                      Mis Certificaciones
+                    </Button>
+                  </Link>
                 </div>
               </div>
               
@@ -113,19 +136,24 @@ export default function Academy() {
                         <div className="w-8 h-8 bg-amber-400 rounded-lg flex items-center justify-center">
                           <GraduationCap className="h-4 w-4 text-amber-900" />
                         </div>
-                        <span className="text-white font-medium">50+ Cursos</span>
+                        <span className="text-white font-medium">Mis Cursos</span>
                       </div>
-                      <p className="text-purple-100 text-sm">Contenido especializado</p>
+                      <p className="text-purple-100 text-sm">{myEnrollments.length} inscritos</p>
                     </div>
                     
                     <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/20">
                       <div className="flex items-center gap-3 mb-2">
                         <div className="w-8 h-8 bg-green-400 rounded-lg flex items-center justify-center">
-                          <Users className="h-4 w-4 text-green-900" />
+                          <CheckCircle className="h-4 w-4 text-green-900" />
                         </div>
-                        <span className="text-white font-medium">1,200+ Estudiantes</span>
+                        <span className="text-white font-medium">Mi Progreso</span>
                       </div>
-                      <p className="text-purple-100 text-sm">Comunidad activa</p>
+                      <p className="text-purple-100 text-sm">
+                        {myEnrollments.length > 0 
+                          ? `${Math.round(myEnrollments.reduce((acc: any, e: any) => acc + Number(e.progress || 0), 0) / myEnrollments.length)}% promedio`
+                          : '0% completado'
+                        }
+                      </p>
                     </div>
                   </div>
                   
@@ -135,19 +163,23 @@ export default function Academy() {
                         <div className="w-8 h-8 bg-blue-400 rounded-lg flex items-center justify-center">
                           <Award className="h-4 w-4 text-blue-900" />
                         </div>
-                        <span className="text-white font-medium">Certificaciones</span>
+                        <span className="text-white font-medium">Certificados</span>
                       </div>
-                      <p className="text-purple-100 text-sm">Oficiales y reconocidas</p>
+                      <p className="text-purple-100 text-sm">
+                        {myEnrollments.filter((e: any) => Number(e.progress) >= 100).length} obtenidos
+                      </p>
                     </div>
                     
                     <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/20">
                       <div className="flex items-center gap-3 mb-2">
                         <div className="w-8 h-8 bg-purple-400 rounded-lg flex items-center justify-center">
-                          <Clock className="h-4 w-4 text-purple-900" />
+                          <Trophy className="h-4 w-4 text-purple-900" />
                         </div>
-                        <span className="text-white font-medium">24/7 Acceso</span>
+                        <span className="text-white font-medium">Mis Logros</span>
                       </div>
-                      <p className="text-purple-100 text-sm">Aprende a tu ritmo</p>
+                      <p className="text-purple-100 text-sm">
+                        {myEnrollments.filter((e: any) => Number(e.progress) > 0).length} desbloqueados
+                      </p>
                     </div>
                   </div>
                 </div>
