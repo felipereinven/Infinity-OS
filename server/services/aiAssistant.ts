@@ -32,6 +32,15 @@ class AIAssistant {
           }
           break;
           
+        case "team_analytics":
+          const teamStats = await storage.getSalesTeamStats(user.id);
+          if (teamStats.activeUsers > 0) {
+            context = `Equipo de ventas: ${teamStats.totalUsers} asesores en total, ${teamStats.activeUsers} con ventas activas. Mejor vendedor: ${teamStats.topSalesperson?.name || 'No determinado'} con ${teamStats.topSalesperson?.totalSales || 0} ventas y $${teamStats.topSalesperson?.totalRevenue || 0} en ingresos.`;
+          } else {
+            context = `Tienes ${teamStats.totalUsers} asesores registrados, pero ninguno ha registrado ventas aún.`;
+          }
+          break;
+          
         case "payment_reminders":
           const reminders = await storage.getUpcomingReminders(user.id);
           const paymentReminders = reminders.filter(r => r.type === "payment");
@@ -54,6 +63,13 @@ class AIAssistant {
           const travelReminders = await storage.getUpcomingReminders(user.id);
           const travels = travelReminders.filter(r => r.type === "travel" || r.type === "trip");
           context = `Próximos viajes: ${travels.map(r => `${r.title} - ${r.description || 'Sin descripción'}`).join(", ")}`;
+          break;
+          
+        case "reports":
+          const reports = await storage.getAdvancedReports(user.id);
+          const recentTrend = reports.monthlyTrends.slice(-3);
+          const topProduct = reports.topProducts[0];
+          context = `Reportes: Últimos 3 meses - ${recentTrend.map(m => `${m.month}: ${m.sales} ventas, $${m.revenue}`).join("; ")}. Producto más vendido: ${topProduct?.product || 'N/A'} (${topProduct?.sales || 0} ventas). ${reports.clientAnalytics.totalClients} clientes totales, ${reports.clientAnalytics.newThisMonth} nuevos este mes. Próximos eventos: ${reports.upcomingEvents.slice(0, 3).map(e => `${e.date}: ${e.event}`).join(", ")}.`;
           break;
           
         case "today_events":
@@ -138,13 +154,15 @@ class AIAssistant {
             }
             
             Tipos de consulta:
-            - sales_stats: estadísticas de ventas, facturación, ingresos
+            - sales_stats: estadísticas de ventas, facturación, ingresos, cuánto vendimos
             - client_info: información de clientes, cuántos clientes
             - payment_reminders: cobros pendientes, pagos por recibir
             - recent_sales: ventas recientes, últimas ventas
             - top_sales: ventas más grandes, mejores ventas
             - travel_reminders: viajes próximos, salidas, regresos
             - today_events: eventos de hoy, agenda del día
+            - team_analytics: asesores de venta, equipo, quién vende más, rendimiento del equipo
+            - reports: reportes, análisis, tendencias, productos más vendidos
             - general: saludos, consultas generales`
           },
           {

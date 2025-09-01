@@ -22,6 +22,20 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: number, user: Partial<InsertUser>): Promise<User>;
   
+  // Analytics
+  getSalesTeamStats(organizationUserId: number): Promise<{
+    totalUsers: number;
+    activeUsers: number;
+    topSalesperson: { name: string; totalSales: number; totalRevenue: number } | null;
+    salesByUser: Array<{ userId: number; name: string; totalSales: number; totalRevenue: number }>;
+  }>;
+  getAdvancedReports(userId: number): Promise<{
+    monthlyTrends: Array<{ month: string; sales: number; revenue: number }>;
+    topProducts: Array<{ product: string; sales: number; revenue: number }>;
+    clientAnalytics: { totalClients: number; newThisMonth: number; topClient: string | null };
+    upcomingEvents: Array<{ date: string; event: string; type: string }>;
+  }>;
+  
   // Clients
   getClients(userId: number, limit?: number): Promise<Client[]>;
   getClient(id: number, userId: number): Promise<Client | undefined>;
@@ -202,6 +216,166 @@ export class DatabaseStorage implements IStorage {
     return updatedUser;
   }
 
+  // Sales team analytics
+  async getSalesTeamStats(organizationUserId: number): Promise<{
+    totalUsers: number;
+    activeUsers: number;
+    topSalesperson: { name: string; totalSales: number; totalRevenue: number } | null;
+    salesByUser: Array<{ userId: number; name: string; totalSales: number; totalRevenue: number }>;
+  }> {
+    // Get all users in the organization (for now, just get all users since we don't have org hierarchy yet)
+    const allUsers = await db.select().from(users);
+    
+    // Get sales data for each user
+    const salesByUser = await Promise.all(
+      allUsers.map(async (user) => {
+        const userSales = await db
+          .select({
+            totalAmount: sales.totalAmount,
+          })
+          .from(sales)
+          .where(eq(sales.salesUserId, user.id));
+        
+        const totalSales = userSales.length;
+        const totalRevenue = userSales.reduce((sum, sale) => sum + Number(sale.totalAmount), 0);
+        
+        return {
+          userId: user.id,
+          name: `${user.firstName} ${user.lastName}`,
+          totalSales,
+          totalRevenue,
+        };
+      })
+    );
+    
+    // Filter out users with no sales
+    const activeSalesUsers = salesByUser.filter(user => user.totalSales > 0);
+    
+    // Find top salesperson
+    const topSalesperson = activeSalesUsers.length > 0 
+      ? activeSalesUsers.reduce((top, current) => 
+          current.totalRevenue > top.totalRevenue ? current : top
+        )
+      : null;
+    
+    return {
+      totalUsers: allUsers.length,
+      activeUsers: activeSalesUsers.length,
+      topSalesperson,
+      salesByUser: activeSalesUsers,
+    };
+  }
+
+  // Advanced reporting
+  async getAdvancedReports(userId: number): Promise<{
+    monthlyTrends: Array<{ month: string; sales: number; revenue: number }>;
+    topProducts: Array<{ product: string; sales: number; revenue: number }>;
+    clientAnalytics: { totalClients: number; newThisMonth: number; topClient: string | null };
+    upcomingEvents: Array<{ date: string; event: string; type: string }>;
+  }> {
+    const now = new Date();
+    const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 6, 1);
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    
+    // Monthly trends (last 6 months)
+    const monthlySales = await db
+      .select({
+        month: sales.saleDate,
+        totalAmount: sales.totalAmount,
+      })
+      .from(sales)
+      .where(and(
+        eq(sales.salesUserId, userId),
+        gte(sales.saleDate, sixMonthsAgo)
+      ));
+    
+    // Group by month
+    const monthlyTrends = [];
+    for (let i = 5; i >= 0; i--) {
+      const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const monthName = date.toLocaleDateString('es-ES', { year: 'numeric', month: 'long' });
+      const monthSales = monthlySales.filter(sale => {
+        if (!sale.month) return false;
+        const saleDate = new Date(sale.month);
+        return saleDate.getMonth() === date.getMonth() && saleDate.getFullYear() === date.getFullYear();
+      });
+      
+      monthlyTrends.push({
+        month: monthName,
+        sales: monthSales.length,
+        revenue: monthSales.reduce((sum, sale) => sum + Number(sale.totalAmount), 0),
+      });
+    }
+    
+    // Top products
+    const productSales = await db
+      .select({
+        productName: sales.productName,
+        totalAmount: sales.totalAmount,
+      })
+      .from(sales)
+      .where(eq(sales.salesUserId, userId));
+    
+    const productStats = productSales.reduce((acc, sale) => {
+      const product = sale.productName;
+      if (!acc[product]) {
+        acc[product] = { sales: 0, revenue: 0 };
+      }
+      acc[product].sales++;
+      acc[product].revenue += Number(sale.totalAmount);
+      return acc;
+    }, {} as Record<string, { sales: number; revenue: number }>);
+    
+    const topProducts = Object.entries(productStats)
+      .map(([product, stats]) => ({ product, ...stats }))
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 5);
+    
+    // Client analytics
+    const allClients = await db
+      .select()
+      .from(clients)
+      .where(eq(clients.assignedUserId, userId));
+    
+    const newClientsThisMonth = allClients.filter(client => {
+      if (!client.createdAt) return false;
+      return new Date(client.createdAt) >= monthStart;
+    });
+    
+    const topClient = allClients.length > 0 
+      ? `${allClients[0].firstName} ${allClients[0].lastName}`
+      : null;
+    
+    // Upcoming events (next 30 days)
+    const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const upcomingReminders = await db
+      .select()
+      .from(reminders)
+      .where(and(
+        eq(reminders.assignedUserId, userId),
+        eq(reminders.isCompleted, false),
+        lte(reminders.reminderDate, thirtyDaysFromNow)
+      ))
+      .orderBy(reminders.reminderDate);
+    
+    const upcomingEvents = upcomingReminders.map(reminder => ({
+      date: reminder.reminderDate.toLocaleDateString('es-ES'),
+      event: reminder.title,
+      type: reminder.type,
+    }));
+    
+    return {
+      monthlyTrends,
+      topProducts,
+      clientAnalytics: {
+        totalClients: allClients.length,
+        newThisMonth: newClientsThisMonth.length,
+        topClient,
+      },
+      upcomingEvents,
+    };
+  }
+
   // Clients
   async getClients(userId: number, limit = 50): Promise<Client[]> {
     return await db.select().from(clients)
@@ -253,12 +427,12 @@ export class DatabaseStorage implements IStorage {
   // Products
   async getProducts(userId: number): Promise<Product[]> {
     return await db.select().from(products)
-      .where(and(eq(products.isActive, true), eq(products.createdByUserId, userId)));
+      .where(eq(products.isActive, true));
   }
 
   async getProduct(id: number, userId: number): Promise<Product | undefined> {
     const [product] = await db.select().from(products)
-      .where(and(eq(products.id, id), eq(products.createdByUserId, userId)));
+      .where(eq(products.id, id));
     return product || undefined;
   }
 
@@ -271,7 +445,7 @@ export class DatabaseStorage implements IStorage {
     const [updatedProduct] = await db
       .update(products)
       .set(product)
-      .where(and(eq(products.id, id), eq(products.createdByUserId, userId)))
+      .where(eq(products.id, id))
       .returning();
     return updatedProduct;
   }
@@ -291,7 +465,6 @@ export class DatabaseStorage implements IStorage {
         travelDate: sales.travelDate,
         notes: sales.notes,
         salesUserId: sales.salesUserId,
-        assignedUserId: sales.assignedUserId,
         createdAt: sales.createdAt,
         updatedAt: sales.updatedAt,
         client: clients,
@@ -300,7 +473,7 @@ export class DatabaseStorage implements IStorage {
       .from(sales)
       .leftJoin(clients, eq(sales.clientId, clients.id))
       .leftJoin(products, eq(sales.productId, products.id))
-      .where(eq(sales.assignedUserId, userId))
+      .where(eq(sales.salesUserId, userId))
       .orderBy(desc(sales.createdAt))
       .limit(limit);
   }
@@ -327,7 +500,7 @@ export class DatabaseStorage implements IStorage {
       .from(sales)
       .leftJoin(clients, eq(sales.clientId, clients.id))
       .leftJoin(products, eq(sales.productId, products.id))
-      .where(and(eq(sales.id, id), eq(sales.assignedUserId, userId)));
+      .where(and(eq(sales.id, id), eq(sales.salesUserId, userId)));
 
     if (!sale) return undefined;
 
