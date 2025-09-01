@@ -755,7 +755,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Get current user info
-      const user = await storage.getUserById(req.session.userId);
+      const user = await storage.getUser(req.session.userId);
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }

@@ -19,59 +19,58 @@ class AIAssistant {
       switch (intent.type) {
         case "sales_stats":
           const stats = await storage.getSalesStats(user.id);
-          context = `Estadísticas actuales de ${user.firstName}: ${stats.activeClients} clientes activos, $${stats.monthlySales} en ventas mensuales, $${stats.pendingPayments} en pagos pendientes, ${stats.weeklyTrips} viajes esta semana.`;
+          context = `Estadísticas actuales de ${user.firstName}: ${stats.totalSales} ventas totales, $${stats.monthlySales} en ventas mensuales, $${stats.pendingPayments} en pagos pendientes, ${stats.weeklyTrips} viajes esta semana.`;
           break;
           
         case "client_info":
           if (intent.clientName) {
-            const clients = await storage.searchClients(intent.clientName);
+            const clients = await storage.searchClients(intent.clientName, user.id);
             context = `Clientes encontrados para "${intent.clientName}": ${clients.map(c => `${c.firstName} ${c.lastName} (${c.email})`).join(", ")}`;
           } else {
-            const allClients = await storage.getClients();
+            const allClients = await storage.getClients(user.id);
             context = `Tienes ${allClients.length} clientes en total.`;
           }
           break;
           
         case "payment_reminders":
-          const reminders = await storage.getUpcomingReminders();
+          const reminders = await storage.getUpcomingReminders(user.id);
           const paymentReminders = reminders.filter(r => r.type === "payment");
-          context = `Recordatorios de pago: ${paymentReminders.map(r => `${r.title} - ${r.description}`).join(", ")}`;
+          context = `Recordatorios de pago: ${paymentReminders.map(r => `${r.title} - ${r.description || 'Sin descripción'}`).join(", ")}`;
           break;
           
         case "recent_sales":
-          const recentSales = await storage.getSales(10);
-          const userSales = recentSales.filter(s => s.userId === user.id);
-          context = `Ventas recientes: ${userSales.map(s => `${s.clientName} - ${s.productName} ($${s.totalAmount})`).join(", ")}`;
+          const recentSales = await storage.getSales(user.id, 10);
+          context = `Ventas recientes: ${recentSales.map(s => `Cliente ID ${s.clientId} - ${s.productName} ($${s.totalAmount})`).join(", ")}`;
           break;
           
         case "top_sales":
-          const allSales = await storage.getSales(100);
-          const sortedSales = allSales.filter(s => s.userId === user.id).sort((a, b) => parseFloat(b.totalAmount) - parseFloat(a.totalAmount));
+          const allSales = await storage.getSales(user.id, 100);
+          const sortedSales = allSales.sort((a, b) => parseFloat(b.totalAmount) - parseFloat(a.totalAmount));
           const topSales = sortedSales.slice(0, 5);
-          context = `Ventas más grandes: ${topSales.map(s => `${s.clientName} - ${s.productName} ($${s.totalAmount})`).join(", ")}`;
+          context = `Ventas más grandes: ${topSales.map(s => `Cliente ID ${s.clientId} - ${s.productName} ($${s.totalAmount})`).join(", ")}`;
           break;
           
         case "travel_reminders":
-          const travelReminders = await storage.getUpcomingReminders();
+          const travelReminders = await storage.getUpcomingReminders(user.id);
           const travels = travelReminders.filter(r => r.type === "travel" || r.type === "trip");
-          context = `Próximos viajes: ${travels.map(r => `${r.title} - ${r.description}`).join(", ")}`;
+          context = `Próximos viajes: ${travels.map(r => `${r.title} - ${r.description || 'Sin descripción'}`).join(", ")}`;
           break;
           
         case "today_events":
           const today = new Date();
-          const todayReminders = await storage.getUpcomingReminders();
+          const todayReminders = await storage.getUpcomingReminders(user.id);
           const todayEvents = todayReminders.filter(r => {
-            const eventDate = new Date(r.dueDate);
+            const eventDate = new Date(r.reminderDate);
             return eventDate.toDateString() === today.toDateString();
           });
-          context = `Eventos de hoy: ${todayEvents.map(r => `${r.title} - ${r.description}`).join(", ")}`;
+          context = `Eventos de hoy: ${todayEvents.map(r => `${r.title} - ${r.description || 'Sin descripción'}`).join(", ")}`;
           break;
           
         case "general":
         default:
           if (isFirstMessage) {
             const stats = await storage.getSalesStats(user.id);
-            context = `Usuario actual: ${user.firstName} ${user.lastName} (${user.organizationName || 'Agencia de Viajes'}). Estadísticas: ${stats.activeClients} clientes activos, $${stats.monthlySales} en ventas mensuales.`;
+            context = `Usuario actual: ${user.firstName} ${user.lastName} (${user.organizationName || 'Agencia de Viajes'}). Estadísticas: ${stats.totalSales} ventas totales, $${stats.monthlySales} en ventas mensuales.`;
           }
           break;
       }
