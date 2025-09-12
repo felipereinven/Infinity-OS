@@ -66,6 +66,11 @@ export interface IStorage {
   updateChatIntegration(id: number, integration: Partial<InsertChatIntegration>): Promise<ChatIntegration>;
   deleteChatIntegration(id: number): Promise<void>;
   
+  // WhatsApp specific functions
+  getChatIntegrationByPhoneNumberId(phoneNumberId: string): Promise<ChatIntegration | undefined>;
+  getWhatsAppIntegrations(agencyUserId: number): Promise<ChatIntegration[]>;
+  validateWhatsAppIntegration(integrationId: number): Promise<boolean>;
+  
   // Conversations
   getConversations(userId: number, status?: string): Promise<(Conversation & { platform: ChatPlatform; lead?: Lead; client?: Client })[]>;
   getConversation(id: number, userId: number): Promise<(Conversation & { platform: ChatPlatform; messages: Message[] }) | undefined>;
@@ -1648,6 +1653,49 @@ export class DatabaseStorage implements IStorage {
       .where(eq(chatIntegrations.id, id));
   }
 
+  // WhatsApp specific functions
+  async getChatIntegrationByPhoneNumberId(phoneNumberId: string): Promise<ChatIntegration | undefined> {
+    const [integration] = await db.select()
+      .from(chatIntegrations)
+      .where(eq(chatIntegrations.phoneNumberId, phoneNumberId));
+    return integration || undefined;
+  }
+
+  async getWhatsAppIntegrations(agencyUserId: number): Promise<ChatIntegration[]> {
+    // Find WhatsApp platform ID first
+    const [whatsappPlatform] = await db.select({ id: chatPlatforms.id })
+      .from(chatPlatforms)
+      .where(eq(chatPlatforms.name, 'whatsapp'));
+    
+    if (!whatsappPlatform) return [];
+    
+    return db.select().from(chatIntegrations)
+      .where(and(
+        eq(chatIntegrations.agencyUserId, agencyUserId),
+        eq(chatIntegrations.platformId, whatsappPlatform.id)
+      ))
+      .orderBy(desc(chatIntegrations.createdAt));
+  }
+
+  async validateWhatsAppIntegration(integrationId: number): Promise<boolean> {
+    const [integration] = await db.select({
+      phoneNumberId: chatIntegrations.phoneNumberId,
+      appId: chatIntegrations.appId,
+      appSecret: chatIntegrations.appSecret,
+      accessToken: chatIntegrations.accessToken
+    })
+    .from(chatIntegrations)
+    .where(eq(chatIntegrations.id, integrationId));
+    
+    if (!integration) return false;
+    
+    // Validate required WhatsApp fields are present
+    return !!(integration.phoneNumberId && 
+             integration.appId && 
+             integration.appSecret && 
+             integration.accessToken);
+  }
+
   // ====================================
   // CONVERSATIONS & MESSAGES
   // ====================================
@@ -1729,19 +1777,44 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createMessage(message: InsertMessage): Promise<Message> {
-    const [created] = await db.insert(messages).values(message).returning();
+    try {
+      const [created] = await db.insert(messages).values(message).returning();
 
-    // Update conversation last message info
-    await db.update(conversations)
-      .set({
-        lastMessageAt: new Date(),
-        lastMessagePreview: message.content?.substring(0, 100),
-        unreadCount: sql`${conversations.unreadCount} + 1`,
-        updatedAt: new Date()
-      })
-      .where(eq(conversations.id, message.conversationId));
+      // Update conversation last message info only for new messages
+      await db.update(conversations)
+        .set({
+          lastMessageAt: new Date(),
+          lastMessagePreview: message.content?.substring(0, 100),
+          unreadCount: sql`${conversations.unreadCount} + 1`,
+          updatedAt: new Date()
+        })
+        .where(eq(conversations.id, message.conversationId));
 
-    return created;
+      return created;
+    } catch (error: any) {
+      // Handle WhatsApp message deduplication (critical for webhook retries)
+      if (error?.code === '23505' && error?.detail?.includes('messages_integration_wa_message_unique_idx')) {
+        console.log('Duplicate WhatsApp message ignored (webhook retry)', {
+          integrationId: message.integrationId,
+          waMessageId: message.waMessageId
+        });
+        
+        // Return existing message instead of throwing error
+        const existingMessage = await db.select().from(messages)
+          .where(and(
+            eq(messages.integrationId, message.integrationId!),
+            eq(messages.waMessageId, message.waMessageId!)
+          ))
+          .limit(1);
+          
+        if (existingMessage[0]) {
+          return existingMessage[0];
+        }
+      }
+      
+      // Re-throw other errors
+      throw error;
+    }
   }
 
   async markMessageAsRead(id: number): Promise<void> {
