@@ -204,37 +204,82 @@ class WhatsAppWebService {
       }
 
       try {
-        // Create WPPConnect client using the correct API signature (single options object)
+        // Create WPPConnect client using ASYNC pattern (don't await create)
         console.log(`Creating WPPConnect session with autoClose disabled for integration ${integrationId}`);
         
-        const client = await wppconnect.create({
+        // Create a promise that resolves when QR is ready
+        let qrResolve: (qr: string) => void;
+        let qrReject: (error: Error) => void;
+        const qrReadyPromise = new Promise<string>((resolve, reject) => {
+          qrResolve = resolve;
+          qrReject = reject;
+        });
+
+        // Simplified, stable browser configuration
+        const stableBrowserArgs = [
+          '--no-sandbox',
+          '--disable-setuid-sandbox', 
+          '--disable-dev-shm-usage'
+        ];
+
+        const stablePuppeteerOptions: any = {
+          args: stableBrowserArgs,
+          headless: true,
+          ignoreHTTPSErrors: true,
+          timeout: 300000, // 5 minutes
+          dumpio: false
+        };
+
+        // Use found Chrome executable if available
+        if (chromeExecutablePath) {
+          stablePuppeteerOptions.executablePath = chromeExecutablePath;
+          console.log(`Using Chrome executable: ${chromeExecutablePath}`);
+        }
+
+        // Start WPPConnect creation asynchronously (don't await)
+        const creationPromise = wppconnect.create({
           // Session configuration
           session: sessionName,
           
-          // Callback functions
+          // Callback functions - QR callback resolves our promise
           catchQR: (base64Qr, asciiQR, attempts) => {
             console.log(`QR Code received for session ${sessionName}, attempt ${attempts}`);
             this.handleQRCode(integrationId, base64Qr, attempts);
+            
+            // Resolve immediately on first QR code
+            const currentSession = this.sessions.get(integrationId);
+            if (currentSession?.qrCode && qrResolve) {
+              console.log(`🎯 Resolving QR promise immediately for integration ${integrationId}`);
+              qrResolve(currentSession.qrCode);
+              qrResolve = null as any; // Prevent multiple calls
+            }
           },
           statusFind: (statusSession, session) => {
             console.log(`Status update for session ${session}: ${statusSession}`);
             this.handleStatusUpdate(integrationId, statusSession);
+            
+            // Also resolve if session becomes ready without QR
+            if (statusSession === 'ready' && qrResolve) {
+              console.log(`🎯 Session ready without QR for integration ${integrationId}`);
+              qrResolve('SESSION_READY');
+              qrResolve = null as any;
+            }
           },
           onLoadingScreen: (percent, message) => {
             console.log(`Loading screen: ${percent}% - ${message}`);
           },
           
-          // Browser and session configuration
+          // Browser and session configuration (simplified)
           headless: true,
           devtools: false,
           useChrome: true,
           debug: false,
           logQR: false,
           browserWS: '',
-          browserArgs,
-          puppeteerOptions,
+          browserArgs: stableBrowserArgs,
+          puppeteerOptions: stablePuppeteerOptions,
           
-          // CRITICAL: Disable auto-close completely to prevent 60s timeout
+          // CRITICAL: Async pattern settings
           autoClose: 0, // 0 = disabled, prevents automatic session closure
           waitForLogin: false, // Don't wait for login, return QR immediately
           createPathFileToken: false, // Don't create token files
@@ -244,59 +289,42 @@ class WhatsAppWebService {
           waitForPageLoad: 60000, // Wait up to 60s for page load
           timeout: 300000, // Overall timeout 5 minutes
           disableWelcome: true // Skip welcome screen
+        })
+        .then(client => {
+          console.log(`✅ WPPConnect session created successfully with autoClose DISABLED for integration ${integrationId}`);
+          
+          // Update session with client when available
+          sessionState.client = client;
+          sessionState.status = sessionState.status || 'qr_ready';
+          
+          // Set up message handlers
+          this.setupMessageHandlers(client, integrationId, agencyUserId);
+        })
+        .catch(error => {
+          console.error(`❌ WPPConnect session creation failed for integration ${integrationId}:`, error);
+          if (qrReject) {
+            qrReject(new Error(`Browser initialization failed: ${error.message}`));
+          }
         });
-        
-        console.log(`✅ WPPConnect session created successfully with autoClose DISABLED for integration ${integrationId}`);
 
-        // Update session with client
-        sessionState.client = client;
-        sessionState.status = 'qr_ready';
-
-        // Set up message handlers
-        this.setupMessageHandlers(client, integrationId, agencyUserId);
-
-        // Wait for QR code or connection with extended timeout
-        let qrCodeGenerated = false;
-        let attempts = 0;
-        const maxAttempts = 180; // 3 minutes timeout (increased from 30 seconds)
-
-        console.log(`Waiting for QR code generation for integration ${integrationId}...`);
-        
-        while (!qrCodeGenerated && attempts < maxAttempts) {
-          await new Promise(resolve => setTimeout(resolve, 1000));
-          attempts++;
-          
-          // Log progress every 15 seconds
-          if (attempts % 15 === 0) {
-            console.log(`Still waiting for QR code... ${attempts}/${maxAttempts} seconds`);
+        // Set up timeout for QR generation (90 seconds)
+        const qrTimeout = setTimeout(() => {
+          if (qrReject) {
+            console.log(`⏰ QR generation timeout for integration ${integrationId}`);
+            qrReject(new Error('QR Code generation timeout after 90 seconds. Please try again.'));
           }
-          
-          const currentSession = this.sessions.get(integrationId);
-          if (currentSession?.qrCode) {
-            qrCodeGenerated = true;
-            console.log(`QR code generated successfully after ${attempts} seconds`);
-            return currentSession.qrCode;
-          }
+        }, 90000);
 
-          if (currentSession?.status === 'ready') {
-            console.log('Session connected without QR (existing session)');
-            return 'SESSION_READY';
-          }
-
-          // Check if client is still alive
-          if (!currentSession?.client) {
-            console.log('Client disconnected during QR generation');
-            throw new Error('Browser session disconnected unexpectedly');
-          }
+        // Wait for QR code or timeout
+        try {
+          const qrCode = await qrReadyPromise;
+          clearTimeout(qrTimeout);
+          console.log(`🎯 QR code ready for integration ${integrationId}, returning to frontend`);
+          return qrCode;
+        } catch (error) {
+          clearTimeout(qrTimeout);
+          throw error;
         }
-
-        if (!qrCodeGenerated) {
-          console.log(`QR Code generation timeout after ${attempts} seconds`);
-          throw new Error('QR Code generation timeout. The session may have been closed automatically. Please try again.');
-        }
-
-        const currentSession = this.sessions.get(integrationId);
-        return currentSession?.qrCode || '';
 
       } catch (browserError: any) {
         console.error('Browser initialization failed, attempting fallback:', browserError);
