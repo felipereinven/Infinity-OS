@@ -236,7 +236,7 @@ class WhatsAppWebService {
           
           // CRITICAL: Disable auto-close completely to prevent 60s timeout
           autoClose: 0, // 0 = disabled, prevents automatic session closure
-          waitForLogin: true, // Wait for login instead of auto-closing
+          waitForLogin: false, // Don't wait for login, return QR immediately
           createPathFileToken: false, // Don't create token files
           updatesLog: false, // Disable update logs
           
