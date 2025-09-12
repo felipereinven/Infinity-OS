@@ -1830,6 +1830,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // WHATSAPP CLOUD API ROUTES
   // ====================================
 
+  // WhatsApp Web Service
+  const { whatsappWebService } = await import("./services/whatsappWebService");
+
   // CRITICAL: WhatsApp webhook signature verification for security compliance
   function verifyWhatsAppSignature(payload: string, signature: string, appSecret: string): boolean {
     if (!signature || !signature.startsWith('sha256=')) {
@@ -2372,6 +2375,168 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     } catch (error) {
       console.error("Error testing WhatsApp integration:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // ====================================
+  // WHATSAPP WEB QR ROUTES
+  // ====================================
+
+  // Initialize WhatsApp Web session and generate QR code
+  app.post("/api/whatsapp-web/:integrationId/initialize", requireAuth, async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      
+      // Verify user owns this integration
+      const integrations = await storage.getChatIntegrations(req.user!.id);
+      const integration = integrations.find(i => i.id === integrationId && i.connectionType === 'web_qr');
+      
+      if (!integration) {
+        return res.status(404).json({ 
+          message: "WhatsApp Web integration not found or access denied" 
+        });
+      }
+
+      try {
+        const qrCodeUrl = await whatsappWebService.initializeSession(integrationId, req.user!.id);
+        res.json({ qrCode: qrCodeUrl, status: 'qr_ready' });
+      } catch (error: any) {
+        res.status(400).json({ 
+          message: error.message || "Failed to initialize WhatsApp Web session" 
+        });
+      }
+    } catch (error) {
+      console.error("Error initializing WhatsApp Web session:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Get WhatsApp Web session status
+  app.get("/api/whatsapp-web/:integrationId/status", requireAuth, async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      
+      // Verify user owns this integration
+      const integrations = await storage.getChatIntegrations(req.user!.id);
+      const integration = integrations.find(i => i.id === integrationId && i.connectionType === 'web_qr');
+      
+      if (!integration) {
+        return res.status(404).json({ 
+          message: "WhatsApp Web integration not found or access denied" 
+        });
+      }
+
+      const sessionStatus = whatsappWebService.getSessionStatus(integrationId);
+      if (!sessionStatus) {
+        return res.json({ status: 'not_initialized' });
+      }
+
+      res.json(sessionStatus);
+    } catch (error) {
+      console.error("Error getting WhatsApp Web session status:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Send message via WhatsApp Web
+  app.post("/api/whatsapp-web/:integrationId/send", requireAuth, async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      const { to, message } = req.body;
+      
+      // Validate input
+      if (!to || !message || !integrationId) {
+        return res.status(400).json({ 
+          message: "Missing required fields: to, message, integrationId" 
+        });
+      }
+      
+      // Validate phone number format
+      if (!to.match(/^\d{1,15}$/)) {
+        return res.status(400).json({ 
+          message: "Invalid phone number format. Use digits only (E.164 format without +)" 
+        });
+      }
+
+      // Verify user owns this integration
+      const integrations = await storage.getChatIntegrations(req.user!.id);
+      const integration = integrations.find(i => i.id === integrationId && i.connectionType === 'web_qr');
+      
+      if (!integration) {
+        return res.status(404).json({ 
+          message: "WhatsApp Web integration not found or access denied" 
+        });
+      }
+
+      try {
+        await whatsappWebService.sendMessage(integrationId, to, message);
+        res.json({ success: true, message: "Message sent successfully" });
+      } catch (error: any) {
+        res.status(400).json({ 
+          message: error.message || "Failed to send message" 
+        });
+      }
+    } catch (error) {
+      console.error("Error sending WhatsApp Web message:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Disconnect WhatsApp Web session
+  app.post("/api/whatsapp-web/:integrationId/disconnect", requireAuth, async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      
+      // Verify user owns this integration
+      const integrations = await storage.getChatIntegrations(req.user!.id);
+      const integration = integrations.find(i => i.id === integrationId && i.connectionType === 'web_qr');
+      
+      if (!integration) {
+        return res.status(404).json({ 
+          message: "WhatsApp Web integration not found or access denied" 
+        });
+      }
+
+      await whatsappWebService.disconnectSession(integrationId);
+      
+      // Update integration status
+      await storage.updateChatIntegration(integrationId, {
+        isActive: false,
+        syncStatus: 'disconnected'
+      });
+
+      res.json({ success: true, message: "WhatsApp Web session disconnected" });
+    } catch (error) {
+      console.error("Error disconnecting WhatsApp Web session:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Create WhatsApp Web integration (simpler than Cloud API)
+  app.post("/api/whatsapp-web/integrations", requireAuth, async (req, res) => {
+    try {
+      // Find WhatsApp platform ID
+      const platforms = await storage.getChatPlatforms();
+      const whatsappPlatform = platforms.find(p => p.name === 'whatsapp');
+      
+      if (!whatsappPlatform) {
+        return res.status(400).json({ message: "WhatsApp platform not found" });
+      }
+
+      const integrationData = {
+        agencyUserId: req.user!.id,
+        platformId: whatsappPlatform.id,
+        connectionType: 'web_qr' as const,
+        phoneNumber: req.body.phoneNumber || '', // This will be populated after QR scan
+        syncStatus: "pending" as const,
+        isActive: true
+      };
+
+      const integration = await storage.createChatIntegration(integrationData);
+      res.status(201).json(integration);
+    } catch (error) {
+      console.error("Error creating WhatsApp Web integration:", error);
       res.status(500).json({ message: "Internal server error" });
     }
   });

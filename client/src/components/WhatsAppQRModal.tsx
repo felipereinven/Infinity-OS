@@ -1,0 +1,287 @@
+import { useState, useEffect } from 'react';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Loader2, CheckCircle2, AlertCircle, QrCode, Smartphone } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { apiRequest, queryClient } from '@/lib/queryClient';
+
+interface WhatsAppQRModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+}
+
+export default function WhatsAppQRModal({ isOpen, onClose, onSuccess }: WhatsAppQRModalProps) {
+  const { toast } = useToast();
+  const [step, setStep] = useState<'creating' | 'qr_display' | 'scanning' | 'connected' | 'error'>('creating');
+  const [qrCode, setQrCode] = useState<string>('');
+  const [integrationId, setIntegrationId] = useState<number | null>(null);
+  const [statusMessage, setStatusMessage] = useState('');
+  const [pollingInterval, setPollingInterval] = useState<NodeJS.Timeout | null>(null);
+
+  // Clean up on unmount
+  useEffect(() => {
+    return () => {
+      if (pollingInterval) {
+        clearInterval(pollingInterval);
+      }
+    };
+  }, [pollingInterval]);
+
+  // Reset state when modal opens
+  useEffect(() => {
+    if (isOpen) {
+      setStep('creating');
+      setQrCode('');
+      setIntegrationId(null);
+      setStatusMessage('');
+      if (pollingInterval) {
+        clearInterval(pollingInterval);
+        setPollingInterval(null);
+      }
+      initializeWhatsAppWeb();
+    }
+  }, [isOpen]);
+
+  const initializeWhatsAppWeb = async () => {
+    try {
+      setStep('creating');
+      setStatusMessage('Creando integración WhatsApp Web...');
+
+      // Create WhatsApp Web integration
+      const response1 = await fetch('/api/whatsapp-web/integrations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      const integration = await response1.json();
+
+      setIntegrationId(integration.id);
+      setStatusMessage('Generando código QR...');
+
+      // Initialize session and get QR code
+      const response2 = await fetch(`/api/whatsapp-web/${integration.id}/initialize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      const qrResponse = await response2.json();
+
+      setQrCode(qrResponse.qrCode);
+      setStep('qr_display');
+      setStatusMessage('Escanea el código QR con tu WhatsApp');
+
+      // Start polling for connection status
+      startStatusPolling(integration.id);
+
+    } catch (error: any) {
+      console.error('Error initializing WhatsApp Web:', error);
+      setStep('error');
+      setStatusMessage(error.message || 'Error al inicializar WhatsApp Web');
+      toast({
+        title: 'Error',
+        description: 'No se pudo generar el código QR',
+        variant: 'destructive'
+      });
+    }
+  };
+
+  const startStatusPolling = (id: number) => {
+    const interval = setInterval(async () => {
+      try {
+        const response = await fetch(`/api/whatsapp-web/${id}/status`);
+        const status = await response.json();
+
+        switch (status.status) {
+          case 'authenticating':
+            setStep('scanning');
+            setStatusMessage('Autenticando... Por favor espera');
+            break;
+          case 'ready':
+            setStep('connected');
+            setStatusMessage('¡Conectado exitosamente!');
+            clearInterval(interval);
+            setPollingInterval(null);
+            
+            // Update integration cache
+            queryClient.invalidateQueries({ queryKey: ['/api/crm/chat-integrations'] });
+            
+            setTimeout(() => {
+              onSuccess();
+              onClose();
+            }, 2000);
+            break;
+          case 'disconnected':
+            setStep('error');
+            setStatusMessage('Conexión fallida. Por favor intenta de nuevo.');
+            clearInterval(interval);
+            setPollingInterval(null);
+            break;
+        }
+      } catch (error) {
+        console.error('Error polling status:', error);
+      }
+    }, 2000);
+
+    setPollingInterval(interval);
+  };
+
+  const handleClose = () => {
+    if (pollingInterval) {
+      clearInterval(pollingInterval);
+      setPollingInterval(null);
+    }
+    
+    // If we created an integration but didn't connect, clean it up
+    if (integrationId && step !== 'connected') {
+      fetch(`/api/whatsapp-web/${integrationId}/disconnect`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      }).catch(console.error);
+    }
+    
+    onClose();
+  };
+
+  const getStepIcon = () => {
+    switch (step) {
+      case 'creating':
+        return <Loader2 className="h-8 w-8 animate-spin text-blue-500" />;
+      case 'qr_display':
+        return <QrCode className="h-8 w-8 text-blue-500" />;
+      case 'scanning':
+        return <Smartphone className="h-8 w-8 text-yellow-500" />;
+      case 'connected':
+        return <CheckCircle2 className="h-8 w-8 text-green-500" />;
+      case 'error':
+        return <AlertCircle className="h-8 w-8 text-red-500" />;
+      default:
+        return <Loader2 className="h-8 w-8 animate-spin text-blue-500" />;
+    }
+  };
+
+  const getStepBadge = () => {
+    switch (step) {
+      case 'creating':
+        return <Badge variant="secondary" className="bg-blue-100 text-blue-800">Preparando</Badge>;
+      case 'qr_display':
+        return <Badge variant="secondary" className="bg-blue-100 text-blue-800">Escanear QR</Badge>;
+      case 'scanning':
+        return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">Conectando</Badge>;
+      case 'connected':
+        return <Badge variant="secondary" className="bg-green-100 text-green-800">Conectado</Badge>;
+      case 'error':
+        return <Badge variant="destructive">Error</Badge>;
+      default:
+        return <Badge variant="secondary">Preparando</Badge>;
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={handleClose}>
+      <DialogContent className="sm:max-w-md" data-testid="modal-whatsapp-qr">
+        <DialogHeader>
+          <DialogTitle className="flex items-center space-x-2">
+            <span>Conectar WhatsApp Web</span>
+            {getStepBadge()}
+          </DialogTitle>
+          <DialogDescription>
+            Conecta tu WhatsApp escaneando un código QR, igual que WhatsApp Web
+          </DialogDescription>
+        </DialogHeader>
+        
+        <div className="space-y-6">
+          {/* Status display */}
+          <div className="flex flex-col items-center space-y-4">
+            {getStepIcon()}
+            <p className="text-center text-sm text-gray-600 dark:text-gray-400">
+              {statusMessage}
+            </p>
+          </div>
+
+          {/* QR Code display */}
+          {step === 'qr_display' && qrCode && (
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex flex-col items-center space-y-4">
+                  <div className="bg-white p-4 rounded-lg">
+                    <img
+                      src={qrCode}
+                      alt="WhatsApp QR Code"
+                      className="w-48 h-48"
+                      data-testid="img-qr-code"
+                    />
+                  </div>
+                  <div className="text-center space-y-2">
+                    <p className="font-medium">Cómo conectar:</p>
+                    <ol className="text-sm text-gray-600 dark:text-gray-400 space-y-1 text-left">
+                      <li>1. Abre WhatsApp en tu teléfono</li>
+                      <li>2. Ve a Configuración → Dispositivos vinculados</li>
+                      <li>3. Toca "Vincular un dispositivo"</li>
+                      <li>4. Escanea este código QR</li>
+                    </ol>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Success message */}
+          {step === 'connected' && (
+            <Card className="border-green-200 bg-green-50 dark:bg-green-900/20">
+              <CardContent className="p-6">
+                <div className="text-center space-y-2">
+                  <CheckCircle2 className="h-12 w-12 text-green-500 mx-auto" />
+                  <h3 className="font-medium text-green-800 dark:text-green-200">
+                    ¡WhatsApp conectado exitosamente!
+                  </h3>
+                  <p className="text-sm text-green-600 dark:text-green-300">
+                    Ahora puedes recibir y enviar mensajes desde el CRM
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Error message */}
+          {step === 'error' && (
+            <Card className="border-red-200 bg-red-50 dark:bg-red-900/20">
+              <CardContent className="p-6">
+                <div className="text-center space-y-2">
+                  <AlertCircle className="h-12 w-12 text-red-500 mx-auto" />
+                  <h3 className="font-medium text-red-800 dark:text-red-200">
+                    Error de conexión
+                  </h3>
+                  <p className="text-sm text-red-600 dark:text-red-300">
+                    {statusMessage}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Action buttons */}
+          <div className="flex justify-end space-x-3">
+            {step === 'error' && (
+              <Button
+                onClick={initializeWhatsAppWeb}
+                variant="outline"
+                data-testid="button-retry-qr"
+              >
+                Intentar de nuevo
+              </Button>
+            )}
+            <Button
+              onClick={handleClose}
+              variant={step === 'connected' ? 'default' : 'outline'}
+              data-testid="button-close-qr"
+            >
+              {step === 'connected' ? 'Finalizar' : 'Cancelar'}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

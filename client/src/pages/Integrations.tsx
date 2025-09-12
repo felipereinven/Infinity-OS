@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { queryClient } from '@/lib/queryClient';
+import WhatsAppQRModal from '@/components/WhatsAppQRModal';
 import { 
   MessageCircle, 
   Instagram, 
@@ -21,7 +22,9 @@ import {
   Smartphone,
   Link,
   Eye,
-  EyeOff
+  EyeOff,
+  QrCode,
+  CloudUpload
 } from 'lucide-react';
 
 interface ChatPlatform {
@@ -152,6 +155,7 @@ export default function Integrations() {
   const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
   const [expandedPlatform, setExpandedPlatform] = useState<number | null>(null);
   const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
+  const [showWhatsAppQRModal, setShowWhatsAppQRModal] = useState(false);
   const [whatsAppConnecting, setWhatsAppConnecting] = useState(false);
   const [whatsAppForm, setWhatsAppForm] = useState({
     appId: '',
@@ -232,12 +236,29 @@ export default function Integrations() {
         data: { isActive: false }
       });
     } else if (platform.id === 1) {
-      // WhatsApp QR Code flow
-      handleWhatsAppConnect();
+      // WhatsApp - Show dual options
+      setExpandedPlatform(platform.id);
     } else {
       // OAuth flow for social media
       handleOAuthConnect(platform);
     }
+  };
+
+  const handleWhatsAppCloudAPI = () => {
+    setShowWhatsAppModal(true);
+    // Reset form
+    setWhatsAppForm({
+      appId: '',
+      appSecret: '',
+      accessToken: '',
+      phoneNumberId: '',
+      phoneNumber: ''
+    });
+    setWhatsAppFormErrors({});
+  };
+
+  const handleWhatsAppWebQR = () => {
+    setShowWhatsAppQRModal(true);
   };
 
   const handleWhatsAppConnect = () => {
@@ -491,24 +512,71 @@ export default function Integrations() {
                           <p className="text-muted-foreground">
                             {platform.description}
                           </p>
-                          <Button 
-                            onClick={() => handleConnect(platform)}
-                            className="w-full"
-                            size="lg"
-                            disabled={createIntegrationMutation.isPending}
-                          >
-                            {createIntegrationMutation.isPending ? (
-                              <>
-                                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
-                                Conectando...
-                              </>
-                            ) : (
-                              <>
-                                <Link className="h-5 w-5 mr-2" />
-                                Conectar {platform.name}
-                              </>
-                            )}
-                          </Button>
+                          
+                          {platform.id === 1 ? (
+                            // WhatsApp dual connection options
+                            <div className="space-y-3">
+                              <h4 className="font-medium text-gray-900 dark:text-gray-100">
+                                Elige tu método de conexión:
+                              </h4>
+                              
+                              <div className="grid grid-cols-1 gap-3">
+                                {/* WhatsApp Web QR Option */}
+                                <Card className="p-4 border-2 hover:border-green-300 transition-colors cursor-pointer"
+                                      onClick={handleWhatsAppWebQR}
+                                      data-testid="card-whatsapp-qr">
+                                  <div className="flex items-center space-x-3">
+                                    <div className="bg-green-100 p-2 rounded-lg">
+                                      <QrCode className="h-6 w-6 text-green-600" />
+                                    </div>
+                                    <div className="text-left flex-1">
+                                      <h5 className="font-medium text-sm">WhatsApp Web (Recomendado)</h5>
+                                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                                        Escanea QR como WhatsApp Web - Simple y rápido
+                                      </p>
+                                    </div>
+                                  </div>
+                                </Card>
+                                
+                                {/* WhatsApp Cloud API Option */}
+                                <Card className="p-4 border-2 hover:border-blue-300 transition-colors cursor-pointer"
+                                      onClick={handleWhatsAppCloudAPI}
+                                      data-testid="card-whatsapp-cloud">
+                                  <div className="flex items-center space-x-3">
+                                    <div className="bg-blue-100 p-2 rounded-lg">
+                                      <CloudUpload className="h-6 w-6 text-blue-600" />
+                                    </div>
+                                    <div className="text-left flex-1">
+                                      <h5 className="font-medium text-sm">WhatsApp Cloud API</h5>
+                                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                                        Para usuarios avanzados con credenciales de Meta
+                                      </p>
+                                    </div>
+                                  </div>
+                                </Card>
+                              </div>
+                            </div>
+                          ) : (
+                            // Other platforms - existing flow
+                            <Button 
+                              onClick={() => handleConnect(platform)}
+                              className="w-full"
+                              size="lg"
+                              disabled={createIntegrationMutation.isPending}
+                            >
+                              {createIntegrationMutation.isPending ? (
+                                <>
+                                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
+                                  Conectando...
+                                </>
+                              ) : (
+                                <>
+                                  <Link className="h-5 w-5 mr-2" />
+                                  Conectar {platform.name}
+                                </>
+                              )}
+                            </Button>
+                          )}
                         </div>
                       ) : (
                         <div className="text-center space-y-4">
@@ -910,6 +978,18 @@ export default function Integrations() {
           </div>
         </CardContent>
       </Card>
+
+      {/* WhatsApp QR Modal */}
+      <WhatsAppQRModal
+        isOpen={showWhatsAppQRModal}
+        onClose={() => setShowWhatsAppQRModal(false)}
+        onSuccess={() => {
+          toast({
+            title: '¡WhatsApp conectado!',
+            description: 'Tu WhatsApp Web se ha conectado exitosamente',
+          });
+        }}
+      />
       </div>
     </div>
   );

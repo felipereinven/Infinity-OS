@@ -768,6 +768,12 @@ export const chatIntegrations = pgTable("chat_integrations", {
   verifyToken: text("verify_token"), // Webhook verification token
   tokenExpiresAt: timestamp("token_expires_at"), // When access token expires
   
+  // Connection method type
+  connectionType: text("connection_type").default("cloud_api"), // cloud_api, web_qr
+  
+  // WhatsApp Web specific fields
+  webSessionData: text("web_session_data"), // Serialized session data for WhatsApp Web
+  
   // Integration settings
   isActive: boolean("is_active").notNull().default(true),
   autoAssignTo: integer("auto_assign_to").references(() => users.id), // auto-assign chats to this user
