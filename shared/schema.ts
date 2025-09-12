@@ -945,13 +945,11 @@ export const insertChatIntegrationSchema = createInsertSchema(chatIntegrations).
     if (!data.appSecret) {
       return false;
     }
-    if (!data.verifyToken) {
-      return false;
-    }
+    // verifyToken is optional - can be auto-generated if not provided
   }
   return true;
 }, {
-  message: "WhatsApp integrations require phoneNumberId, appId, appSecret, and verifyToken",
+  message: "WhatsApp integrations require phoneNumberId, appId, and appSecret",
   path: ["platformId"],
 });
 

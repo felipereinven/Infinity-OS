@@ -57,13 +57,50 @@ const platforms: ChatPlatform[] = [
     name: 'WhatsApp',
     icon: MessageCircle,
     color: 'bg-green-500',
-    description: 'Conecta tu WhatsApp escaneando un código QR simple',
-    fields: [],
+    description: 'Conecta tu WhatsApp Business usando la API oficial de Meta',
+    fields: [
+      {
+        name: 'appId',
+        label: 'App ID',
+        type: 'text',
+        placeholder: 'Ej: 123456789012345',
+        required: true
+      },
+      {
+        name: 'appSecret',
+        label: 'App Secret',
+        type: 'password',
+        placeholder: 'Ej: abc123def456...',
+        required: true
+      },
+      {
+        name: 'accessToken',
+        label: 'Access Token',
+        type: 'password',
+        placeholder: 'Ej: EAABwzLix...ABC123',
+        required: true
+      },
+      {
+        name: 'phoneNumberId',
+        label: 'Phone Number ID',
+        type: 'text',
+        placeholder: 'Ej: 109876543210987',
+        required: true
+      },
+      {
+        name: 'phoneNumber',
+        label: 'Número de teléfono (con código país)',
+        type: 'text',
+        placeholder: 'Ej: +1234567890',
+        required: true
+      }
+    ],
     setupSteps: [
-      'Haz clic en "Conectar WhatsApp"',
-      'Escanea el código QR con tu teléfono',
-      'Confirma la conexión en WhatsApp Web',
-      '¡Listo! Ya puedes recibir mensajes aquí'
+      'Ve a Meta for Developers (developers.facebook.com)',
+      'Crea una app y agrega WhatsApp Business API',
+      'Obtén tu App ID, App Secret y Access Token',
+      'Copia tu Phone Number ID desde la consola',
+      'Ingresa todos los datos en el formulario'
     ]
   },
   {
@@ -116,6 +153,14 @@ export default function Integrations() {
   const [expandedPlatform, setExpandedPlatform] = useState<number | null>(null);
   const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
   const [whatsAppConnecting, setWhatsAppConnecting] = useState(false);
+  const [whatsAppForm, setWhatsAppForm] = useState({
+    appId: '',
+    appSecret: '',
+    accessToken: '',
+    phoneNumberId: '',
+    phoneNumber: ''
+  });
+  const [whatsAppFormErrors, setWhatsAppFormErrors] = useState<Record<string, string>>({});
 
   // Fetch existing integrations
   const { data: integrations = [] } = useQuery<ChatIntegration[]>({
@@ -197,26 +242,95 @@ export default function Integrations() {
 
   const handleWhatsAppConnect = () => {
     setShowWhatsAppModal(true);
+    // Reset form
+    setWhatsAppForm({
+      appId: '',
+      appSecret: '',
+      accessToken: '',
+      phoneNumberId: '',
+      phoneNumber: ''
+    });
+    setWhatsAppFormErrors({});
+  };
+  
+  const validateWhatsAppForm = () => {
+    const errors: Record<string, string> = {};
+    
+    if (!whatsAppForm.appId.trim()) {
+      errors.appId = 'App ID es requerido';
+    }
+    
+    if (!whatsAppForm.appSecret.trim()) {
+      errors.appSecret = 'App Secret es requerido';
+    }
+    
+    if (!whatsAppForm.accessToken.trim()) {
+      errors.accessToken = 'Access Token es requerido';
+    }
+    
+    if (!whatsAppForm.phoneNumberId.trim()) {
+      errors.phoneNumberId = 'Phone Number ID es requerido';
+    }
+    
+    if (!whatsAppForm.phoneNumber.trim()) {
+      errors.phoneNumber = 'Número de teléfono es requerido';
+    } else if (!whatsAppForm.phoneNumber.match(/^\+\d{10,15}$/)) {
+      errors.phoneNumber = 'Formato inválido. Use +1234567890';
+    }
+    
+    setWhatsAppFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+  
+  const handleWhatsAppSubmit = async () => {
+    if (!validateWhatsAppForm()) {
+      return;
+    }
+    
     setWhatsAppConnecting(true);
     
-    // Simulate QR code scanning process
-    setTimeout(() => {
-      setWhatsAppConnecting(false);
+    try {
+      // Test connection first
+      const testResponse = await fetch('/api/whatsapp/test-connection', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(whatsAppForm)
+      });
+      
+      if (!testResponse.ok) {
+        const error = await testResponse.json();
+        throw new Error(error.message || 'Error al probar la conexión');
+      }
+      
+      // If test succeeds, save the integration
       const data = {
         platformId: 1,
-        phoneNumber: '+1234567890', // This would come from QR scan
+        phoneNumber: whatsAppForm.phoneNumber,
+        appId: whatsAppForm.appId,
+        appSecret: whatsAppForm.appSecret,
+        accessToken: whatsAppForm.accessToken,
+        phoneNumberId: whatsAppForm.phoneNumberId,
         isActive: true,
         syncStatus: 'connected'
       };
       
-      createIntegrationMutation.mutate(data);
+      await createIntegrationMutation.mutateAsync(data);
       setShowWhatsAppModal(false);
       
       toast({
-        title: '¡WhatsApp conectado!',
-        description: 'Tu WhatsApp está listo para recibir mensajes',
+        title: '¡WhatsApp Business conectado!',
+        description: 'Tu WhatsApp está listo para enviar y recibir mensajes',
       });
-    }, 3000); // 3 seconds to simulate scanning
+      
+    } catch (error: any) {
+      toast({
+        title: 'Error de conexión',
+        description: error.message || 'No se pudo conectar WhatsApp',
+        variant: 'destructive'
+      });
+    } finally {
+      setWhatsAppConnecting(false);
+    }
   };
 
   const handleOAuthConnect = (platform: ChatPlatform) => {
@@ -574,53 +688,171 @@ export default function Integrations() {
         </CardContent>
       </Card>
 
-      {/* WhatsApp QR Modal */}
+      {/* WhatsApp Connection Modal */}
       <Dialog open={showWhatsAppModal} onOpenChange={setShowWhatsAppModal}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center space-x-2">
               <MessageCircle className="h-6 w-6 text-green-500" />
-              <span>Conectar WhatsApp</span>
+              <span>Conectar WhatsApp Business</span>
             </DialogTitle>
             <DialogDescription>
-              Escanea el código QR con tu teléfono para conectar WhatsApp
+              Ingresa las credenciales de tu WhatsApp Cloud API para conectar tu cuenta business
             </DialogDescription>
           </DialogHeader>
           
-          <div className="flex flex-col items-center space-y-4 py-6">
-            {whatsAppConnecting ? (
-              <>
-                {/* Simulated QR Code */}
-                <div className="w-48 h-48 bg-white border-2 border-gray-300 rounded-lg flex items-center justify-center">
-                  <div className="grid grid-cols-8 gap-1 p-4">
-                    {Array.from({ length: 64 }).map((_, i) => (
-                      <div
-                        key={i}
-                        className={`w-2 h-2 ${Math.random() > 0.5 ? 'bg-black' : 'bg-white'}`}
-                      />
-                    ))}
-                  </div>
-                </div>
-                
-                <div className="text-center space-y-2">
-                  <div className="flex items-center justify-center space-x-2">
-                    <div className="w-4 h-4 border-2 border-green-500 border-t-transparent rounded-full animate-spin" />
-                    <span className="text-sm text-muted-foreground">Esperando escaneo...</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground max-w-xs">
-                    1. Abre WhatsApp en tu teléfono<br />
-                    2. Ve a Configuración → Dispositivos vinculados<br />
-                    3. Toca "Vincular un dispositivo"<br />
-                    4. Escanea este código QR
-                  </p>
-                </div>
-              </>
-            ) : (
-              <div className="text-center space-y-2">
-                <CheckCircle2 className="h-12 w-12 text-green-500 mx-auto" />
-                <p className="font-medium text-green-600">¡Conectado exitosamente!</p>
+          <div className="space-y-6 py-4">
+            {/* Setup Instructions */}
+            <div className="bg-blue-50 dark:bg-blue-950/30 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
+              <h4 className="font-medium text-blue-900 dark:text-blue-100 mb-2">Pasos de configuración:</h4>
+              <ol className="text-sm text-blue-800 dark:text-blue-200 space-y-1 list-decimal list-inside">
+                <li>Ve a <a href="https://developers.facebook.com" target="_blank" rel="noopener" className="underline">Meta for Developers</a></li>
+                <li>Crea una app y agrega "WhatsApp Business API"</li>
+                <li>Obtén tu App ID, App Secret y Access Token</li>
+                <li>Copia tu Phone Number ID desde la consola</li>
+                <li>Completa el formulario abajo</li>
+              </ol>
+            </div>
+            
+            {/* Connection Form */}
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="appId">App ID *</Label>
+                <Input
+                  id="appId"
+                  placeholder="Ej: 123456789012345"
+                  value={whatsAppForm.appId}
+                  onChange={(e) => setWhatsAppForm({ ...whatsAppForm, appId: e.target.value })}
+                  className={whatsAppFormErrors.appId ? "border-red-500" : ""}
+                  data-testid="input-whatsapp-app-id"
+                />
+                {whatsAppFormErrors.appId && (
+                  <p className="text-sm text-red-500">{whatsAppFormErrors.appId}</p>
+                )}
               </div>
-            )}
+              
+              <div className="space-y-2">
+                <Label htmlFor="appSecret">App Secret *</Label>
+                <div className="relative">
+                  <Input
+                    id="appSecret"
+                    type={showPasswords.appSecret ? "text" : "password"}
+                    placeholder="Ej: abc123def456..."
+                    value={whatsAppForm.appSecret}
+                    onChange={(e) => setWhatsAppForm({ ...whatsAppForm, appSecret: e.target.value })}
+                    className={whatsAppFormErrors.appSecret ? "border-red-500" : ""}
+                    data-testid="input-whatsapp-app-secret"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                    onClick={() => togglePasswordVisibility('appSecret')}
+                  >
+                    {showPasswords.appSecret ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+                {whatsAppFormErrors.appSecret && (
+                  <p className="text-sm text-red-500">{whatsAppFormErrors.appSecret}</p>
+                )}
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="accessToken">Access Token *</Label>
+                <div className="relative">
+                  <Input
+                    id="accessToken"
+                    type={showPasswords.accessToken ? "text" : "password"}
+                    placeholder="Ej: EAABwzLix...ABC123"
+                    value={whatsAppForm.accessToken}
+                    onChange={(e) => setWhatsAppForm({ ...whatsAppForm, accessToken: e.target.value })}
+                    className={whatsAppFormErrors.accessToken ? "border-red-500" : ""}
+                    data-testid="input-whatsapp-access-token"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                    onClick={() => togglePasswordVisibility('accessToken')}
+                  >
+                    {showPasswords.accessToken ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+                {whatsAppFormErrors.accessToken && (
+                  <p className="text-sm text-red-500">{whatsAppFormErrors.accessToken}</p>
+                )}
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="phoneNumberId">Phone Number ID *</Label>
+                <Input
+                  id="phoneNumberId"
+                  placeholder="Ej: 109876543210987"
+                  value={whatsAppForm.phoneNumberId}
+                  onChange={(e) => setWhatsAppForm({ ...whatsAppForm, phoneNumberId: e.target.value })}
+                  className={whatsAppFormErrors.phoneNumberId ? "border-red-500" : ""}
+                  data-testid="input-whatsapp-phone-number-id"
+                />
+                {whatsAppFormErrors.phoneNumberId && (
+                  <p className="text-sm text-red-500">{whatsAppFormErrors.phoneNumberId}</p>
+                )}
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="phoneNumber">Número de teléfono *</Label>
+                <Input
+                  id="phoneNumber"
+                  placeholder="Ej: +1234567890"
+                  value={whatsAppForm.phoneNumber}
+                  onChange={(e) => setWhatsAppForm({ ...whatsAppForm, phoneNumber: e.target.value })}
+                  className={whatsAppFormErrors.phoneNumber ? "border-red-500" : ""}
+                  data-testid="input-whatsapp-phone-number"
+                />
+                {whatsAppFormErrors.phoneNumber && (
+                  <p className="text-sm text-red-500">{whatsAppFormErrors.phoneNumber}</p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Incluye el código de país (ej: +52 para México, +1 para USA)
+                </p>
+              </div>
+            </div>
+            
+            {/* Action Buttons */}
+            <div className="flex justify-end space-x-3 pt-6">
+              <Button
+                variant="outline"
+                onClick={() => setShowWhatsAppModal(false)}
+                disabled={whatsAppConnecting}
+                data-testid="button-cancel-whatsapp"
+              >
+                Cancelar
+              </Button>
+              <Button
+                onClick={handleWhatsAppSubmit}
+                disabled={whatsAppConnecting}
+                className="bg-green-600 hover:bg-green-700"
+                data-testid="button-connect-whatsapp"
+              >
+                {whatsAppConnecting ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
+                    Conectando...
+                  </>
+                ) : (
+                  'Conectar WhatsApp'
+                )}
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

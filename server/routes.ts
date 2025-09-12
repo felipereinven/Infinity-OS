@@ -1597,15 +1597,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: "Not authenticated" });
       }
 
+      // Map camelCase frontend fields to snake_case backend fields
+      const mappedData = {
+        agencyUserId: req.session.userId,
+        platformId: req.body.platformId,
+        phoneNumber: req.body.phoneNumber,
+        phoneNumberId: req.body.phoneNumberId,
+        appId: req.body.appId,
+        appSecret: req.body.appSecret,
+        accessToken: req.body.accessToken,
+        pageId: req.body.pageId,
+        businessAccountId: req.body.businessAccountId,
+        verifyToken: req.body.verifyToken || crypto.randomBytes(32).toString('hex'), // Auto-generate if not provided
+        isActive: req.body.isActive ?? true,
+        syncStatus: req.body.syncStatus || "pending",
+        autoAssignTo: req.body.autoAssignTo,
+        // Pass through any other snake_case fields
+        ...Object.fromEntries(
+          Object.entries(req.body).filter(([key]) => key.includes('_'))
+        )
+      };
+
+      // Validate using the schema
+      const validationResult = insertChatIntegrationSchema.safeParse(mappedData);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: "Invalid integration data", 
+          details: validationResult.error.issues 
+        });
+      }
       
-      const integration = await storage.createChatIntegration({
-        ...req.body,
-        agencyUserId: req.session.userId
-      });
+      const integration = await storage.createChatIntegration(validationResult.data);
       res.status(201).json(integration);
     } catch (error) {
       console.error("Error creating chat integration:", error);
-      res.status(500).json({ message: "Internal server error" });
+      res.status(500).json({ 
+        message: "Internal server error",
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
     }
   });
 
@@ -1616,11 +1645,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const id = parseInt(req.params.id);
-      const integration = await storage.updateChatIntegration(id, req.body);
+
+      // Map camelCase frontend fields to snake_case backend fields for updates
+      const mappedData = {
+        phoneNumber: req.body.phoneNumber,
+        phoneNumberId: req.body.phoneNumberId,
+        appId: req.body.appId,
+        appSecret: req.body.appSecret,
+        accessToken: req.body.accessToken,
+        pageId: req.body.pageId,
+        businessAccountId: req.body.businessAccountId,
+        verifyToken: req.body.verifyToken,
+        isActive: req.body.isActive,
+        syncStatus: req.body.syncStatus,
+        autoAssignTo: req.body.autoAssignTo,
+        errorMessage: req.body.errorMessage,
+        // Pass through any other snake_case fields
+        ...Object.fromEntries(
+          Object.entries(req.body).filter(([key]) => key.includes('_'))
+        )
+      };
+
+      // Remove undefined fields to avoid overwriting with null/undefined
+      const cleanData = Object.fromEntries(
+        Object.entries(mappedData).filter(([_, value]) => value !== undefined)
+      );
+
+      const integration = await storage.updateChatIntegration(id, cleanData);
       res.json(integration);
     } catch (error) {
       console.error("Error updating chat integration:", error);
-      res.status(500).json({ message: "Internal server error" });
+      res.status(500).json({ 
+        message: "Internal server error",
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
     }
   });
 
@@ -2178,6 +2236,85 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error sending WhatsApp message:", error);
       res.status(500).json({ message: "Failed to send message" });
+    }
+  });
+
+  // Test WhatsApp credentials before creating integration  
+  app.post("/api/whatsapp/test-connection", requireAuth, async (req, res) => {
+    try {
+      const { appId, appSecret, accessToken, phoneNumberId, phoneNumber } = req.body;
+      
+      // Validate all required fields
+      if (!appId || !appSecret || !accessToken || !phoneNumberId || !phoneNumber) {
+        return res.status(400).json({ 
+          success: false,
+          message: "Faltan campos requeridos: App ID, App Secret, Access Token, Phone Number ID y Número de teléfono" 
+        });
+      }
+      
+      // Validate phone number format
+      if (!phoneNumber.match(/^\+\d{10,15}$/)) {
+        return res.status(400).json({ 
+          success: false,
+          message: "Formato de número de teléfono inválido. Use +1234567890" 
+        });
+      }
+      
+      console.log('Testing WhatsApp credentials for user:', req.user!.id, {
+        appId: appId.substring(0, 8) + '...',
+        phoneNumberId: phoneNumberId
+      });
+      
+      // Test connection to WhatsApp Graph API
+      try {
+        const testUrl = `https://graph.facebook.com/v19.0/${phoneNumberId}`;
+        const testResponse = await fetch(testUrl, {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${accessToken}`
+          }
+        });
+        
+        if (testResponse.ok) {
+          const phoneData = await testResponse.json();
+          console.log('WhatsApp API connection successful', {
+            phoneNumberId: phoneNumberId,
+            verified: phoneData.verified_name || 'Unknown'
+          });
+          
+          res.json({ 
+            success: true, 
+            message: "Credenciales válidas - WhatsApp Cloud API conectado exitosamente",
+            phoneData: {
+              verified_name: phoneData.verified_name,
+              display_phone_number: phoneData.display_phone_number
+            }
+          });
+        } else {
+          const errorData = await testResponse.json();
+          console.error('WhatsApp API test failed:', {
+            status: testResponse.status,
+            error: errorData
+          });
+          
+          res.status(400).json({ 
+            success: false, 
+            message: `Error de WhatsApp API: ${errorData.error?.message || 'Credenciales inválidas'}` 
+          });
+        }
+      } catch (apiError: any) {
+        console.error('WhatsApp API connection error:', apiError);
+        res.status(500).json({ 
+          success: false, 
+          message: "No se pudo conectar con WhatsApp API. Verifique su conexión a internet." 
+        });
+      }
+    } catch (error: any) {
+      console.error("Error testing WhatsApp connection:", error);
+      res.status(500).json({ 
+        success: false, 
+        message: "Error interno del servidor" 
+      });
     }
   });
 
