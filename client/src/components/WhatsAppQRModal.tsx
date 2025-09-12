@@ -51,32 +51,77 @@ export default function WhatsAppQRModal({ isOpen, onClose, onSuccess }: WhatsApp
       setStatusMessage('Creando integración WhatsApp Web...');
 
       // Create WhatsApp Web integration
+      console.log('🔄 Creating WhatsApp Web integration...');
       const response1 = await fetch('/api/whatsapp-web/integrations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({})
       });
+
+      if (!response1.ok) {
+        const errorData = await response1.text();
+        console.error('❌ Failed to create integration:', response1.status, errorData);
+        throw new Error(`Failed to create integration: ${response1.status} ${errorData}`);
+      }
+
       const integration = await response1.json();
+      console.log('✅ Integration created:', integration);
+
+      if (!integration?.id) {
+        console.error('❌ Invalid integration response:', integration);
+        throw new Error('Invalid integration response - no ID received');
+      }
 
       setIntegrationId(integration.id);
       setStatusMessage('Generando código QR...');
 
       // Initialize session and get QR code
+      console.log(`🔄 Initializing session for integration ${integration.id}...`);
       const response2 = await fetch(`/api/whatsapp-web/${integration.id}/initialize`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' }
       });
-      const qrResponse = await response2.json();
 
+      if (!response2.ok) {
+        const errorData = await response2.text();
+        console.error('❌ Failed to initialize session:', response2.status, errorData);
+        throw new Error(`Failed to initialize session: ${response2.status} ${errorData}`);
+      }
+
+      const qrResponse = await response2.json();
+      console.log('📋 QR Response received:', {
+        hasQrCode: !!qrResponse.qrCode,
+        qrCodeLength: qrResponse.qrCode?.length || 0,
+        qrCodeType: typeof qrResponse.qrCode,
+        qrCodePrefix: qrResponse.qrCode?.substring(0, 30) || 'null',
+        status: qrResponse.status,
+        response: qrResponse
+      });
+
+      // Validate QR code response
+      if (!qrResponse.qrCode) {
+        console.error('❌ No QR code in response:', qrResponse);
+        throw new Error('No QR code received from server');
+      }
+
+      // Validate QR code format (should be data URL)
+      if (!qrResponse.qrCode.startsWith('data:image/')) {
+        console.error('❌ Invalid QR code format:', qrResponse.qrCode.substring(0, 50));
+        throw new Error('Invalid QR code format received');
+      }
+
+      console.log('✅ Setting QR code in state...');
       setQrCode(qrResponse.qrCode);
       setStep('qr_display');
       setStatusMessage('Escanea el código QR con tu WhatsApp');
+
+      console.log('✅ QR code modal should now display. QR state updated.');
 
       // Start polling for connection status
       startStatusPolling(integration.id);
 
     } catch (error: any) {
-      console.error('Error initializing WhatsApp Web:', error);
+      console.error('❌ Error initializing WhatsApp Web:', error);
       setStep('error');
       setStatusMessage(error.message || 'Error al inicializar WhatsApp Web');
       toast({
@@ -201,27 +246,56 @@ export default function WhatsAppQRModal({ isOpen, onClose, onSuccess }: WhatsApp
           </div>
 
           {/* QR Code display */}
-          {step === 'qr_display' && qrCode && (
+          {step === 'qr_display' && (
             <Card>
               <CardContent className="p-6">
                 <div className="flex flex-col items-center space-y-4">
-                  <div className="bg-white p-4 rounded-lg">
-                    <img
-                      src={qrCode}
-                      alt="WhatsApp QR Code"
-                      className="w-48 h-48"
-                      data-testid="img-qr-code"
-                    />
-                  </div>
-                  <div className="text-center space-y-2">
-                    <p className="font-medium">Cómo conectar:</p>
-                    <ol className="text-sm text-gray-600 dark:text-gray-400 space-y-1 text-left">
-                      <li>1. Abre WhatsApp en tu teléfono</li>
-                      <li>2. Ve a Configuración → Dispositivos vinculados</li>
-                      <li>3. Toca "Vincular un dispositivo"</li>
-                      <li>4. Escanea este código QR</li>
-                    </ol>
-                  </div>
+                  {/* Debug info */}
+                  {import.meta.env.DEV && (
+                    <div className="text-xs bg-gray-100 dark:bg-gray-800 p-2 rounded mb-4 font-mono">
+                      <div>Debug: step={step}</div>
+                      <div>QR exists: {qrCode ? 'YES' : 'NO'}</div>
+                      <div>QR length: {qrCode?.length || 0}</div>
+                      <div>QR prefix: {qrCode?.substring(0, 30) || 'null'}</div>
+                    </div>
+                  )}
+                  
+                  {qrCode ? (
+                    <>
+                      <div className="bg-white p-4 rounded-lg">
+                        <img
+                          src={qrCode}
+                          alt="WhatsApp QR Code"
+                          className="w-48 h-48"
+                          data-testid="img-qr-code"
+                          onLoad={() => console.log('✅ QR image loaded successfully')}
+                          onError={(e) => {
+                            console.error('❌ QR image failed to load:', e);
+                            console.error('QR src:', qrCode?.substring(0, 100));
+                          }}
+                        />
+                      </div>
+                      <div className="text-center space-y-2">
+                        <p className="font-medium">Cómo conectar:</p>
+                        <ol className="text-sm text-gray-600 dark:text-gray-400 space-y-1 text-left">
+                          <li>1. Abre WhatsApp en tu teléfono</li>
+                          <li>2. Ve a Configuración → Dispositivos vinculados</li>
+                          <li>3. Toca "Vincular un dispositivo"</li>
+                          <li>4. Escanea este código QR</li>
+                        </ol>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-center space-y-4">
+                      <Loader2 className="h-8 w-8 animate-spin text-blue-500 mx-auto" />
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                        Esperando código QR del servidor...
+                      </p>
+                      <p className="text-xs text-gray-500 dark:text-gray-500">
+                        Si esto toma más de 30 segundos, intenta recargar la página
+                      </p>
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>

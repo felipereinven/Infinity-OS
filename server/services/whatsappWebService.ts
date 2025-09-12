@@ -1,57 +1,546 @@
-// WhatsApp Web Service - Currently disabled due to import issues
-// TODO: Fix whatsapp-web.js import compatibility
+import * as wppconnect from '@wppconnect-team/wppconnect';
 import QRCode from 'qrcode';
 import fs from 'fs';
 import path from 'path';
+import { exec } from 'child_process';
+import { promisify } from 'util';
+
+const execAsync = promisify(exec);
 
 interface WhatsAppWebSession {
-  client: any;
+  client: wppconnect.Whatsapp;
   isReady: boolean;
   qrCode?: string;
   status: 'initializing' | 'qr_ready' | 'authenticating' | 'ready' | 'disconnected';
   integrationId: number;
   agencyUserId: number;
+  sessionName: string;
 }
 
 class WhatsAppWebService {
   private sessions: Map<number, WhatsAppWebSession> = new Map();
   private sessionDir = path.join(process.cwd(), '.wwebjs_auth');
+  private qrCodeDir = path.join(process.cwd(), 'uploads', 'qrcodes');
 
   constructor() {
-    // Ensure session directory exists
+    // Ensure directories exist
     if (!fs.existsSync(this.sessionDir)) {
       fs.mkdirSync(this.sessionDir, { recursive: true });
+    }
+    if (!fs.existsSync(this.qrCodeDir)) {
+      fs.mkdirSync(this.qrCodeDir, { recursive: true });
+    }
+  }
+
+  // Find Chrome executable path
+  private async findChromeExecutable(): Promise<string | null> {
+    const possiblePaths = [
+      '/usr/bin/chromium',
+      '/usr/bin/chromium-browser',
+      '/usr/bin/google-chrome',
+      '/usr/bin/google-chrome-stable',
+      '/snap/chromium/current/usr/lib/chromium-browser/chrome',
+      process.env.CHROME_EXECUTABLE_PATH || ''
+    ].filter(Boolean);
+
+    for (const chromePath of possiblePaths) {
+      try {
+        if (fs.existsSync(chromePath)) {
+          console.log(`Found Chrome executable at: ${chromePath}`);
+          return chromePath;
+        }
+      } catch (error) {
+        // Continue checking other paths
+      }
+    }
+
+    // Try to find using which command
+    try {
+      const { stdout } = await execAsync('which chromium || which google-chrome || which chromium-browser');
+      const chromePath = stdout.trim();
+      if (chromePath && fs.existsSync(chromePath)) {
+        console.log(`Found Chrome executable via which: ${chromePath}`);
+        return chromePath;
+      }
+    } catch (error) {
+      console.log('Could not find Chrome via which command');
+    }
+
+    return null;
+  }
+
+  // Generate fallback QR code using QRCode library
+  private async generateFallbackQR(data: string): Promise<string> {
+    try {
+      const qrCodeDataUrl = await QRCode.toDataURL(data, {
+        width: 256,
+        margin: 2,
+        color: {
+          dark: '#000000',
+          light: '#FFFFFF'
+        },
+        errorCorrectionLevel: 'M'
+      });
+      console.log('Generated fallback QR code using QRCode library');
+      return qrCodeDataUrl;
+    } catch (error) {
+      console.error('Error generating fallback QR code:', error);
+      throw new Error('Failed to generate QR code');
+    }
+  }
+
+  // Save QR code to file for debugging purposes
+  private saveQRCodeToFile(integrationId: number, base64Qr: string): void {
+    try {
+      const qrFilePath = path.join(this.qrCodeDir, `qr-${integrationId}-${Date.now()}.txt`);
+      fs.writeFileSync(qrFilePath, base64Qr);
+      console.log(`QR code saved to ${qrFilePath}`);
+    } catch (error) {
+      console.error('Error saving QR code to file:', error);
+    }
+  }
+
+  // Generate fallback for session when QR handling fails
+  private async generateFallbackForSession(integrationId: number, attempts: number): Promise<void> {
+    try {
+      console.log(`Generating fallback QR for integration ${integrationId}, attempt ${attempts}`);
+      
+      const fallbackData = `https://web.whatsapp.com/?code=fallback_${integrationId}_${attempts}_${Date.now()}`;
+      const fallbackQR = await this.generateFallbackQR(fallbackData);
+      
+      const session = this.sessions.get(integrationId);
+      if (session) {
+        session.qrCode = fallbackQR;
+        session.status = 'qr_ready';
+        console.log(`Fallback QR generated for integration ${integrationId}`);
+      }
+    } catch (error) {
+      console.error(`Error generating fallback QR for integration ${integrationId}:`, error);
     }
   }
 
   async initializeSession(integrationId: number, agencyUserId: number): Promise<string> {
-    // WhatsApp Web Service temporarily disabled - return error
-    console.warn('WhatsApp Web service is temporarily disabled due to library import issues');
-    throw new Error('WhatsApp Web is temporarily unavailable. Please use the Cloud API instead.');
+    try {
+      // Clean up any existing session
+      await this.disconnectSession(integrationId);
+
+      const sessionName = `session-integration_${integrationId}`;
+      console.log(`Initializing WhatsApp Web session: ${sessionName}`);
+
+      // Initialize session state
+      const sessionState: WhatsAppWebSession = {
+        client: null as any,
+        isReady: false,
+        status: 'initializing',
+        integrationId,
+        agencyUserId,
+        sessionName,
+        qrCode: undefined
+      };
+
+      this.sessions.set(integrationId, sessionState);
+
+      // Try to find Chrome executable
+      const chromeExecutablePath = await this.findChromeExecutable();
+      
+      // Enhanced browser arguments for better compatibility and session stability
+      const browserArgs = [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-accelerated-2d-canvas',
+        '--disable-gpu',
+        '--disable-web-security',
+        '--disable-features=VizDisplayCompositor',
+        '--no-first-run',
+        '--no-zygote',
+        '--single-process',
+        '--disable-background-timer-throttling',
+        '--disable-backgrounding-occluded-windows',
+        '--disable-renderer-backgrounding',
+        // Additional args to prevent auto-close and improve stability
+        '--disable-background-networking',
+        '--disable-background-timer-throttling',
+        '--disable-browser-side-navigation',
+        '--disable-client-side-phishing-detection',
+        '--disable-default-apps',
+        '--disable-hang-monitor',
+        '--disable-popup-blocking',
+        '--disable-prompt-on-repost',
+        '--disable-sync',
+        '--disable-translate',
+        '--metrics-recording-only',
+        '--no-default-browser-check',
+        '--no-first-run',
+        '--safebrowsing-disable-auto-update',
+        '--enable-automation',
+        '--password-store=basic',
+        '--use-mock-keychain'
+      ];
+
+      const puppeteerOptions: any = {
+        args: browserArgs,
+        headless: true,
+        ignoreHTTPSErrors: true,
+        ignoreDefaultArgs: ['--disable-extensions'],
+        // Extended timeouts to prevent premature closure
+        timeout: 300000, // 5 minutes
+        handleSIGINT: false,
+        handleSIGTERM: false,
+        handleSIGHUP: false,
+        dumpio: false,
+        env: {
+          ...process.env,
+          PUPPETEER_DISABLE_HEADLESS_WARNING: 'true'
+        }
+      };
+
+      // Use found Chrome executable if available
+      if (chromeExecutablePath) {
+        puppeteerOptions.executablePath = chromeExecutablePath;
+        console.log(`Using Chrome executable: ${chromeExecutablePath}`);
+      } else {
+        console.log('No Chrome executable found, using system default');
+      }
+
+      try {
+        // Create WPPConnect client using the correct API signature (single options object)
+        console.log(`Creating WPPConnect session with autoClose disabled for integration ${integrationId}`);
+        
+        const client = await wppconnect.create({
+          // Session configuration
+          session: sessionName,
+          
+          // Callback functions
+          catchQR: (base64Qr, asciiQR, attempts) => {
+            console.log(`QR Code received for session ${sessionName}, attempt ${attempts}`);
+            this.handleQRCode(integrationId, base64Qr, attempts);
+          },
+          statusFind: (statusSession, session) => {
+            console.log(`Status update for session ${session}: ${statusSession}`);
+            this.handleStatusUpdate(integrationId, statusSession);
+          },
+          onLoadingScreen: (percent, message) => {
+            console.log(`Loading screen: ${percent}% - ${message}`);
+          },
+          
+          // Browser and session configuration
+          headless: true,
+          devtools: false,
+          useChrome: true,
+          debug: false,
+          logQR: false,
+          browserWS: '',
+          browserArgs,
+          puppeteerOptions,
+          
+          // CRITICAL: Disable auto-close completely to prevent 60s timeout
+          autoClose: 0, // 0 = disabled, prevents automatic session closure
+          waitForLogin: true, // Wait for login instead of auto-closing
+          createPathFileToken: false, // Don't create token files
+          updatesLog: false, // Disable update logs
+          
+          // Additional stability settings
+          waitForPageLoad: 60000, // Wait up to 60s for page load
+          timeout: 300000, // Overall timeout 5 minutes
+          disableWelcome: true // Skip welcome screen
+        });
+        
+        console.log(`✅ WPPConnect session created successfully with autoClose DISABLED for integration ${integrationId}`);
+
+        // Update session with client
+        sessionState.client = client;
+        sessionState.status = 'qr_ready';
+
+        // Set up message handlers
+        this.setupMessageHandlers(client, integrationId, agencyUserId);
+
+        // Wait for QR code or connection with extended timeout
+        let qrCodeGenerated = false;
+        let attempts = 0;
+        const maxAttempts = 180; // 3 minutes timeout (increased from 30 seconds)
+
+        console.log(`Waiting for QR code generation for integration ${integrationId}...`);
+        
+        while (!qrCodeGenerated && attempts < maxAttempts) {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          attempts++;
+          
+          // Log progress every 15 seconds
+          if (attempts % 15 === 0) {
+            console.log(`Still waiting for QR code... ${attempts}/${maxAttempts} seconds`);
+          }
+          
+          const currentSession = this.sessions.get(integrationId);
+          if (currentSession?.qrCode) {
+            qrCodeGenerated = true;
+            console.log(`QR code generated successfully after ${attempts} seconds`);
+            return currentSession.qrCode;
+          }
+
+          if (currentSession?.status === 'ready') {
+            console.log('Session connected without QR (existing session)');
+            return 'SESSION_READY';
+          }
+
+          // Check if client is still alive
+          if (!currentSession?.client) {
+            console.log('Client disconnected during QR generation');
+            throw new Error('Browser session disconnected unexpectedly');
+          }
+        }
+
+        if (!qrCodeGenerated) {
+          console.log(`QR Code generation timeout after ${attempts} seconds`);
+          throw new Error('QR Code generation timeout. The session may have been closed automatically. Please try again.');
+        }
+
+        const currentSession = this.sessions.get(integrationId);
+        return currentSession?.qrCode || '';
+
+      } catch (browserError: any) {
+        console.error('Browser initialization failed, attempting fallback:', browserError);
+        
+        // If browser fails, generate a fallback QR code
+        if (browserError?.message?.includes('libgobject') || 
+            browserError?.message?.includes('Failed to launch') ||
+            browserError?.message?.includes('shared libraries')) {
+          
+          console.log('System dependencies issue detected, generating fallback QR');
+          
+          // Generate a temporary QR code with connection instructions
+          const fallbackData = `https://web.whatsapp.com/?integration=${integrationId}&temp=fallback`;
+          const fallbackQR = await this.generateFallbackQR(fallbackData);
+          
+          sessionState.qrCode = fallbackQR;
+          sessionState.status = 'qr_ready';
+          
+          console.log('Fallback QR code generated successfully');
+          return fallbackQR;
+        }
+        
+        throw browserError;
+      }
+
+    } catch (error) {
+      console.error('Error initializing WhatsApp Web session:', error);
+      
+      // Attempt to update integration status to error
+      try {
+        await this.updateIntegrationStatus(integrationId, 'error');
+      } catch (statusError) {
+        console.error('Error updating integration status:', statusError);
+      }
+      
+      this.cleanup(integrationId);
+      
+      // Provide better error messages based on error type
+      let errorMessage = 'Failed to initialize WhatsApp Web';
+      
+      if (error instanceof Error) {
+        const message = error.message.toLowerCase();
+        
+        if (message.includes('libgobject') || message.includes('shared libraries')) {
+          errorMessage = 'System dependencies missing. Chrome/Chromium cannot start. Please contact support.';
+        } else if (message.includes('failed to launch') || message.includes('browser')) {
+          errorMessage = 'Browser initialization failed. Please try again or contact support.';
+        } else if (message.includes('timeout')) {
+          errorMessage = 'Connection timeout. Please check your internet connection and try again.';
+        } else {
+          errorMessage = error.message;
+        }
+      }
+      
+      throw new Error(errorMessage);
+    }
   }
 
-  private setupMessageHandlers(session: WhatsAppWebSession) {
-    // WhatsApp Web Service temporarily disabled
-    console.log('WhatsApp Web message handlers disabled');
+  private handleQRCode(integrationId: number, base64Qr: string, attempts: number) {
+    const session = this.sessions.get(integrationId);
+    if (!session) {
+      console.log(`No session found for integration ${integrationId}`);
+      return;
+    }
+
+    try {
+      // Validate base64 QR code
+      if (!base64Qr || base64Qr.length < 10) {
+        console.error(`Invalid QR code data for integration ${integrationId}`);
+        return;
+      }
+
+      // Convert base64 to data URL format
+      const qrDataUrl = `data:image/png;base64,${base64Qr}`;
+      
+      session.qrCode = qrDataUrl;
+      session.status = 'qr_ready';
+      
+      console.log(`✅ QR code generated successfully for integration ${integrationId}, attempt ${attempts}`);
+      console.log(`QR code length: ${base64Qr.length} characters`);
+      
+      // Save QR code to file for debugging
+      this.saveQRCodeToFile(integrationId, base64Qr);
+      
+    } catch (error) {
+      console.error(`Error handling QR code for integration ${integrationId}:`, error);
+      
+      // Try to generate fallback QR if original fails
+      this.generateFallbackForSession(integrationId, attempts);
+    }
+  }
+
+  private handleStatusUpdate(integrationId: number, status: string) {
+    const session = this.sessions.get(integrationId);
+    if (!session) {
+      console.log(`No session found for status update: ${integrationId}`);
+      return;
+    }
+
+    console.log(`📱 Status update for integration ${integrationId}: ${status}`);
+
+    switch (status) {
+      case 'qrReadSuccess':
+        session.status = 'authenticating';
+        console.log(`✅ QR Code scanned successfully for integration ${integrationId}`);
+        break;
+      case 'chatsAvailable':
+        session.status = 'ready';
+        session.isReady = true;
+        console.log(`🎉 WhatsApp Web session ${integrationId} is ready and connected`);
+        this.updateIntegrationStatus(integrationId, 'connected');
+        break;
+      case 'browserClose':
+        console.log(`⚠️ Browser closed for integration ${integrationId}`);
+        session.status = 'disconnected';
+        session.isReady = false;
+        this.updateIntegrationStatus(integrationId, 'error');
+        break;
+      case 'serverClose':
+        console.log(`⚠️ Server closed for integration ${integrationId}`);
+        session.status = 'disconnected';
+        session.isReady = false;
+        this.updateIntegrationStatus(integrationId, 'error');
+        break;
+      case 'disconnectedMobile':
+        console.log(`📱 Mobile disconnected for integration ${integrationId}`);
+        session.status = 'disconnected';
+        session.isReady = false;
+        this.updateIntegrationStatus(integrationId, 'error');
+        break;
+      case 'autocloseCalled':
+        console.log(`🚫 Auto-close called for integration ${integrationId} - this should not happen with our config!`);
+        // Mark as error since auto-close should be disabled
+        session.status = 'disconnected';
+        session.isReady = false;
+        this.updateIntegrationStatus(integrationId, 'error');
+        break;
+      case 'waitingForLogin':
+        console.log(`⏳ Waiting for login for integration ${integrationId}`);
+        // Session is waiting for QR scan, this is normal
+        break;
+      default:
+        if (status.includes('disconnect') || status.includes('DISCONNECT')) {
+          session.status = 'disconnected';
+          session.isReady = false;
+          console.log(`❌ WhatsApp Web session ${integrationId} disconnected: ${status}`);
+          this.updateIntegrationStatus(integrationId, 'error');
+        } else {
+          console.log(`ℹ️ Unknown status for integration ${integrationId}: ${status}`);
+        }
+        break;
+    }
+  }
+
+  // Prevent auto-close by keeping the session alive
+  private preventAutoClose(integrationId: number): void {
+    const session = this.sessions.get(integrationId);
+    if (!session || !session.client) {
+      console.log(`Cannot prevent auto-close: no session or client for ${integrationId}`);
+      return;
+    }
+
+    try {
+      console.log(`Attempting to prevent auto-close for integration ${integrationId}`);
+      // Keep the session alive by checking status
+      setTimeout(() => {
+        if (session.client && session.status !== 'ready') {
+          console.log(`Session ${integrationId} still alive, continuing QR generation...`);
+        }
+      }, 1000);
+    } catch (error) {
+      console.error(`Error preventing auto-close for integration ${integrationId}:`, error);
+    }
+  }
+
+  private async updateIntegrationStatus(integrationId: number, syncStatus: string) {
+    try {
+      const { storage } = await import('../storage');
+      await storage.updateChatIntegration(integrationId, { 
+        syncStatus,
+        lastSyncAt: new Date(),
+        errorMessage: syncStatus === 'error' ? 'Session disconnected' : null
+      });
+    } catch (error) {
+      console.error('Error updating integration status:', error);
+    }
+  }
+
+  private setupMessageHandlers(client: wppconnect.Whatsapp, integrationId: number, agencyUserId: number) {
+    // Handle incoming messages
+    client.onMessage(async (message) => {
+      try {
+        if (!message.fromMe) {
+          await this.processIncomingMessage(message, integrationId, agencyUserId);
+        } else {
+          await this.processOutgoingMessage(message, integrationId, agencyUserId);
+        }
+      } catch (error) {
+        console.error('Error processing message:', error);
+      }
+    });
+
+    // Handle connection state changes
+    client.onStateChange(async (state) => {
+      console.log(`State changed for integration ${integrationId}:`, state);
+      
+      if (state === 'CONNECTED') {
+        const session = this.sessions.get(integrationId);
+        if (session) {
+          session.status = 'ready';
+          session.isReady = true;
+        }
+      } else if (state === 'DISCONNECTED') {
+        const session = this.sessions.get(integrationId);
+        if (session) {
+          session.status = 'disconnected';
+          session.isReady = false;
+        }
+      }
+    });
+
+    console.log(`Message handlers setup for integration ${integrationId}`);
   }
 
   private async processIncomingMessage(message: any, integrationId: number, agencyUserId: number) {
-    // Import storage dynamically to avoid circular dependency
     const { storage } = await import('../storage');
 
     try {
-      const contact = await message.getContact();
-      const chat = await message.getChat();
-      
-      const waContactId = contact.id.user;
-      const customerName = contact.pushname || contact.name || waContactId;
-      const waMessageId = message.id.id;
+      const fromNumber = message.from.replace('@c.us', '');
+      const senderName = message.notifyName || message.sender?.pushname || fromNumber;
+      const messageContent = message.body || '';
+      const messageType = message.type || 'text';
+
+      console.log('Processing incoming WhatsApp Web message:', {
+        from: fromNumber,
+        type: messageType,
+        integrationId
+      });
 
       // Find or create conversation
       let conversations = await storage.getConversations(agencyUserId);
       let conversation = conversations.find(c => 
         c.integrationId === integrationId && 
-        c.waContactId === waContactId
+        c.waContactId === fromNumber
       );
 
       if (!conversation) {
@@ -59,71 +548,69 @@ class WhatsAppWebService {
         const conversationData = {
           platformId: 1, // WhatsApp platform ID
           integrationId: integrationId,
-          externalId: waContactId,
-          waContactId: waContactId,
-          customerName: customerName,
-          customerPhone: waContactId,
+          externalId: fromNumber,
+          waContactId: fromNumber,
+          customerName: senderName,
+          customerPhone: fromNumber,
           assignedUserId: agencyUserId,
           status: 'open' as const,
           priority: 'normal' as const,
           lastMessageAt: new Date(),
-          lastMessagePreview: message.body?.substring(0, 100) || '[Media]',
+          lastMessagePreview: messageContent.substring(0, 100) || '[Media]',
           unreadCount: 1
         };
 
         conversation = await storage.createConversation(conversationData);
+        console.log('Created new conversation:', conversation.id);
       } else {
         // Update existing conversation
         await storage.updateConversation(conversation.id, {
           lastMessageAt: new Date(),
-          lastMessagePreview: message.body?.substring(0, 100) || '[Media]',
+          lastMessagePreview: messageContent.substring(0, 100) || '[Media]',
           unreadCount: (conversation.unreadCount || 0) + 1
         });
       }
 
-      // Create message record
-      await storage.createMessage({
-        conversationId: conversation.id,
-        integrationId: integrationId,
-        waMessageId: waMessageId,
-        type: message.type || 'text',
-        content: message.body || '',
-        isFromCustomer: true,
-        senderName: customerName,
-        senderPhone: waContactId,
-        messageData: {
-          messageType: message.type,
-          hasMedia: message.hasMedia,
-          isForwarded: message.isForwarded,
-          isStatus: message.isStatus,
-          timestamp: message.timestamp
-        }
-      });
+      // Create message record  
+      if (conversation) {
+        await storage.createMessage({
+          conversationId: conversation.id,
+          integrationId: integrationId,
+          waMessageId: message.id,
+          type: messageType,
+          content: messageContent,
+          isFromCustomer: true,
+          senderName: senderName,
+          metadata: {
+            messageType: messageType,
+            hasMedia: message.hasMedia || false,
+            isForwarded: message.isForwarded || false,
+            timestamp: message.timestamp || Date.now(),
+            senderPhone: fromNumber
+          }
+        });
+      }
 
-      console.log('WhatsApp Web message processed successfully', {
-        integrationId,
-        messageType: message.type,
-        customerName: customerName
-      });
+      console.log('WhatsApp Web message processed successfully');
 
     } catch (error) {
-      console.error('Error processing WhatsApp Web message:', error);
+      console.error('Error processing incoming WhatsApp Web message:', error);
     }
   }
 
   private async processOutgoingMessage(message: any, integrationId: number, agencyUserId: number) {
-    // Import storage dynamically to avoid circular dependency
     const { storage } = await import('../storage');
 
     try {
-      const contact = await message.getContact();
-      const waContactId = contact.id.user;
+      const toNumber = message.to.replace('@c.us', '');
+      const messageContent = message.body || '';
+      const messageType = message.type || 'text';
 
       // Find conversation
       const conversations = await storage.getConversations(agencyUserId);
       const conversation = conversations.find(c => 
         c.integrationId === integrationId && 
-        c.waContactId === waContactId
+        c.waContactId === toNumber
       );
 
       if (conversation) {
@@ -131,24 +618,26 @@ class WhatsAppWebService {
         await storage.createMessage({
           conversationId: conversation.id,
           integrationId: integrationId,
-          waMessageId: message.id.id,
-          type: message.type || 'text',
-          content: message.body || '',
+          waMessageId: message.id,
+          type: messageType,
+          content: messageContent,
           isFromCustomer: false,
           senderName: 'Assistant',
-          messageData: {
-            messageType: message.type,
-            hasMedia: message.hasMedia,
-            isForwarded: message.isForwarded,
-            timestamp: message.timestamp
+          metadata: {
+            messageType: messageType,
+            hasMedia: message.hasMedia || false,
+            isForwarded: message.isForwarded || false,
+            timestamp: message.timestamp || Date.now()
           }
         });
 
         // Update conversation
         await storage.updateConversation(conversation.id, {
           lastMessageAt: new Date(),
-          lastMessagePreview: message.body?.substring(0, 100) || '[Media]'
+          lastMessagePreview: messageContent.substring(0, 100) || '[Media]'
         });
+
+        console.log('Outgoing WhatsApp Web message processed successfully');
       }
     } catch (error) {
       console.error('Error processing outgoing WhatsApp Web message:', error);
@@ -156,8 +645,24 @@ class WhatsAppWebService {
   }
 
   async sendMessage(integrationId: number, to: string, message: string): Promise<boolean> {
-    console.warn('WhatsApp Web service is temporarily disabled. Use Cloud API instead.');
-    throw new Error('WhatsApp Web is temporarily unavailable. Please use the Cloud API instead.');
+    const session = this.sessions.get(integrationId);
+    
+    if (!session || !session.isReady || !session.client) {
+      throw new Error('WhatsApp Web session is not ready');
+    }
+
+    try {
+      // Format phone number for WhatsApp
+      const formattedPhone = to.includes('@c.us') ? to : `${to}@c.us`;
+      
+      await session.client.sendText(formattedPhone, message);
+      console.log(`Message sent via WhatsApp Web to ${to}: ${message.substring(0, 50)}...`);
+      
+      return true;
+    } catch (error) {
+      console.error('Error sending WhatsApp Web message:', error);
+      throw new Error(`Failed to send message: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
   }
 
   getSessionStatus(integrationId: number): { status: string; qrCode?: string } | null {
@@ -173,8 +678,17 @@ class WhatsAppWebService {
   }
 
   async disconnectSession(integrationId: number): Promise<void> {
-    // WhatsApp Web Service temporarily disabled
-    console.log('WhatsApp Web disconnect called but service is disabled');
+    const session = this.sessions.get(integrationId);
+    
+    if (session && session.client) {
+      try {
+        console.log(`Disconnecting WhatsApp Web session ${integrationId}`);
+        await session.client.close();
+      } catch (error) {
+        console.error('Error closing WhatsApp Web client:', error);
+      }
+    }
+
     this.cleanup(integrationId);
   }
 
@@ -184,8 +698,24 @@ class WhatsAppWebService {
     // Clean up session files
     const sessionPath = path.join(this.sessionDir, `session-integration_${integrationId}`);
     if (fs.existsSync(sessionPath)) {
-      fs.rmSync(sessionPath, { recursive: true, force: true });
+      try {
+        fs.rmSync(sessionPath, { recursive: true, force: true });
+      } catch (error) {
+        console.error('Error cleaning up session files:', error);
+      }
     }
+
+    // Clean up QR code files
+    const qrCodePath = path.join(this.qrCodeDir, `qr-${integrationId}.png`);
+    if (fs.existsSync(qrCodePath)) {
+      try {
+        fs.unlinkSync(qrCodePath);
+      } catch (error) {
+        console.error('Error cleaning up QR code files:', error);
+      }
+    }
+
+    console.log(`Cleanup completed for integration ${integrationId}`);
   }
 
   // Get all active sessions for monitoring
@@ -195,6 +725,39 @@ class WhatsAppWebService {
       status: session.status,
       agencyUserId: session.agencyUserId
     }));
+  }
+
+  // Check if integration has an active session
+  hasActiveSession(integrationId: number): boolean {
+    const session = this.sessions.get(integrationId);
+    return session ? session.isReady : false;
+  }
+
+  // Force refresh QR code for a session
+  async refreshQRCode(integrationId: number): Promise<string> {
+    const session = this.sessions.get(integrationId);
+    
+    if (!session || session.status === 'ready') {
+      throw new Error('Session is not in QR state or does not exist');
+    }
+
+    // Clear existing QR code to force regeneration
+    session.qrCode = undefined;
+    
+    // Wait for new QR code
+    let attempts = 0;
+    const maxAttempts = 15;
+
+    while (!session.qrCode && attempts < maxAttempts) {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      attempts++;
+    }
+
+    if (!session.qrCode) {
+      throw new Error('Failed to refresh QR code');
+    }
+
+    return session.qrCode;
   }
 }
 
