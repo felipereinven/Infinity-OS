@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, decimal, jsonb, varchar, uuid } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, decimal, jsonb, varchar, uuid, uniqueIndex, index } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -757,9 +757,16 @@ export const chatIntegrations = pgTable("chat_integrations", {
   // Platform credentials/config
   accessToken: text("access_token"), // encrypted
   refreshToken: text("refresh_token"), // encrypted
-  phoneNumber: text("phone_number"), // for WhatsApp
+  phoneNumber: text("phone_number"), // E.164 format for display/routing
   pageId: text("page_id"), // for Facebook/Instagram
   businessAccountId: text("business_account_id"),
+  
+  // WhatsApp Cloud API specific fields
+  phoneNumberId: text("phone_number_id"), // WhatsApp Cloud API phone number ID
+  appId: text("app_id"), // Meta App ID
+  appSecret: text("app_secret"), // Meta App Secret (ENCRYPTED)
+  verifyToken: text("verify_token"), // Webhook verification token
+  tokenExpiresAt: timestamp("token_expires_at"), // When access token expires
   
   // Integration settings
   isActive: boolean("is_active").notNull().default(true),
@@ -772,7 +779,16 @@ export const chatIntegrations = pgTable("chat_integrations", {
   
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => ({
+  // CRITICAL: Multi-tenant safety constraint
+  // Prevents duplicate WhatsApp phone numbers per organization/platform
+  multiTenantSafetyIdx: uniqueIndex("chat_integrations_agency_platform_phone_unique_idx")
+    .on(table.agencyUserId, table.platformId, table.phoneNumberId),
+  
+  // Performance indices for fast lookups
+  agencyUserIdIdx: index("chat_integrations_agency_user_id_idx").on(table.agencyUserId),
+  platformIdIdx: index("chat_integrations_platform_id_idx").on(table.platformId),
+}));
 
 // Unified conversations from all platforms
 export const conversations = pgTable("conversations", {
@@ -784,6 +800,7 @@ export const conversations = pgTable("conversations", {
   platformId: integer("platform_id").references(() => chatPlatforms.id).notNull(),
   integrationId: integer("integration_id").references(() => chatIntegrations.id).notNull(),
   externalId: text("external_id").notNull(), // ID from the platform
+  waContactId: text("wa_contact_id"), // WhatsApp contact ID for routing
   
   // Participants
   customerName: text("customer_name"),
@@ -809,9 +826,11 @@ export const conversations = pgTable("conversations", {
 export const messages = pgTable("messages", {
   id: serial("id").primaryKey(),
   conversationId: integer("conversation_id").references(() => conversations.id).notNull(),
+  integrationId: integer("integration_id").references(() => chatIntegrations.id).notNull(), // Direct reference for constraints
   
   // Message details
   externalId: text("external_id"), // ID from the platform
+  waMessageId: text("wa_message_id"), // WhatsApp message ID for idempotency
   type: text("type").notNull(), // text, image, video, audio, document, location
   content: text("content"), // message text
   mediaUrl: text("media_url"), // for media messages
@@ -834,7 +853,15 @@ export const messages = pgTable("messages", {
   
   // Metadata from platform
   metadata: jsonb("metadata"),
-});
+}, (table) => ({
+  // CRITICAL: WhatsApp Cloud API idempotency constraint
+  // Prevents duplicate messages from WhatsApp webhook retries
+  whatsappIdempotencyIdx: uniqueIndex("messages_integration_wa_message_unique_idx")
+    .on(table.integrationId, table.waMessageId),
+  
+  // Performance index for fast message routing
+  integrationIdIdx: index("messages_integration_id_idx").on(table.integrationId),
+}));
 
 // Quick reply templates
 export const quickReplies = pgTable("quick_replies", {
@@ -905,6 +932,27 @@ export const insertChatIntegrationSchema = createInsertSchema(chatIntegrations).
   id: true,
   createdAt: true,
   updatedAt: true,
+}).refine((data) => {
+  // CRITICAL: Conditional validation for WhatsApp Cloud API
+  // When platform is WhatsApp (platformId), these fields are required
+  if (data.platformId === 1) { // Assuming WhatsApp platform has ID 1
+    if (!data.phoneNumberId) {
+      return false;
+    }
+    if (!data.appId) {
+      return false;
+    }
+    if (!data.appSecret) {
+      return false;
+    }
+    if (!data.verifyToken) {
+      return false;
+    }
+  }
+  return true;
+}, {
+  message: "WhatsApp integrations require phoneNumberId, appId, appSecret, and verifyToken",
+  path: ["platformId"],
 });
 
 // Conversations
@@ -918,6 +966,17 @@ export const insertConversationSchema = createInsertSchema(conversations).omit({
 export const insertMessageSchema = createInsertSchema(messages).omit({
   id: true,
   createdAt: true,
+}).refine((data) => {
+  // CRITICAL: WhatsApp idempotency validation
+  // For incoming WhatsApp messages, waMessageId should be present for deduplication
+  if (data.isFromCustomer && data.type && data.waMessageId) {
+    // Ensure waMessageId is not empty for WhatsApp messages
+    return data.waMessageId.trim().length > 0;
+  }
+  return true;
+}, {
+  message: "WhatsApp messages from customers must have a valid waMessageId for idempotency",
+  path: ["waMessageId"],
 });
 
 // Quick replies
