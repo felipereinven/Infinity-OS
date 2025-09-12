@@ -178,8 +178,18 @@ export default function WhatsAppQRModal({ isOpen, onClose, onSuccess }: WhatsApp
       setPollingInterval(null);
     }
     
-    // If we created an integration but didn't connect, clean it up
+    onClose();
+  };
+
+  const handleCancel = () => {
+    if (pollingInterval) {
+      clearInterval(pollingInterval);
+      setPollingInterval(null);
+    }
+    
+    // Only disconnect if user explicitly cancels and we're not connected
     if (integrationId && step !== 'connected') {
+      console.log(`🧹 User cancelled - cleaning up integration ${integrationId}`);
       fetch(`/api/whatsapp-web/${integrationId}/disconnect`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' }
@@ -347,7 +357,7 @@ export default function WhatsAppQRModal({ isOpen, onClose, onSuccess }: WhatsApp
               </Button>
             )}
             <Button
-              onClick={handleClose}
+              onClick={step === 'connected' ? handleClose : handleCancel}
               variant={step === 'connected' ? 'default' : 'outline'}
               data-testid="button-close-qr"
             >
