@@ -73,6 +73,7 @@ interface Conversation {
   customerName?: string;
   customerPhone?: string;
   customerEmail?: string;
+  customerAvatarUrl?: string; // Add missing customerAvatarUrl property
   status: string;
   priority: string;
   lastMessageAt?: string;
@@ -134,7 +135,7 @@ export default function ChatInbox() {
   });
 
   // Fetch conversation details with messages
-  const { data: conversationDetails } = useQuery<{ messages: Message[] }>({
+  const { data: conversationDetails, isLoading: messagesLoading } = useQuery<Conversation & { messages: Message[] }>({
     queryKey: ["/api/crm/conversations", selectedConversation?.id],
     enabled: !!selectedConversation,
   });
