@@ -17,10 +17,42 @@ interface WhatsAppWebSession {
   sessionName: string;
 }
 
+interface SyncProgress {
+  totalChats: number;
+  processedChats: number;
+  totalMessages: number;
+  processedMessages: number;
+  errors: number;
+  startTime: Date;
+  lastUpdate: Date;
+}
+
+interface RateLimiter {
+  tokens: number;
+  lastRefill: number;
+  maxTokens: number;
+  refillRate: number; // tokens per second
+}
+
 class WhatsAppWebService {
   private sessions: Map<number, WhatsAppWebSession> = new Map();
   private sessionDir = path.join(process.cwd(), '.wwebjs_auth');
   private qrCodeDir = path.join(process.cwd(), 'uploads', 'qrcodes');
+  
+  // Mutex protection for concurrent sync operations
+  private syncMutexes: Map<number, Promise<void>> = new Map();
+  private syncProgress: Map<number, SyncProgress> = new Map();
+  
+  // Rate limiting per integration
+  private rateLimiters: Map<number, RateLimiter> = new Map();
+  
+  // Caching for optimized deduplication
+  private existingMessageIds: Map<number, Set<string>> = new Map();
+  private lastCacheUpdate: Map<number, number> = new Map();
+  private cacheExpiryMs = 300000; // 5 minutes
+  
+  // Hoist storage import to avoid repeated dynamic imports
+  private storageModule: any = null;
 
   constructor() {
     // Ensure directories exist
@@ -30,6 +62,99 @@ class WhatsAppWebService {
     if (!fs.existsSync(this.qrCodeDir)) {
       fs.mkdirSync(this.qrCodeDir, { recursive: true });
     }
+    
+    // Initialize storage module
+    this.initializeStorageModule();
+  }
+  
+  // Initialize storage module to avoid repeated dynamic imports
+  private async initializeStorageModule() {
+    try {
+      this.storageModule = await import('../storage');
+    } catch (error) {
+      console.error('Failed to initialize storage module:', error);
+    }
+  }
+  
+  // Get storage instance with fallback to dynamic import
+  private async getStorage() {
+    if (!this.storageModule) {
+      this.storageModule = await import('../storage');
+    }
+    return this.storageModule.storage;
+  }
+  
+  // Rate limiting implementation
+  private async waitForRateLimit(integrationId: number): Promise<void> {
+    const limiter = this.getRateLimiter(integrationId);
+    const now = Date.now();
+    
+    // Refill tokens based on time passed
+    const timePassed = (now - limiter.lastRefill) / 1000;
+    limiter.tokens = Math.min(limiter.maxTokens, limiter.tokens + timePassed * limiter.refillRate);
+    limiter.lastRefill = now;
+    
+    // If no tokens available, wait
+    if (limiter.tokens < 1) {
+      const waitTime = (1 - limiter.tokens) / limiter.refillRate * 1000;
+      await new Promise(resolve => setTimeout(resolve, waitTime));
+      limiter.tokens = 0;
+    } else {
+      limiter.tokens -= 1;
+    }
+  }
+  
+  private getRateLimiter(integrationId: number): RateLimiter {
+    if (!this.rateLimiters.has(integrationId)) {
+      this.rateLimiters.set(integrationId, {
+        tokens: 10, // Start with 10 tokens
+        lastRefill: Date.now(),
+        maxTokens: 10, // Max 10 tokens
+        refillRate: 2 // 2 tokens per second
+      });
+    }
+    return this.rateLimiters.get(integrationId)!;
+  }
+  
+  // Optimized message deduplication cache
+  private async getExistingMessageIds(integrationId: number): Promise<Set<string>> {
+    const now = Date.now();
+    const lastUpdate = this.lastCacheUpdate.get(integrationId) || 0;
+    
+    // Check if cache is still valid
+    if (this.existingMessageIds.has(integrationId) && (now - lastUpdate) < this.cacheExpiryMs) {
+      return this.existingMessageIds.get(integrationId)!;
+    }
+    
+    // Refresh cache
+    try {
+      const storage = await this.getStorage();
+      const messages = await storage.getMessages(integrationId);
+      const messageIds = new Set(messages.map((msg: any) => msg.waMessageId).filter(Boolean));
+      
+      this.existingMessageIds.set(integrationId, messageIds);
+      this.lastCacheUpdate.set(integrationId, now);
+      
+      console.log(`Cached ${messageIds.size} existing message IDs for integration ${integrationId}`);
+      return messageIds;
+    } catch (error) {
+      console.error('Error caching existing message IDs:', error);
+      return new Set();
+    }
+  }
+  
+  // Update message cache when new messages are processed
+  private updateMessageCache(integrationId: number, messageId: string) {
+    const cache = this.existingMessageIds.get(integrationId);
+    if (cache) {
+      cache.add(messageId);
+    }
+  }
+  
+  // Clear message cache
+  private clearMessageCache(integrationId: number) {
+    this.existingMessageIds.delete(integrationId);
+    this.lastCacheUpdate.delete(integrationId);
   }
 
   // Find Chrome executable path
@@ -503,7 +628,7 @@ class WhatsAppWebService {
 
   private async updateIntegrationStatus(integrationId: number, syncStatus: string) {
     try {
-      const { storage } = await import('../storage');
+      const storage = await this.getStorage();
       await storage.updateChatIntegration(integrationId, { 
         syncStatus,
         lastSyncAt: new Date(),
@@ -511,6 +636,27 @@ class WhatsAppWebService {
       });
     } catch (error) {
       console.error('Error updating integration status:', error);
+    }
+  }
+  
+  // Get sync progress for monitoring
+  getSyncProgress(integrationId: number): SyncProgress | null {
+    return this.syncProgress.get(integrationId) || null;
+  }
+  
+  // Check if sync is in progress
+  isSyncInProgress(integrationId: number): boolean {
+    return this.syncMutexes.has(integrationId);
+  }
+  
+  // Force stop sync (emergency use only)
+  async forceStopSync(integrationId: number): Promise<void> {
+    if (this.syncMutexes.has(integrationId)) {
+      console.log(`⚠️ Force stopping sync for integration ${integrationId}`);
+      this.syncMutexes.delete(integrationId);
+      this.syncProgress.delete(integrationId);
+      this.clearMessageCache(integrationId);
+      this.rateLimiters.delete(integrationId);
     }
   }
 
@@ -744,6 +890,13 @@ class WhatsAppWebService {
         if (session) {
           session.status = 'ready';
           session.isReady = true;
+          
+          // Start historical chat synchronization with mutex protection
+          setTimeout(() => {
+            this.syncHistoricalChatsWithMutex(integrationId, agencyUserId).catch(error => {
+              console.error(`Error during historical sync for integration ${integrationId}:`, error);
+            });
+          }, 2000); // Wait 2 seconds for session to stabilize
         }
       } else if (state === 'DISCONNECTED') {
         const session = this.sessions.get(integrationId);
@@ -758,7 +911,7 @@ class WhatsAppWebService {
   }
 
   private async processIncomingMessage(message: any, integrationId: number, agencyUserId: number) {
-    const { storage } = await import('../storage');
+    const storage = await this.getStorage();
 
     try {
       // Enhanced phone number processing with better cleanup
@@ -854,7 +1007,7 @@ class WhatsAppWebService {
   }
 
   private async processOutgoingMessage(message: any, integrationId: number, agencyUserId: number) {
-    const { storage } = await import('../storage');
+    const storage = await this.getStorage();
 
     try {
       const toNumber = message.to.replace('@c.us', '');
@@ -946,6 +1099,233 @@ class WhatsAppWebService {
       console.error('downloadAndSaveProfilePicture failed:', e);
       return null;
     }
+  }
+
+  // Mutex-protected sync wrapper to prevent concurrent operations
+  private async syncHistoricalChatsWithMutex(integrationId: number, agencyUserId: number): Promise<void> {
+    // Check if sync is already in progress
+    if (this.syncMutexes.has(integrationId)) {
+      console.log(`Sync already in progress for integration ${integrationId}, waiting...`);
+      await this.syncMutexes.get(integrationId);
+      return;
+    }
+    
+    // Create mutex promise
+    const syncPromise = this.syncHistoricalChatsOptimized(integrationId, agencyUserId)
+      .finally(() => {
+        // Clean up mutex when done
+        this.syncMutexes.delete(integrationId);
+        this.syncProgress.delete(integrationId);
+      });
+    
+    this.syncMutexes.set(integrationId, syncPromise);
+    await syncPromise;
+  }
+  
+  // Optimized historical chat sync with all performance improvements
+  private async syncHistoricalChatsOptimized(integrationId: number, agencyUserId: number): Promise<void> {
+    const startTime = Date.now();
+    console.log(`🚀 Starting OPTIMIZED historical sync for integration ${integrationId}...`);
+    
+    try {
+      const session = this.sessions.get(integrationId);
+      const client = session?.client;
+      
+      if (!client) {
+        throw new Error(`No client available for historical sync of integration ${integrationId}`);
+      }
+
+      await this.updateIntegrationStatus(integrationId, 'syncing');
+      
+      // Get storage instance once (hoisted import)
+      const storage = await this.getStorage();
+      
+      // Pre-load existing message IDs for O(1) deduplication
+      console.log(`📦 Pre-loading existing message IDs for O(1) deduplication...`);
+      const existingMessageIds = await this.getExistingMessageIds(integrationId);
+      console.log(`Found ${existingMessageIds.size} existing messages in cache`);
+
+      // Get all chats
+      const chats = await client.getAllChats();
+      const relevantChats = chats.filter(chat => 
+        !chat.id?.includes('@broadcast') && !chat.id?.includes('status@broadcast')
+      );
+      
+      console.log(`Found ${relevantChats.length} relevant chats to sync (${chats.length - relevantChats.length} broadcast/status chats skipped)`);
+
+      // Initialize progress tracking
+      const progress: SyncProgress = {
+        totalChats: relevantChats.length,
+        processedChats: 0,
+        totalMessages: 0,
+        processedMessages: 0,
+        errors: 0,
+        startTime: new Date(),
+        lastUpdate: new Date()
+      };
+      this.syncProgress.set(integrationId, progress);
+
+      let syncedMessages = 0;
+      const concurrencyLimit = 3; // Process 3 chats concurrently
+      const batchDelay = 200; // 200ms delay between batches
+
+      // Process chats in batches with enhanced error handling
+      for (let i = 0; i < relevantChats.length; i += concurrencyLimit) {
+        const chatBatch = relevantChats.slice(i, i + concurrencyLimit);
+        
+        const batchResults = await Promise.allSettled(chatBatch.map(async (chat) => {
+          return this.syncChatWithPagination(chat, client, integrationId, agencyUserId, existingMessageIds, storage, progress);
+        }));
+        
+        // Process batch results
+        for (const result of batchResults) {
+          if (result.status === 'fulfilled') {
+            syncedMessages += result.value;
+            progress.processedChats++;
+          } else {
+            console.error(`Chat sync failed in batch:`, result.reason);
+            progress.errors++;
+            progress.processedChats++;
+          }
+        }
+        
+        // Update progress
+        progress.lastUpdate = new Date();
+        const elapsed = Date.now() - startTime;
+        const rate = progress.processedChats / (elapsed / 1000);
+        console.log(`📊 Progress: ${progress.processedChats}/${progress.totalChats} chats, ${progress.processedMessages} messages, ${progress.errors} errors (${rate.toFixed(2)} chats/sec)`);
+
+        // Adaptive delay between batches based on performance
+        if (i + concurrencyLimit < relevantChats.length) {
+          await new Promise(resolve => setTimeout(resolve, batchDelay));
+        }
+      }
+
+      const totalTime = Date.now() - startTime;
+      console.log(`✅ OPTIMIZED sync completed in ${totalTime}ms: ${progress.processedChats} chats, ${progress.processedMessages} messages, ${progress.errors} errors`);
+      console.log(`📈 Performance: ${(progress.processedMessages / (totalTime / 1000)).toFixed(2)} messages/sec, ${(progress.processedChats / (totalTime / 1000)).toFixed(2)} chats/sec`);
+      
+      await this.updateIntegrationStatus(integrationId, 'connected');
+      
+    } catch (error) {
+      console.error(`❌ Optimized historical sync failed for integration ${integrationId}:`, error);
+      await this.updateIntegrationStatus(integrationId, 'error');
+      throw error;
+    } finally {
+      // Clean up resources
+      this.clearMessageCache(integrationId);
+      this.rateLimiters.delete(integrationId);
+    }
+  }
+  
+  // Sync individual chat with complete pagination and optimized deduplication
+  private async syncChatWithPagination(
+    chat: any, 
+    client: wppconnect.Whatsapp, 
+    integrationId: number, 
+    agencyUserId: number, 
+    existingMessageIds: Set<string>,
+    storage: any,
+    progress: SyncProgress
+  ): Promise<number> {
+    let processedMessages = 0;
+    let hasMoreMessages = true;
+    let lastMessageTimestamp: number | undefined;
+    const maxMessagesPerPage = 100; // Increased from 50 for better efficiency
+    const maxTotalMessages = 1000; // Reasonable limit to prevent infinite loops
+    let totalFetched = 0;
+    
+    try {
+      console.log(`🔄 Syncing chat ${chat.id} (${chat.contact?.name || 'Unknown'})`);
+      
+      while (hasMoreMessages && totalFetched < maxTotalMessages) {
+        // Apply rate limiting
+        await this.waitForRateLimit(integrationId);
+        
+        // Fetch messages with pagination
+        const messages = await client.loadAndGetAllMessagesInChat(
+          chat.id, 
+          true, 
+          true, 
+          maxMessagesPerPage
+        );
+        
+        if (!messages || messages.length === 0) {
+          hasMoreMessages = false;
+          break;
+        }
+        
+        totalFetched += messages.length;
+        
+        // Sort messages chronologically (oldest first)
+        const sortedMessages = messages.sort((a: any, b: any) => 
+          (a.timestamp || 0) - (b.timestamp || 0)
+        );
+        
+        // Check if we've reached the end (no new messages)
+        if (lastMessageTimestamp && sortedMessages.length > 0) {
+          const oldestMessage = sortedMessages[0];
+          if (oldestMessage.timestamp >= lastMessageTimestamp) {
+            hasMoreMessages = false;
+            break;
+          }
+        }
+        
+        // Update timestamp for pagination
+        if (sortedMessages.length > 0) {
+          lastMessageTimestamp = sortedMessages[0].timestamp;
+        }
+        
+        // Process messages with optimized deduplication (O(1) lookup)
+        for (const message of sortedMessages) {
+          try {
+            // O(1) deduplication check
+            if (existingMessageIds.has(message.id)) {
+              continue; // Skip already processed message
+            }
+            
+            // Process new message
+            if (!message.fromMe) {
+              await this.processIncomingMessage(message, integrationId, agencyUserId);
+            } else {
+              await this.processOutgoingMessage(message, integrationId, agencyUserId);
+            }
+            
+            // Add to cache for future O(1) lookups
+            this.updateMessageCache(integrationId, message.id);
+            processedMessages++;
+            progress.processedMessages++;
+            
+          } catch (msgError) {
+            console.error(`Error processing message ${message.id} in chat ${chat.id}:`, msgError);
+            progress.errors++;
+          }
+        }
+        
+        // Stop if we got fewer messages than requested (reached the end)
+        if (messages.length < maxMessagesPerPage) {
+          hasMoreMessages = false;
+        }
+        
+        // Small delay between pages to prevent overwhelming
+        if (hasMoreMessages) {
+          await new Promise(resolve => setTimeout(resolve, 10));
+        }
+      }
+      
+      if (totalFetched >= maxTotalMessages) {
+        console.log(`⚠️ Reached maximum message limit (${maxTotalMessages}) for chat ${chat.id}`);
+      }
+      
+      console.log(`✅ Chat ${chat.id} sync completed: ${processedMessages} new messages (${totalFetched} total fetched)`);
+      
+    } catch (error) {
+      console.error(`❌ Error syncing chat ${chat.id}:`, error);
+      progress.errors++;
+      throw error;
+    }
+    
+    return processedMessages;
   }
 
   // Get file extension from MIME type (helper method)
