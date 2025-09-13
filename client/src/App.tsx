@@ -165,7 +165,7 @@ function Router() {
         </ProtectedRoute>
       </Route>
       
-      <Route path="/chat-inbox">
+      <Route path="/crm/chat-inbox">
         <ProtectedRoute>
           <MainLayout>
             <ChatInbox />

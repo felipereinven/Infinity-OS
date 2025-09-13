@@ -727,7 +727,7 @@ class WhatsAppWebService {
         try {
           // Try to get profile picture
           const profilePic = await client.getProfilePicFromServer(message.from);
-          if (profilePic) {
+          if (profilePic && typeof profilePic === 'string') {
             profilePicUrl = await this.downloadAndSaveProfilePicture(profilePic, phoneNumber, integrationId);
           }
 
@@ -1188,9 +1188,9 @@ class WhatsAppWebService {
       const existingMessageIds = await this.getExistingMessageIds(integrationId);
       console.log(`Found ${existingMessageIds.size} existing messages in cache`);
 
-      // Get all chats with improved filtering
+      // Get all chats with improved filtering using new API
       console.log(`📥 Fetching all chats from WhatsApp Web...`);
-      const chats = await client.getAllChats();
+      const chats = await client.listChats();
       console.log(`📋 Retrieved ${chats.length} total chats from WhatsApp Web`);
       
       // More permissive filtering - only exclude obvious system chats
