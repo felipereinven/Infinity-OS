@@ -1074,6 +1074,7 @@ export default function Integrations() {
             description: 'Tu WhatsApp Web se ha conectado exitosamente',
           });
         }}
+        existingIntegrations={integrations}
       />
       </div>
     </div>

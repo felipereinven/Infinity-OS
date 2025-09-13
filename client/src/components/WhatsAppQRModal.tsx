@@ -7,13 +7,26 @@ import { Loader2, CheckCircle2, AlertCircle, QrCode, Smartphone } from 'lucide-r
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 
+interface ChatIntegration {
+  id: number;
+  platformId: number;
+  phoneNumber?: string;
+  apiKey?: string;
+  webhookUrl?: string;
+  isActive: boolean;
+  syncStatus: string;
+  connectionType?: string;
+  createdAt: string;
+}
+
 interface WhatsAppQRModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  existingIntegrations?: ChatIntegration[];
 }
 
-export default function WhatsAppQRModal({ isOpen, onClose, onSuccess }: WhatsAppQRModalProps) {
+export default function WhatsAppQRModal({ isOpen, onClose, onSuccess, existingIntegrations = [] }: WhatsAppQRModalProps) {
   const { toast } = useToast();
   const [step, setStep] = useState<'creating' | 'qr_display' | 'scanning' | 'connected' | 'error'>('creating');
   const [qrCode, setQrCode] = useState<string>('');
@@ -48,24 +61,46 @@ export default function WhatsAppQRModal({ isOpen, onClose, onSuccess }: WhatsApp
   const initializeWhatsAppWeb = async () => {
     try {
       setStep('creating');
-      setStatusMessage('Creando integración WhatsApp Web...');
+      
+      // Check if there's an existing WhatsApp Web QR integration
+      const existingWebQRIntegration = existingIntegrations.find(i => 
+        i.platformId === 1 && i.connectionType === 'web_qr'
+      );
 
-      // Create WhatsApp Web integration
-      console.log('🔄 Creating WhatsApp Web integration...');
-      const response1 = await fetch('/api/whatsapp-web/integrations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({})
-      });
+      let integration;
+      
+      if (existingWebQRIntegration) {
+        console.log('🔄 Found existing WhatsApp Web QR integration, reactivating:', existingWebQRIntegration.id);
+        setStatusMessage('Reactivando integración WhatsApp Web existente...');
+        
+        // Reactivate existing integration using PATCH
+        const response1 = await apiRequest('PATCH', `/api/crm/chat-integrations/${existingWebQRIntegration.id}`, { 
+          isActive: true,
+          syncStatus: 'pending' 
+        });
+        
+        integration = { id: existingWebQRIntegration.id };
+        console.log('✅ Existing integration reactivated:', integration);
+      } else {
+        console.log('🔄 Creating new WhatsApp Web integration...');
+        setStatusMessage('Creando integración WhatsApp Web...');
+        
+        // Create WhatsApp Web integration
+        const response1 = await fetch('/api/whatsapp-web/integrations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
 
-      if (!response1.ok) {
-        const errorData = await response1.text();
-        console.error('❌ Failed to create integration:', response1.status, errorData);
-        throw new Error(`Failed to create integration: ${response1.status} ${errorData}`);
+        if (!response1.ok) {
+          const errorData = await response1.text();
+          console.error('❌ Failed to create integration:', response1.status, errorData);
+          throw new Error(`Failed to create integration: ${response1.status} ${errorData}`);
+        }
+
+        integration = await response1.json();
+        console.log('✅ Integration created:', integration);
       }
-
-      const integration = await response1.json();
-      console.log('✅ Integration created:', integration);
 
       if (!integration?.id) {
         console.error('❌ Invalid integration response:', integration);
