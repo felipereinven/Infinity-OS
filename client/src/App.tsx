@@ -66,6 +66,7 @@ function Router() {
       
       {/* Authentication */}
       <Route path="/auth" component={AuthPage} />
+      <Route path="/login" component={AuthPage} />
       <Route path="/tfa-verify" component={TFAVerificationPage} />
       
       {/* Dashboard and protected routes with layout */}
