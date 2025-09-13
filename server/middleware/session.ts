@@ -18,10 +18,9 @@ export const sessionConfig = {
 };
 
 export function setupSession(app: Express) {
-  // Trust proxy in production (Replit deployment)
-  if (process.env.NODE_ENV === "production") {
-    app.set('trust proxy', 1);
-  }
+  // Trust proxy in all environments (Replit deployment)
+  // This is needed for proper rate limiting and X-Forwarded-For header handling
+  app.set('trust proxy', 1);
   
   app.use(session(sessionConfig));
 }

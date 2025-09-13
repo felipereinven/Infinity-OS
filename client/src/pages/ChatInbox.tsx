@@ -231,9 +231,9 @@ export default function ChatInbox() {
   };
 
   return (
-    <div className="h-full flex">
+    <div className="h-full flex overflow-hidden">
       {/* Sidebar - Conversations List */}
-      <div className="w-1/3 border-r border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
+      <div className="w-1/3 border-r border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex flex-col overflow-hidden">
         <div className="p-4 border-b border-gray-200 dark:border-gray-700">
           <div className="flex items-center justify-between mb-4">
             <h1 className="text-xl font-semibold">Bandeja de Entrada</h1>
@@ -290,7 +290,7 @@ export default function ChatInbox() {
         </div>
 
         {/* Conversations List */}
-        <ScrollArea className="flex-1">
+        <ScrollArea className="flex-1 h-0">
           {conversationsLoading ? (
             <div className="p-4 text-center">Cargando conversaciones...</div>
           ) : filteredConversations.length === 0 ? (
@@ -311,6 +311,7 @@ export default function ChatInbox() {
                     <div className="flex items-start space-x-3">
                       <div className="relative">
                         <Avatar className="h-10 w-10">
+                          <AvatarImage src={conversation.customerAvatarUrl || undefined} />
                           <AvatarFallback>
                             {conversation.customerName?.charAt(0) || "U"}
                           </AvatarFallback>

@@ -246,11 +246,53 @@ class WhatsAppWebService {
 
   async initializeSession(integrationId: number, agencyUserId: number): Promise<string> {
     try {
-      // Clean up any existing session
-      await this.disconnectSession(integrationId);
+      // SINGLETON VERIFICATION: Check if there's already an active session
+      const existingSession = this.sessions.get(integrationId);
+      if (existingSession) {
+        console.log(`🔍 Found existing session for integration ${integrationId}, status: ${existingSession.status}`);
+        
+        // If session is ready and stable, return existing QR or indicate ready
+        if (existingSession.isReady && existingSession.status === 'ready') {
+          console.log(`✅ Session ${integrationId} already ready, no need to reinitialize`);
+          return 'SESSION_READY';
+        }
+        
+        // If session is waiting for QR scan, return existing QR
+        if (existingSession.status === 'qr_ready' && existingSession.qrCode) {
+          console.log(`🔄 Session ${integrationId} already has QR ready, returning existing QR`);
+          return existingSession.qrCode;
+        }
+        
+        // Only disconnect if session is in error state or truly disconnected
+        if (existingSession.status === 'disconnected' || existingSession.status === 'initializing') {
+          console.log(`🧹 Cleaning up failed session ${integrationId} before creating new one`);
+          await this.disconnectSession(integrationId);
+        } else {
+          console.log(`⏳ Session ${integrationId} in progress (${existingSession.status}), waiting...`);
+          // Wait for existing session to complete
+          let attempts = 0;
+          while (attempts < 30 && existingSession.status !== 'ready' && existingSession.status !== 'qr_ready' && existingSession.status !== 'disconnected') {
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            attempts++;
+          }
+          
+          if (existingSession.status === 'qr_ready' && existingSession.qrCode) {
+            return existingSession.qrCode;
+          }
+          if (existingSession.status === 'ready') {
+            return 'SESSION_READY';
+          }
+          
+          // If still not ready after waiting, do NOT create new session - throw error instead
+          if (existingSession.status !== 'disconnected') {
+            console.log(`⚠️ Session ${integrationId} stuck in ${existingSession.status} state, refusing to create duplicate`);
+            throw new Error(`Session in progress (${existingSession.status}). Please wait or disconnect first.`);
+          }
+        }
+      }
 
       const sessionName = `session-integration_${integrationId}`;
-      console.log(`Initializing WhatsApp Web session: ${sessionName}`);
+      console.log(`🚀 Creating NEW WhatsApp Web session: ${sessionName}`);
 
       // Initialize session state
       const sessionState: WhatsAppWebSession = {
@@ -949,6 +991,7 @@ class WhatsAppWebService {
           customerName: contactInfo.displayName,
           customerPhone: fromNumber,
           customerEmail: contactInfo.email || null,
+          customerAvatarUrl: contactInfo.profilePicUrl || null, // Include profile picture
           assignedUserId: agencyUserId,
           status: 'open' as const,
           priority: 'normal' as const,
@@ -1145,11 +1188,21 @@ class WhatsAppWebService {
       const existingMessageIds = await this.getExistingMessageIds(integrationId);
       console.log(`Found ${existingMessageIds.size} existing messages in cache`);
 
-      // Get all chats
+      // Get all chats with improved filtering
+      console.log(`📥 Fetching all chats from WhatsApp Web...`);
       const chats = await client.getAllChats();
-      const relevantChats = chats.filter(chat => 
-        !chat.id?.includes('@broadcast') && !chat.id?.includes('status@broadcast')
-      );
+      console.log(`📋 Retrieved ${chats.length} total chats from WhatsApp Web`);
+      
+      // More permissive filtering - only exclude obvious system chats
+      const relevantChats = chats.filter(chat => {
+        const chatId = chat.id || '';
+        const isSystemChat = chatId.includes('status@broadcast') || chatId.includes('announcement');
+        const isValidChat = chatId.includes('@c.us') || chatId.includes('@g.us'); // Individual or group
+        
+        console.log(`📋 Evaluating chat: ${chatId} | System: ${isSystemChat} | Valid: ${isValidChat} | Name: ${chat.contact?.name || chat.name || 'Unknown'}`);
+        
+        return !isSystemChat && (isValidChat || chatId.length > 0);
+      });
       
       console.log(`Found ${relevantChats.length} relevant chats to sync (${chats.length - relevantChats.length} broadcast/status chats skipped)`);
 

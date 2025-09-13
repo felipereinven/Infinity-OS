@@ -812,6 +812,7 @@ export const conversations = pgTable("conversations", {
   customerName: text("customer_name"),
   customerPhone: text("customer_phone"),
   customerEmail: text("customer_email"),
+  customerAvatarUrl: text("customer_avatar_url"), // Profile picture URL
   assignedUserId: integer("assigned_user_id").references(() => users.id),
   
   // Conversation status
