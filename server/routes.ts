@@ -145,6 +145,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Missing required fields" });
       }
 
+      // Normalize email to lowercase to avoid case-sensitivity issues
+      const normalizedEmail = email.trim().toLowerCase();
+
       // Verify reCAPTCHA
       const isRecaptchaValid = await verifyRecaptcha(recaptchaToken);
       if (!isRecaptchaValid) {
@@ -152,7 +155,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Check if user already exists
-      const existingUser = await storage.getUserByEmail(email);
+      const existingUser = await storage.getUserByEmail(normalizedEmail);
       if (existingUser) {
         return res.status(400).json({ message: "User already exists with this email" });
       }
@@ -162,12 +165,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Create user
       const userData = {
-        email,
+        email: normalizedEmail,
         password: hashedPassword,
         firstName,
         lastName,
         organizationName,
-        username: username || email.split('@')[0],
+        username: username || normalizedEmail.split('@')[0],
         role: "admin" // Default role for now
       };
 
@@ -193,14 +196,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Email and password are required" });
       }
 
+      // Normalize email to lowercase to avoid case-sensitivity issues
+      const normalizedEmail = email.trim().toLowerCase();
+
       // Verify reCAPTCHA
       const isRecaptchaValid = await verifyRecaptcha(recaptchaToken);
       if (!isRecaptchaValid) {
+        console.error('❌ reCAPTCHA verification failed for:', normalizedEmail);
         return res.status(400).json({ message: "Invalid reCAPTCHA verification" });
       }
 
       // Find user by email
-      const user = await storage.getUserByEmail(email);
+      const user = await storage.getUserByEmail(normalizedEmail);
       if (!user) {
         return res.status(401).json({ message: "Invalid credentials" });
       }
