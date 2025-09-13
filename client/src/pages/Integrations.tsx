@@ -45,13 +45,14 @@ interface ChatPlatform {
 
 interface ChatIntegration {
   id: number;
-  platform_id: number;
-  phone_number?: string;
-  api_key?: string;
-  webhook_url?: string;
-  is_active: boolean;
-  sync_status: string;
-  created_at: string;
+  platformId: number;
+  phoneNumber?: string;
+  apiKey?: string;
+  webhookUrl?: string;
+  isActive: boolean;
+  syncStatus: string;
+  connectionType?: string;
+  createdAt: string;
 }
 
 const platforms: ChatPlatform[] = [
@@ -227,9 +228,9 @@ export default function Integrations() {
   });
 
   const handleConnect = (platform: ChatPlatform) => {
-    const existingIntegration = integrations.find(i => i.platform_id === platform.id);
+    const existingIntegration = integrations.find(i => i.platformId === platform.id);
     
-    if (existingIntegration && existingIntegration.is_active) {
+    if (existingIntegration && existingIntegration.isActive) {
       // Disconnect
       updateIntegrationMutation.mutate({
         id: existingIntegration.id,
@@ -242,6 +243,10 @@ export default function Integrations() {
       // OAuth flow for social media
       handleOAuthConnect(platform);
     }
+  };
+
+  const getWhatsAppWebQRIntegration = () => {
+    return integrations.find(i => i.platformId === 1 && i.connectionType === 'web_qr');
   };
 
   const handleWhatsAppCloudAPI = () => {
@@ -381,7 +386,7 @@ export default function Integrations() {
   const toggleIntegration = (integration: ChatIntegration) => {
     updateIntegrationMutation.mutate({
       id: integration.id,
-      data: { isActive: !integration.is_active }
+      data: { isActive: !integration.isActive }
     });
   };
 
@@ -389,12 +394,19 @@ export default function Integrations() {
     setShowPasswords(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const getIntegrationStatus = (platformId: number) => {
-    const integration = integrations.find(i => i.platform_id === platformId);
+  const getIntegrationStatus = (platformId: number, connectionType?: string) => {
+    // For WhatsApp Web QR, specifically look for web_qr integrations
+    let integration;
+    if (platformId === 1 && connectionType === 'web_qr') {
+      integration = integrations.find(i => i.platformId === platformId && i.connectionType === 'web_qr');
+    } else {
+      integration = integrations.find(i => i.platformId === platformId);
+    }
+    
     if (!integration) return { status: 'not_configured', label: 'No configurado', color: 'bg-gray-400' };
-    if (!integration.is_active) return { status: 'inactive', label: 'Inactivo', color: 'bg-yellow-500' };
-    if (integration.sync_status === 'connected') return { status: 'connected', label: 'Conectado', color: 'bg-green-500' };
-    if (integration.sync_status === 'error') return { status: 'error', label: 'Error', color: 'bg-red-500' };
+    if (!integration.isActive) return { status: 'inactive', label: 'Inactivo', color: 'bg-yellow-500' };
+    if (integration.syncStatus === 'connected') return { status: 'connected', label: 'Conectado', color: 'bg-green-500' };
+    if (integration.syncStatus === 'error') return { status: 'error', label: 'Error', color: 'bg-red-500' };
     return { status: 'pending', label: 'Pendiente', color: 'bg-blue-500' };
   };
 
@@ -456,7 +468,7 @@ export default function Integrations() {
       {/* Platform Configuration */}
       <div className="space-y-4">
         {platforms.map(platform => {
-          const integration = integrations.find(i => i.platform_id === platform.id);
+          const integration = integrations.find(i => i.platformId === platform.id);
           const IconComponent = platform.icon;
           const isExpanded = expandedPlatform === platform.id;
           
@@ -473,13 +485,13 @@ export default function Integrations() {
                         <span>{platform.name}</span>
                         {integration && (
                           <div className="flex items-center space-x-2">
-                            {integration.sync_status === 'connected' ? (
+                            {integration.syncStatus === 'connected' ? (
                               <CheckCircle2 className="h-5 w-5 text-green-500" />
                             ) : (
                               <AlertCircle className="h-5 w-5 text-yellow-500" />
                             )}
                             <Switch
-                              checked={integration.is_active}
+                              checked={integration.isActive}
                               onCheckedChange={() => toggleIntegration(integration)}
                               onClick={(e) => e.stopPropagation()}
                             />
@@ -504,60 +516,133 @@ export default function Integrations() {
                     <div className="space-y-6">
                       <h3 className="text-xl font-semibold mb-6">Conectar {platform.name}</h3>
                       
-                      {!integration ? (
-                        <div className="text-center space-y-4">
-                          <div className={`w-20 h-20 ${platform.color} rounded-full flex items-center justify-center mx-auto`}>
-                            <IconComponent className="h-10 w-10 text-white" />
-                          </div>
-                          <p className="text-muted-foreground">
-                            {platform.description}
-                          </p>
+                      {/* Special handling for WhatsApp Web QR */}
+                      {platform.id === 1 ? (
+                        // WhatsApp - check for specific connection types
+                        (() => {
+                          const webQRIntegration = getWhatsAppWebQRIntegration();
                           
-                          {platform.id === 1 ? (
-                            // WhatsApp dual connection options
-                            <div className="space-y-3">
-                              <h4 className="font-medium text-gray-900 dark:text-gray-100">
-                                Elige tu método de conexión:
-                              </h4>
-                              
-                              <div className="grid grid-cols-1 gap-3">
-                                {/* WhatsApp Web QR Option */}
-                                <Card className="p-4 border-2 hover:border-green-300 transition-colors cursor-pointer"
-                                      onClick={handleWhatsAppWebQR}
-                                      data-testid="card-whatsapp-qr">
-                                  <div className="flex items-center space-x-3">
-                                    <div className="bg-green-100 p-2 rounded-lg">
-                                      <QrCode className="h-6 w-6 text-green-600" />
-                                    </div>
-                                    <div className="text-left flex-1">
-                                      <h5 className="font-medium text-sm">WhatsApp Web (Recomendado)</h5>
-                                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                                        Escanea QR como WhatsApp Web - Simple y rápido
-                                      </p>
-                                    </div>
-                                  </div>
-                                </Card>
-                                
-                                {/* WhatsApp Cloud API Option */}
-                                <Card className="p-4 border-2 hover:border-blue-300 transition-colors cursor-pointer"
-                                      onClick={handleWhatsAppCloudAPI}
-                                      data-testid="card-whatsapp-cloud">
-                                  <div className="flex items-center space-x-3">
-                                    <div className="bg-blue-100 p-2 rounded-lg">
-                                      <CloudUpload className="h-6 w-6 text-blue-600" />
-                                    </div>
-                                    <div className="text-left flex-1">
-                                      <h5 className="font-medium text-sm">WhatsApp Cloud API</h5>
-                                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                                        Para usuarios avanzados con credenciales de Meta
-                                      </p>
-                                    </div>
-                                  </div>
-                                </Card>
+                          if (webQRIntegration) {
+                            // WhatsApp Web QR integration exists - show management options
+                            return (
+                              <div className="text-center space-y-4">
+                                <div className={`w-20 h-20 ${webQRIntegration.syncStatus === 'connected' ? 'bg-green-500' : webQRIntegration.syncStatus === 'error' ? 'bg-red-500' : 'bg-yellow-500'} rounded-full flex items-center justify-center mx-auto`}>
+                                  {webQRIntegration.syncStatus === 'connected' ? (
+                                    <CheckCircle2 className="h-10 w-10 text-white" />
+                                  ) : webQRIntegration.syncStatus === 'error' ? (
+                                    <AlertCircle className="h-10 w-10 text-white" />
+                                  ) : (
+                                    <QrCode className="h-10 w-10 text-white" />
+                                  )}
+                                </div>
+                                <div>
+                                  <p className="font-medium">
+                                    {webQRIntegration.syncStatus === 'connected' ? 'WhatsApp Web Conectado' : 
+                                     webQRIntegration.syncStatus === 'error' ? 'Error en WhatsApp Web' :
+                                     'WhatsApp Web Configurado'}
+                                  </p>
+                                  <p className="text-sm text-muted-foreground">
+                                    {webQRIntegration.syncStatus === 'connected' ? 'Tu WhatsApp Web está funcionando correctamente' :
+                                     webQRIntegration.syncStatus === 'error' ? 'Hay un problema con la conexión. Intenta reconectar.' :
+                                     'Configuración completada, esperando conexión'}
+                                  </p>
+                                </div>
+                                <div className="flex items-center justify-center space-x-2">
+                                  <Switch
+                                    checked={webQRIntegration.isActive}
+                                    onCheckedChange={() => toggleIntegration(webQRIntegration)}
+                                  />
+                                  <span className="text-sm">
+                                    {webQRIntegration.isActive ? 'Activo' : 'Pausado'}
+                                  </span>
+                                </div>
+                                <div className="flex space-x-2">
+                                  <Button 
+                                    onClick={() => handleConnect(platform)}
+                                    variant="outline"
+                                    className="flex-1"
+                                    disabled={updateIntegrationMutation.isPending}
+                                    data-testid="button-disconnect-whatsapp"
+                                  >
+                                    Desconectar
+                                  </Button>
+                                  <Button 
+                                    onClick={handleWhatsAppWebQR}
+                                    variant="default"
+                                    className="flex-1"
+                                    data-testid="button-reconnect-whatsapp"
+                                  >
+                                    {webQRIntegration.syncStatus === 'error' ? 'Reconectar' : 'Regenerar QR'}
+                                  </Button>
+                                </div>
                               </div>
+                            );
+                          } else {
+                            // No WhatsApp Web QR integration - show connection options
+                            return (
+                              <div className="text-center space-y-4">
+                                <div className={`w-20 h-20 ${platform.color} rounded-full flex items-center justify-center mx-auto`}>
+                                  <IconComponent className="h-10 w-10 text-white" />
+                                </div>
+                                <p className="text-muted-foreground">
+                                  {platform.description}
+                                </p>
+                                
+                                <div className="space-y-3">
+                                  <h4 className="font-medium text-gray-900 dark:text-gray-100">
+                                    Elige tu método de conexión:
+                                  </h4>
+                                  
+                                  <div className="grid grid-cols-1 gap-3">
+                                    {/* WhatsApp Web QR Option */}
+                                    <Card className="p-4 border-2 hover:border-green-300 transition-colors cursor-pointer"
+                                          onClick={handleWhatsAppWebQR}
+                                          data-testid="card-whatsapp-qr">
+                                      <div className="flex items-center space-x-3">
+                                        <div className="bg-green-100 p-2 rounded-lg">
+                                          <QrCode className="h-6 w-6 text-green-600" />
+                                        </div>
+                                        <div className="text-left flex-1">
+                                          <h5 className="font-medium text-sm">WhatsApp Web (Recomendado)</h5>
+                                          <p className="text-xs text-gray-500 dark:text-gray-400">
+                                            Escanea QR como WhatsApp Web - Simple y rápido
+                                          </p>
+                                        </div>
+                                      </div>
+                                    </Card>
+                                    
+                                    {/* WhatsApp Cloud API Option */}
+                                    <Card className="p-4 border-2 hover:border-blue-300 transition-colors cursor-pointer"
+                                          onClick={handleWhatsAppCloudAPI}
+                                          data-testid="card-whatsapp-cloud">
+                                      <div className="flex items-center space-x-3">
+                                        <div className="bg-blue-100 p-2 rounded-lg">
+                                          <CloudUpload className="h-6 w-6 text-blue-600" />
+                                        </div>
+                                        <div className="text-left flex-1">
+                                          <h5 className="font-medium text-sm">WhatsApp Cloud API</h5>
+                                          <p className="text-xs text-gray-500 dark:text-gray-400">
+                                            Para usuarios avanzados con credenciales de Meta
+                                          </p>
+                                        </div>
+                                      </div>
+                                    </Card>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          }
+                        })()
+                      ) : (
+                        // Other platforms
+                        !integration ? (
+                          <div className="text-center space-y-4">
+                            <div className={`w-20 h-20 ${platform.color} rounded-full flex items-center justify-center mx-auto`}>
+                              <IconComponent className="h-10 w-10 text-white" />
                             </div>
-                          ) : (
-                            // Other platforms - existing flow
+                            <p className="text-muted-foreground">
+                              {platform.description}
+                            </p>
                             <Button 
                               onClick={() => handleConnect(platform)}
                               className="w-full"
@@ -576,37 +661,37 @@ export default function Integrations() {
                                 </>
                               )}
                             </Button>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="text-center space-y-4">
-                          <div className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center mx-auto">
-                            <CheckCircle2 className="h-10 w-10 text-white" />
                           </div>
-                          <div>
-                            <p className="font-medium text-green-600">¡Conectado exitosamente!</p>
-                            <p className="text-sm text-muted-foreground">
-                              Tu {platform.name} está funcionando correctamente
-                            </p>
+                        ) : (
+                          <div className="text-center space-y-4">
+                            <div className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center mx-auto">
+                              <CheckCircle2 className="h-10 w-10 text-white" />
+                            </div>
+                            <div>
+                              <p className="font-medium text-green-600">¡Conectado exitosamente!</p>
+                              <p className="text-sm text-muted-foreground">
+                                Tu {platform.name} está funcionando correctamente
+                              </p>
+                            </div>
+                            <div className="flex items-center justify-center space-x-2">
+                              <Switch
+                                checked={integration.isActive}
+                                onCheckedChange={() => toggleIntegration(integration)}
+                              />
+                              <span className="text-sm">
+                                {integration.isActive ? 'Activo' : 'Pausado'}
+                              </span>
+                            </div>
+                            <Button 
+                              onClick={() => handleConnect(platform)}
+                              variant="outline"
+                              className="w-full"
+                              disabled={updateIntegrationMutation.isPending}
+                            >
+                              Desconectar
+                            </Button>
                           </div>
-                          <div className="flex items-center justify-center space-x-2">
-                            <Switch
-                              checked={integration.is_active}
-                              onCheckedChange={() => toggleIntegration(integration)}
-                            />
-                            <span className="text-sm">
-                              {integration.is_active ? 'Activo' : 'Pausado'}
-                            </span>
-                          </div>
-                          <Button 
-                            onClick={() => handleConnect(platform)}
-                            variant="outline"
-                            className="w-full"
-                            disabled={updateIntegrationMutation.isPending}
-                          >
-                            Desconectar
-                          </Button>
-                        </div>
+                        )
                       )}
                     </div>
 
@@ -636,7 +721,7 @@ export default function Integrations() {
                             </div>
                             <div className="flex items-center justify-between">
                               <span>Configurada:</span>
-                              <span>{new Date(integration.created_at).toLocaleDateString()}</span>
+                              <span>{new Date(integration.createdAt).toLocaleDateString()}</span>
                             </div>
                             {integration.phone_number && (
                               <div className="flex items-center justify-between">
