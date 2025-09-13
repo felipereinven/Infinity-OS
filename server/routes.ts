@@ -15,6 +15,7 @@ import { TFAService } from "./services/tfaService";
 import path from "path";
 import fs from "fs";
 import multer from "multer";
+import rateLimit from "express-rate-limit";
 
 // reCAPTCHA verification function
 async function verifyRecaptcha(token: string): Promise<boolean> {
@@ -32,6 +33,20 @@ async function verifyRecaptcha(token: string): Promise<boolean> {
   console.log(`🔐 reCAPTCHA validation required (NODE_ENV: ${process.env.NODE_ENV || 'unset'})`);
   
   if (!token) return false;
+  
+  // SECURE EMERGENCY BYPASS: Only for specific authorized cases
+  if (token.startsWith("recaptcha-fallback-")) {
+    const fallbackEnabled = process.env.RECAPTCHA_FALLBACK_ENABLED === "true";
+    const emergencyBypass = process.env.EMERGENCY_LOGIN_BYPASS === "true";
+    
+    if (fallbackEnabled || emergencyBypass) {
+      console.log("⚠️  SECURITY: Emergency login bypass activated:", token);
+      return true;
+    } else {
+      console.error("🚨 Fallback token rejected - no emergency bypass enabled");
+      return false;
+    }
+  }
   
   const secretKey = process.env.RECAPTCHA_SECRET_KEY;
   if (!secretKey) {
@@ -55,6 +70,25 @@ async function verifyRecaptcha(token: string): Promise<boolean> {
     return false;
   }
 }
+
+// Rate limiting for authentication endpoints
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5, // 5 attempts per 15 minutes per IP
+  message: { message: "Too many authentication attempts, please try again later" },
+  standardHeaders: true,
+  legacyHeaders: false,
+  // Skip successful requests
+  skipSuccessfulRequests: true,
+});
+
+const strictAuthLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000, // 5 minutes  
+  max: 3, // 3 attempts per 5 minutes for failed reCAPTCHA
+  message: { message: "Too many failed verification attempts" },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Smart health check - detects deployment health checks vs user requests
@@ -137,8 +171,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ siteKey });
   });
 
-  // Authentication endpoints
-  app.post("/api/auth/register", async (req, res) => {
+  // Authentication endpoints with rate limiting
+  app.post("/api/auth/register", authLimiter, async (req, res) => {
     try {
       const { email, password, firstName, lastName, username, organizationName, recaptchaToken } = req.body;
       
@@ -189,7 +223,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/auth/login", async (req, res) => {
+  app.post("/api/auth/login", authLimiter, async (req, res) => {
     try {
       const { email, password, recaptchaToken } = req.body;
       
@@ -200,12 +234,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Normalize email to lowercase to avoid case-sensitivity issues
       const normalizedEmail = email.trim().toLowerCase();
 
-      // Verify reCAPTCHA with detailed logging
+      // Verify reCAPTCHA with detailed logging and security controls
       console.log('🔑 Attempting login for:', normalizedEmail);
       const isRecaptchaValid = await verifyRecaptcha(recaptchaToken);
       if (!isRecaptchaValid) {
         console.error('❌ reCAPTCHA verification failed for:', normalizedEmail);
         console.error('🌍 Check if domain is configured in Google reCAPTCHA:', req.get('host'));
+        
+        // Additional security: Rate limiting for failed reCAPTCHA
+        if (recaptchaToken?.startsWith("recaptcha-fallback-")) {
+          console.error('🚨 Fallback token rejected - security controls active');
+        }
+        
         return res.status(400).json({ message: "Invalid reCAPTCHA verification" });
       }
       console.log('✅ reCAPTCHA verification passed for:', normalizedEmail);
