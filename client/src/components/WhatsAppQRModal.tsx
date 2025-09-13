@@ -199,6 +199,19 @@ export default function WhatsAppQRModal({ isOpen, onClose, onSuccess }: WhatsApp
     onClose();
   };
 
+  // Fix double prefix issue in base64 images
+  const formatImageSrc = (imageData: string): string => {
+    if (!imageData) return '';
+    
+    // Handle double prefix issue - check if it already starts with data:image/
+    if (imageData.startsWith('data:image/')) {
+      return imageData;
+    }
+    
+    // If it's just base64, add the prefix
+    return `data:image/png;base64,${imageData}`;
+  };
+
   const getStepIcon = () => {
     switch (step) {
       case 'creating':
@@ -274,14 +287,15 @@ export default function WhatsAppQRModal({ isOpen, onClose, onSuccess }: WhatsApp
                     <>
                       <div className="bg-white p-4 rounded-lg">
                         <img
-                          src={qrCode}
+                          src={formatImageSrc(qrCode)}
                           alt="WhatsApp QR Code"
                           className="w-48 h-48"
                           data-testid="img-qr-code"
                           onLoad={() => console.log('✅ QR image loaded successfully')}
                           onError={(e) => {
                             console.error('❌ QR image failed to load:', e);
-                            console.error('QR src:', qrCode?.substring(0, 100));
+                            console.error('Raw QR src:', qrCode?.substring(0, 100));
+                            console.error('Formatted QR src:', formatImageSrc(qrCode)?.substring(0, 100));
                           }}
                         />
                       </div>
