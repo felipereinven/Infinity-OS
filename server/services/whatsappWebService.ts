@@ -286,9 +286,7 @@ class WhatsAppWebService {
           updatesLog: false, // Disable update logs
           
           // Additional stability settings
-          waitForPageLoad: 60000, // Wait up to 60s for page load
-          timeout: 300000, // Overall timeout 5 minutes
-          disableWelcome: true // Skip welcome screen
+          timeout: 300000 // Overall timeout 5 minutes
         })
         .then(client => {
           console.log(`✅ WPPConnect session created successfully with autoClose DISABLED for integration ${integrationId}`);
@@ -516,6 +514,213 @@ class WhatsAppWebService {
     }
   }
 
+  // Enhanced contact information extraction with profile picture
+  private async getEnhancedContactInfo(message: any, phoneNumber: string, integrationId: number) {
+    try {
+      const session = this.sessions.get(integrationId);
+      const client = session?.client;
+
+      let displayName = phoneNumber; // Default fallback
+      let profilePicUrl = null;
+      let email = null;
+      let contactId = phoneNumber;
+
+      // Try multiple sources for contact name
+      if (message.notifyName) {
+        displayName = message.notifyName;
+      } else if (message.sender?.pushname) {
+        displayName = message.sender.pushname;
+      } else if (message.contact?.name) {
+        displayName = message.contact.name;
+      }
+
+      // Get profile picture if client is available
+      if (client) {
+        try {
+          // Try to get profile picture
+          const profilePic = await client.getProfilePicFromServer(message.from);
+          if (profilePic) {
+            profilePicUrl = await this.downloadAndSaveProfilePicture(profilePic, phoneNumber, integrationId);
+          }
+
+          // Try to get contact info
+          const contactInfo = await client.getContact(message.from);
+          if (contactInfo) {
+            displayName = contactInfo.pushname || contactInfo.name || displayName;
+            contactId = typeof contactInfo.id === 'string' ? contactInfo.id.split('@')[0] : phoneNumber;
+          }
+        } catch (error: any) {
+          console.log(`Could not get enhanced contact info for ${phoneNumber}:`, error?.message || error);
+        }
+      }
+
+      return {
+        displayName,
+        profilePicUrl,
+        email,
+        contactId,
+        phoneNumber
+      };
+    } catch (error) {
+      console.error('Error getting enhanced contact info:', error);
+      return {
+        displayName: phoneNumber,
+        profilePicUrl: null,
+        email: null,
+        contactId: phoneNumber,
+        phoneNumber
+      };
+    }
+  }
+
+  // Complete message content extraction for all types
+  private async extractCompleteMessageContent(message: any, integrationId: number) {
+    try {
+      const messageType = message.type || 'text';
+      let content = '';
+      let preview = '';
+      let hasMedia = false;
+      let mediaUrl = null;
+      let mediaSize = null;
+      let mediaMimeType = null;
+      let duration = null;
+      let quotedMessage = null;
+      let location = null;
+      let vcard = null;
+
+      const session = this.sessions.get(integrationId);
+      const client = session?.client;
+
+      // Handle different message types with complete content extraction
+      switch (messageType) {
+        case 'text':
+        case 'chat':
+          content = message.body || message.content || '';
+          preview = content.substring(0, 100);
+          break;
+
+        case 'image':
+          hasMedia = true;
+          content = message.caption || message.body || '';
+          preview = content ? `📷 ${content.substring(0, 50)}` : '📷 Image';
+          mediaMimeType = message.mimetype || 'image/jpeg';
+          
+          if (client && message.hasMedia) {
+            mediaUrl = await this.downloadMediaFile(client, message, 'image', integrationId);
+          }
+          break;
+
+        case 'video':
+          hasMedia = true;
+          content = message.caption || message.body || '';
+          preview = content ? `🎥 ${content.substring(0, 50)}` : '🎥 Video';
+          mediaMimeType = message.mimetype || 'video/mp4';
+          duration = message.duration;
+          
+          if (client && message.hasMedia) {
+            mediaUrl = await this.downloadMediaFile(client, message, 'video', integrationId);
+          }
+          break;
+
+        case 'audio':
+        case 'ptt': // Push-to-talk (voice note)
+          hasMedia = true;
+          const isVoiceNote = messageType === 'ptt';
+          content = isVoiceNote ? '' : (message.caption || message.body || '');
+          preview = isVoiceNote ? '🎤 Voice Note' : '🎵 Audio';
+          mediaMimeType = message.mimetype || 'audio/ogg';
+          duration = message.duration;
+          
+          if (client && message.hasMedia) {
+            mediaUrl = await this.downloadMediaFile(client, message, isVoiceNote ? 'voice' : 'audio', integrationId);
+          }
+          break;
+
+        case 'document':
+          hasMedia = true;
+          content = message.caption || message.body || '';
+          const fileName = message.filename || 'document';
+          preview = content ? `📄 ${fileName}: ${content.substring(0, 30)}` : `📄 ${fileName}`;
+          mediaMimeType = message.mimetype || 'application/octet-stream';
+          mediaSize = message.filesize;
+          
+          if (client && message.hasMedia) {
+            mediaUrl = await this.downloadMediaFile(client, message, 'document', integrationId);
+          }
+          break;
+
+        case 'sticker':
+          hasMedia = true;
+          content = '';
+          preview = '🎭 Sticker';
+          mediaMimeType = message.mimetype || 'image/webp';
+          
+          if (client && message.hasMedia) {
+            mediaUrl = await this.downloadMediaFile(client, message, 'sticker', integrationId);
+          }
+          break;
+
+        case 'location':
+          const lat = message.latitude || message.loc?.lat;
+          const lng = message.longitude || message.loc?.lng;
+          location = { latitude: lat, longitude: lng, name: message.loc?.name };
+          content = `Location: ${lat}, ${lng}`;
+          preview = `📍 Location${message.loc?.name ? ': ' + message.loc.name : ''}`;
+          break;
+
+        case 'vcard':
+        case 'multi_vcard':
+          vcard = message.vcardList || [message.vcard];
+          const contactNames = vcard.map((v: any) => v.displayName || 'Contact').join(', ');
+          content = `Contact(s): ${contactNames}`;
+          preview = `👤 Contact: ${contactNames}`;
+          break;
+
+        default:
+          content = message.body || message.content || '';
+          preview = content.substring(0, 100) || `[${messageType}]`;
+      }
+
+      // Handle quoted/replied messages
+      if (message.quotedMsg || message.quotedMsgId) {
+        quotedMessage = {
+          id: message.quotedMsgId || message.quotedMsg?.id,
+          content: message.quotedMsg?.body || '',
+          type: message.quotedMsg?.type || 'text'
+        };
+      }
+
+      return {
+        type: messageType,
+        content,
+        preview,
+        hasMedia,
+        mediaUrl,
+        mediaSize,
+        mediaMimeType,
+        duration,
+        quotedMessage,
+        location,
+        vcard
+      };
+    } catch (error) {
+      console.error('Error extracting message content:', error);
+      return {
+        type: 'text',
+        content: message.body || '',
+        preview: message.body || '[Message]',
+        hasMedia: false,
+        mediaUrl: null,
+        mediaSize: null,
+        mediaMimeType: null,
+        duration: null,
+        quotedMessage: null,
+        location: null,
+        vcard: null
+      };
+    }
+  }
+
   private setupMessageHandlers(client: wppconnect.Whatsapp, integrationId: number, agencyUserId: number) {
     // Handle incoming messages
     client.onMessage(async (message) => {
@@ -556,18 +761,25 @@ class WhatsAppWebService {
     const { storage } = await import('../storage');
 
     try {
-      const fromNumber = message.from.replace('@c.us', '');
-      const senderName = message.notifyName || message.sender?.pushname || fromNumber;
-      const messageContent = message.body || '';
-      const messageType = message.type || 'text';
-
+      // Enhanced phone number processing with better cleanup
+      let fromNumber = message.from || '';
+      fromNumber = fromNumber.replace(/@c\.us|@g\.us/g, '').replace(/\+/g, '');
+      
+      // Get contact information and profile picture
+      const contactInfo = await this.getEnhancedContactInfo(message, fromNumber, integrationId);
+      
+      // Extract comprehensive message content based on type
+      const messageData = await this.extractCompleteMessageContent(message, integrationId);
+      
       console.log('Processing incoming WhatsApp Web message:', {
         from: fromNumber,
-        type: messageType,
+        type: messageData.type,
+        hasMedia: messageData.hasMedia,
+        content: messageData.content?.substring(0, 50) + '...',
         integrationId
       });
 
-      // Find or create conversation
+      // Find or create conversation with enhanced data
       let conversations = await storage.getConversations(agencyUserId);
       let conversation = conversations.find(c => 
         c.integrationId === integrationId && 
@@ -575,54 +787,66 @@ class WhatsAppWebService {
       );
 
       if (!conversation) {
-        // Create new conversation
+        // Create new conversation with complete information
         const conversationData = {
           platformId: 1, // WhatsApp platform ID
           integrationId: integrationId,
           externalId: fromNumber,
           waContactId: fromNumber,
-          customerName: senderName,
+          customerName: contactInfo.displayName,
           customerPhone: fromNumber,
+          customerEmail: contactInfo.email || null,
           assignedUserId: agencyUserId,
           status: 'open' as const,
           priority: 'normal' as const,
           lastMessageAt: new Date(),
-          lastMessagePreview: messageContent.substring(0, 100) || '[Media]',
+          lastMessagePreview: messageData.preview,
           unreadCount: 1
         };
 
         conversation = await storage.createConversation(conversationData);
-        console.log('Created new conversation:', conversation.id);
+        console.log('Created new conversation:', conversation?.id);
       } else {
-        // Update existing conversation
+        // Update existing conversation with new information
         await storage.updateConversation(conversation.id, {
           lastMessageAt: new Date(),
-          lastMessagePreview: messageContent.substring(0, 100) || '[Media]',
-          unreadCount: (conversation.unreadCount || 0) + 1
+          lastMessagePreview: messageData.preview,
+          unreadCount: (conversation.unreadCount || 0) + 1,
+          customerName: contactInfo.displayName // Update name if changed
         });
       }
 
-      // Create message record  
+      // Create enhanced message record with full media support
       if (conversation) {
         await storage.createMessage({
           conversationId: conversation.id,
           integrationId: integrationId,
-          waMessageId: message.id,
-          type: messageType,
-          content: messageContent,
+          waMessageId: message.id || `${fromNumber}_${Date.now()}`,
+          type: messageData.type,
+          content: messageData.content || '',
+          mediaUrl: messageData.mediaUrl || null,
           isFromCustomer: true,
-          senderName: senderName,
+          senderName: contactInfo.displayName,
           metadata: {
-            messageType: messageType,
-            hasMedia: message.hasMedia || false,
+            messageType: messageData.type,
+            hasMedia: messageData.hasMedia,
             isForwarded: message.isForwarded || false,
             timestamp: message.timestamp || Date.now(),
-            senderPhone: fromNumber
+            senderPhone: fromNumber,
+            profilePicUrl: contactInfo.profilePicUrl,
+            contactId: contactInfo.contactId,
+            mediaSize: messageData.mediaSize,
+            mediaMimeType: messageData.mediaMimeType,
+            duration: messageData.duration, // For voice notes and videos
+            isViewOnce: message.isViewOnce || false,
+            quotedMessage: messageData.quotedMessage,
+            location: messageData.location,
+            vcard: messageData.vcard
           }
         });
-      }
 
-      console.log('WhatsApp Web message processed successfully');
+        console.log(`✅ Enhanced message processed: ${messageData.type} from ${contactInfo.displayName}`);
+      }
 
     } catch (error) {
       console.error('Error processing incoming WhatsApp Web message:', error);
@@ -673,6 +897,78 @@ class WhatsAppWebService {
     } catch (error) {
       console.error('Error processing outgoing WhatsApp Web message:', error);
     }
+  }
+
+  // Download and save media files (using WPPConnect decryptFile)
+  private async downloadMediaFile(client: wppconnect.Whatsapp, message: any, kind: 'image'|'video'|'audio'|'voice'|'document'|'sticker', integrationId: number): Promise<string | null> {
+    const baseDir = path.join(process.cwd(), 'uploads', 'whatsapp', String(integrationId), kind + 's');
+    fs.mkdirSync(baseDir, { recursive: true });
+    
+    try {
+      const buf = await client.decryptFile(message); // WPPConnect API
+      const mime = message.mimetype || 'application/octet-stream';
+      const ext = (mime.split('/')[1] || 'bin').split(';')[0];
+      const name = (message.filename && message.filename.includes('.')) ? message.filename : `${Date.now()}-${message.id}.${ext}`;
+      const filePath = path.join(baseDir, name);
+      fs.writeFileSync(filePath, buf);
+      
+      console.log(`✅ Media saved: uploads/whatsapp/${integrationId}/${kind}s/${name}`);
+      return `/uploads/whatsapp/${integrationId}/${kind}s/${name}`; // Ensure static serving
+    } catch (e) {
+      console.error('downloadMediaFile failed:', e);
+      return null;
+    }
+  }
+
+  // Download and save profile pictures
+  private async downloadAndSaveProfilePicture(src: string, phone: string, integrationId: number): Promise<string | null> {
+    const baseDir = path.join(process.cwd(), 'uploads', 'profiles', String(integrationId));
+    fs.mkdirSync(baseDir, { recursive: true });
+    
+    try {
+      let buf: Buffer;
+      if (src.startsWith('data:image/')) {
+        const b64 = src.split(',')[1] || '';
+        buf = Buffer.from(b64, 'base64');
+      } else if (src.startsWith('http')) {
+        const res = await fetch(src);
+        buf = Buffer.from(await res.arrayBuffer());
+      } else {
+        return null;
+      }
+      
+      const filePath = path.join(baseDir, `${phone}.jpg`);
+      fs.writeFileSync(filePath, buf);
+      
+      console.log(`✅ Profile picture saved: uploads/profiles/${integrationId}/${phone}.jpg`);
+      return `/uploads/profiles/${integrationId}/${phone}.jpg`;
+    } catch (e) {
+      console.error('downloadAndSaveProfilePicture failed:', e);
+      return null;
+    }
+  }
+
+  // Get file extension from MIME type (helper method)
+  private getFileExtensionFromMimeType(mimeType: string): string {
+    const mimeMap: { [key: string]: string } = {
+      'image/jpeg': '.jpg',
+      'image/png': '.png',
+      'image/gif': '.gif',
+      'image/webp': '.webp',
+      'video/mp4': '.mp4',
+      'video/mpeg': '.mpeg',
+      'video/quicktime': '.mov',
+      'audio/mpeg': '.mp3',
+      'audio/ogg': '.ogg',
+      'audio/wav': '.wav',
+      'audio/mp4': '.m4a',
+      'application/pdf': '.pdf',
+      'application/msword': '.doc',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+      'text/plain': '.txt'
+    };
+    
+    return mimeMap[mimeType] || '.bin';
   }
 
   async sendMessage(integrationId: number, to: string, message: string): Promise<boolean> {
