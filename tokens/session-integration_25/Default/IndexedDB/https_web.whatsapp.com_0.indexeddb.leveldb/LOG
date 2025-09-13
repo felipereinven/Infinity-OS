@@ -134,3 +134,39 @@
 2025/09/12-19:46:39.643 e5 compacted to: files[ 0 0 1 0 0 0 0 ]
 2025/09/12-19:46:39.643 e5 Delete type=2 #35
 2025/09/12-19:46:39.643 e5 Delete type=2 #37
+2025/09/12-21:31:15.883 e5 Level-0 table #40: started
+2025/09/12-21:31:16.128 e5 Level-0 table #40: 1147293 bytes OK
+2025/09/12-21:31:16.134 e5 Delete type=0 #36
+2025/09/12-21:32:01.695 e6 Compacting 1@1 + 1@2 files
+2025/09/12-21:32:01.762 e6 Generated table #41@1: 8454 keys, 475314 bytes
+2025/09/12-21:32:01.762 e6 Compacted 1@1 + 1@2 files => 475314 bytes
+2025/09/12-21:32:01.767 e6 compacted to: files[ 0 0 1 0 0 0 0 ]
+2025/09/12-21:32:01.768 e6 Delete type=2 #38
+2025/09/12-21:32:01.768 e6 Delete type=2 #40
+2025/09/12-22:35:17.938 e5 Level-0 table #43: started
+2025/09/12-22:35:18.003 e5 Level-0 table #43: 950034 bytes OK
+2025/09/12-22:35:18.008 e5 Delete type=0 #39
+2025/09/12-22:37:53.388 e6 Compacting 1@1 + 1@2 files
+2025/09/12-22:37:53.451 e6 Generated table #44@1: 12592 keys, 867145 bytes
+2025/09/12-22:37:53.451 e6 Compacted 1@1 + 1@2 files => 867145 bytes
+2025/09/12-22:37:53.458 e6 compacted to: files[ 0 0 1 0 0 0 0 ]
+2025/09/12-22:37:53.458 e6 Delete type=2 #41
+2025/09/12-22:37:53.458 e6 Delete type=2 #43
+2025/09/12-23:27:06.446 e6 Level-0 table #46: started
+2025/09/12-23:27:06.521 e6 Level-0 table #46: 881112 bytes OK
+2025/09/12-23:27:06.528 e6 Delete type=0 #42
+2025/09/12-23:27:52.236 e6 Compacting 1@1 + 1@2 files
+2025/09/12-23:27:52.337 e6 Generated table #47@1: 15762 keys, 1240813 bytes
+2025/09/12-23:27:52.337 e6 Compacted 1@1 + 1@2 files => 1240813 bytes
+2025/09/12-23:27:52.347 e6 compacted to: files[ 0 0 1 0 0 0 0 ]
+2025/09/12-23:27:52.348 e6 Delete type=2 #44
+2025/09/12-23:27:52.348 e6 Delete type=2 #46
+2025/09/13-00:06:33.974 ec Level-0 table #49: started
+2025/09/13-00:06:34.035 ec Level-0 table #49: 844301 bytes OK
+2025/09/13-00:06:34.051 ec Delete type=0 #45
+2025/09/13-00:09:09.453 e5 Compacting 1@1 + 1@2 files
+2025/09/13-00:09:09.567 e5 Generated table #50@1: 18365 keys, 1617544 bytes
+2025/09/13-00:09:09.567 e5 Compacted 1@1 + 1@2 files => 1617544 bytes
+2025/09/13-00:09:09.581 e5 compacted to: files[ 0 0 1 0 0 0 0 ]
+2025/09/13-00:09:09.581 e5 Delete type=2 #47
+2025/09/13-00:09:09.582 e5 Delete type=2 #49

@@ -135,3 +135,40 @@
 2025/09/12-19:50:56.795 4ab compacted to: files[ 0 0 1 0 0 0 0 ]
 2025/09/12-19:50:56.795 4ab Delete type=2 #37
 2025/09/12-19:50:56.795 4ab Manual compaction at level-1 from '\x00\x10\x00\x00\x05' @ 1224 : 0 .. '\x00\x11\x00\x00\x00' @ 0 : 0; will stop at (end)
+2025/09/12-21:32:52.745 4ae Level-0 table #40: started
+2025/09/12-21:32:52.846 4ae Level-0 table #40: 1347209 bytes OK
+2025/09/12-21:32:52.852 4ae Delete type=2 #35
+2025/09/12-21:32:52.852 4ae Delete type=0 #36
+2025/09/12-21:35:32.935 4ae Compacting 1@1 + 1@2 files
+2025/09/12-21:35:32.998 4ae Generated table #41@1: 8407 keys, 465411 bytes
+2025/09/12-21:35:33.000 4ae Compacted 1@1 + 1@2 files => 465411 bytes
+2025/09/12-21:35:33.006 4ae compacted to: files[ 0 0 1 0 0 0 0 ]
+2025/09/12-21:35:33.006 4ae Delete type=2 #38
+2025/09/12-21:35:33.006 4ae Delete type=2 #40
+2025/09/12-22:38:43.595 4ad Level-0 table #43: started
+2025/09/12-22:38:43.716 4ad Level-0 table #43: 1114237 bytes OK
+2025/09/12-22:38:43.724 4ad Delete type=0 #39
+2025/09/12-22:39:29.504 4ae Compacting 1@1 + 1@2 files
+2025/09/12-22:39:29.586 4ae Generated table #44@1: 12465 keys, 866763 bytes
+2025/09/12-22:39:29.587 4ae Compacted 1@1 + 1@2 files => 866763 bytes
+2025/09/12-22:39:29.591 4ae compacted to: files[ 0 0 1 0 0 0 0 ]
+2025/09/12-22:39:29.591 4ae Delete type=2 #41
+2025/09/12-22:39:29.591 4ae Delete type=2 #43
+2025/09/12-23:28:43.496 4ad Level-0 table #46: started
+2025/09/12-23:28:43.518 4ad Level-0 table #46: 1002018 bytes OK
+2025/09/12-23:28:43.526 4ad Delete type=0 #42
+2025/09/12-23:31:18.959 4ae Compacting 1@1 + 1@2 files
+2025/09/12-23:31:19.056 4ae Generated table #47@1: 15699 keys, 1239639 bytes
+2025/09/12-23:31:19.056 4ae Compacted 1@1 + 1@2 files => 1239639 bytes
+2025/09/12-23:31:19.081 4ae compacted to: files[ 0 0 1 0 0 0 0 ]
+2025/09/12-23:31:19.082 4ae Delete type=2 #44
+2025/09/12-23:31:19.082 4ae Delete type=2 #46
+2025/09/13-00:10:52.345 4ad Level-0 table #49: started
+2025/09/13-00:10:52.416 4ad Level-0 table #49: 960105 bytes OK
+2025/09/13-00:10:52.431 4ad Delete type=0 #45
+2025/09/13-00:13:27.825 4ae Compacting 1@1 + 1@2 files
+2025/09/13-00:13:27.938 4ae Generated table #50@1: 18363 keys, 1610690 bytes
+2025/09/13-00:13:27.938 4ae Compacted 1@1 + 1@2 files => 1610690 bytes
+2025/09/13-00:13:27.943 4ae compacted to: files[ 0 0 1 0 0 0 0 ]
+2025/09/13-00:13:27.943 4ae Delete type=2 #47
+2025/09/13-00:13:27.944 4ae Delete type=2 #49

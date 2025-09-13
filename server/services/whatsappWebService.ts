@@ -398,7 +398,10 @@ class WhatsAppWebService {
       }
 
       // Convert base64 to data URL format
-      const qrDataUrl = `data:image/png;base64,${base64Qr}`;
+      // Check if base64Qr already includes the data URL prefix (WPPConnect sometimes includes it)
+      const qrDataUrl = base64Qr.startsWith('data:image/') 
+        ? base64Qr  // Already has data URL prefix
+        : `data:image/png;base64,${base64Qr}`; // Add prefix only if needed
       
       session.qrCode = qrDataUrl;
       session.status = 'qr_ready';
