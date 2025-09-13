@@ -18,17 +18,18 @@ import multer from "multer";
 
 // reCAPTCHA verification function
 async function verifyRecaptcha(token: string): Promise<boolean> {
-  // Skip reCAPTCHA validation in development environment
-  // Check for various development indicators
-  const isDevelopment = process.env.NODE_ENV === "development" || 
-                       !process.env.NODE_ENV || 
-                       process.env.NODE_ENV === "" ||
-                       token === "dev-skip";
+  // Only skip reCAPTCHA validation in explicit development mode
+  // SECURITY: Never bypass in production, even if NODE_ENV is unset
+  const isExplicitDevelopment = process.env.NODE_ENV === "development" && 
+                               (process.env.RECAPTCHA_BYPASS === "true" || token === "dev-skip");
   
-  if (isDevelopment) {
-    console.log("Skipping reCAPTCHA validation in development mode");
+  if (isExplicitDevelopment) {
+    console.log("🔓 Skipping reCAPTCHA validation in development mode");
     return true;
   }
+  
+  // Log the environment for debugging
+  console.log(`🔐 reCAPTCHA validation required (NODE_ENV: ${process.env.NODE_ENV || 'unset'})`);
   
   if (!token) return false;
   
@@ -199,24 +200,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Normalize email to lowercase to avoid case-sensitivity issues
       const normalizedEmail = email.trim().toLowerCase();
 
-      // Verify reCAPTCHA
+      // Verify reCAPTCHA with detailed logging
+      console.log('🔑 Attempting login for:', normalizedEmail);
       const isRecaptchaValid = await verifyRecaptcha(recaptchaToken);
       if (!isRecaptchaValid) {
         console.error('❌ reCAPTCHA verification failed for:', normalizedEmail);
+        console.error('🌍 Check if domain is configured in Google reCAPTCHA:', req.get('host'));
         return res.status(400).json({ message: "Invalid reCAPTCHA verification" });
       }
+      console.log('✅ reCAPTCHA verification passed for:', normalizedEmail);
 
       // Find user by email
       const user = await storage.getUserByEmail(normalizedEmail);
       if (!user) {
+        console.error('❌ User not found:', normalizedEmail);
         return res.status(401).json({ message: "Invalid credentials" });
       }
+      console.log('👤 User found:', normalizedEmail);
 
       // Check password
       const isValidPassword = await comparePasswords(password, user.password);
       if (!isValidPassword) {
+        console.error('❌ Invalid password for user:', normalizedEmail);
         return res.status(401).json({ message: "Invalid credentials" });
       }
+      console.log('✅ Password validation passed for:', normalizedEmail);
 
       // Check if TFA is enabled
       if (user.tfaEnabled) {
