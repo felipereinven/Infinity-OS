@@ -1737,6 +1737,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Historical sync route for WhatsApp Web
+  app.post("/api/crm/chat-integrations/:id/sync-historical", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+
+      const integrationId = parseInt(req.params.id);
+      const agencyUserId = req.session.userId;
+
+      console.log(`🔄 Historical sync requested for integration ${integrationId} by user ${agencyUserId}`);
+
+      // SECURITY: Validate that the integration belongs to the current user
+      const userIntegrations = await storage.getChatIntegrations(agencyUserId);
+      const integration = userIntegrations.find(i => i.id === integrationId);
+      
+      if (!integration) {
+        console.log(`⛔ Unauthorized sync attempt: Integration ${integrationId} not found or not owned by user ${agencyUserId}`);
+        return res.status(403).json({ 
+          message: "Integration not found or you don't have permission to sync it" 
+        });
+      }
+
+      console.log(`✅ Integration ownership validated for user ${agencyUserId}`);
+
+      // Import WhatsApp service dynamically (TODO: move to top-level import for better performance)
+      const { whatsappWebService } = await import("./services/whatsappWebService");
+
+      // Check if session is ready and rehydrate if needed
+      const sessionStatus = whatsappWebService.getSessionStatus(integrationId);
+      if (!sessionStatus || sessionStatus.status !== 'ready') {
+        console.log(`⛔ Sync aborted: WhatsApp Web session not ready for integration ${integrationId}. Status: ${sessionStatus?.status || 'not_found'}`);
+        return res.status(409).json({ 
+          status: "session_not_ready", 
+          reason: `WhatsApp Web session is not connected. Current status: ${sessionStatus?.status || 'not_found'}`,
+          message: "Please connect to WhatsApp Web first before syncing historical chats"
+        });
+      }
+
+      // Start historical sync
+      console.log(`▶️ Starting historical sync for integration ${integrationId}...`);
+      await whatsappWebService.syncHistoricalChatsWithMutex(integrationId, agencyUserId);
+
+      console.log(`✅ Historical sync completed for integration ${integrationId}`);
+      res.json({ 
+        success: true, 
+        message: "Historical chat sync completed successfully",
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (error) {
+      console.error(`❌ Historical sync failed for integration ${req.params.id}:`, error);
+      res.status(500).json({ 
+        message: "Historical sync failed",
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
   // OAuth callback routes
   app.get("/integrations/callback/:platform", async (req, res) => {
     const { platform } = req.params;
