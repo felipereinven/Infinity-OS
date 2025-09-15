@@ -9,7 +9,6 @@ export interface PlatformInfo {
 
 // Standard platform definitions - these should match the database values
 export const STANDARD_PLATFORMS: PlatformInfo[] = [
-  { id: 1, name: 'WhatsApp', displayName: 'WhatsApp', normalizedName: 'whatsapp' },
   { id: 2, name: 'Instagram', displayName: 'Instagram', normalizedName: 'instagram' },
   { id: 3, name: 'Facebook', displayName: 'Facebook', normalizedName: 'facebook' },
   { id: 4, name: 'TikTok', displayName: 'TikTok', normalizedName: 'tiktok' }
@@ -60,37 +59,8 @@ export function findPlatformById<T extends { name: string; id: number }>(
   return platforms.find(p => p.id === platformId) || null;
 }
 
-/**
- * Get WhatsApp platform from a platforms array (most common use case)
- * @param platforms - Array of platform objects
- * @returns WhatsApp platform or null
- */
-export function getWhatsAppPlatform<T extends { name: string; id: number }>(
-  platforms: T[]
-): T | null {
-  return findPlatformByName(platforms, 'whatsapp');
-}
 
-/**
- * Get WhatsApp platform ID from a platforms array
- * @param platforms - Array of platform objects
- * @returns WhatsApp platform ID or null
- */
-export function getWhatsAppPlatformId<T extends { name: string; id: number }>(
-  platforms: T[]
-): number | null {
-  return findPlatformIdByName(platforms, 'whatsapp');
-}
 
-/**
- * Check if a platform is WhatsApp (case-insensitive)
- * @param platformName - Platform name to check
- * @returns true if platform is WhatsApp
- */
-export function isWhatsAppPlatform(platformName: string): boolean {
-  if (!platformName) return false;
-  return platformName.toLowerCase().trim() === 'whatsapp';
-}
 
 /**
  * Normalize platform name for consistent comparison
