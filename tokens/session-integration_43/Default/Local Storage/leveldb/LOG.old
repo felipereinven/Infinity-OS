@@ -1,2 +1,3 @@
-2025/09/15-18:08:13.050 264d Creating DB /home/runner/workspace/tokens/session-integration_43/Default/Local Storage/leveldb since it was missing.
-2025/09/15-18:08:13.146 264d Reusing MANIFEST /home/runner/workspace/tokens/session-integration_43/Default/Local Storage/leveldb/MANIFEST-000001
+2025/09/15-18:12:53.603 2702 Reusing MANIFEST /home/runner/workspace/tokens/session-integration_43/Default/Local Storage/leveldb/MANIFEST-000001
+2025/09/15-18:12:53.638 2702 Recovering log #3
+2025/09/15-18:12:53.638 2702 Reusing old log /home/runner/workspace/tokens/session-integration_43/Default/Local Storage/leveldb/000003.log 
