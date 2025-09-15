@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useChatRealtime } from "@/hooks/useChatRealtime";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -115,6 +116,9 @@ export default function ChatInbox() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [isQuickRepliesOpen, setIsQuickRepliesOpen] = useState(false);
 
+  // Real-time chat synchronization
+  const realtime = useChatRealtime();
+
   // Fetch chat platforms
   const { data: platforms = [] } = useQuery<ChatPlatform[]>({
     queryKey: ["/api/crm/chat-platforms"],
@@ -178,60 +182,6 @@ export default function ChatInbox() {
     },
   });
 
-  // Sync historical chats mutation  
-  const syncHistoricalMutation = useMutation({
-    mutationFn: async (integrationId: number) => {
-      const response = await fetch(`/api/crm/chat-integrations/${integrationId}/sync-historical`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-      });
-      
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || `HTTP error! status: ${response.status}`);
-      }
-      
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/crm/conversations"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/crm/chat-integrations"] });
-      toast({
-        title: "Sincronización completada",
-        description: "Todos los chats históricos han sido importados exitosamente",
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error en sincronización",
-        description: error.message || "No se pudieron sincronizar los chats históricos",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const handleSyncHistorical = () => {
-    // Use the shared platform utility for robust WhatsApp identification
-    const whatsappPlatformId = platforms?.find(p => p.name.toLowerCase() === 'whatsapp')?.id;
-    const whatsappIntegration = whatsappPlatformId 
-      ? integrations?.find(i => i.platformId === whatsappPlatformId)
-      : null;
-      
-    if (whatsappIntegration) {
-      console.log(`🚀 Starting historical sync for WhatsApp integration ${whatsappIntegration.id} (platform ID: ${whatsappPlatformId})`);
-      syncHistoricalMutation.mutate(whatsappIntegration.id);
-    } else {
-      console.error(`❌ WhatsApp integration not found. Available platforms:`, platforms);
-      console.error(`❌ Available integrations:`, integrations);
-      toast({
-        title: "Error",
-        description: "No se encontró integración de WhatsApp activa",
-        variant: "destructive",
-      });
-    }
-  };
 
   const handleSendMessage = () => {
     if (!newMessage.trim() || !selectedConversation) return;
@@ -295,16 +245,14 @@ export default function ChatInbox() {
           <div className="flex items-center justify-between mb-4">
             <h1 className="text-xl font-semibold">Bandeja de Entrada</h1>
             <div className="flex space-x-2">
-              <Button 
-                size="sm" 
-                variant="outline"
-                onClick={handleSyncHistorical}
-                disabled={syncHistoricalMutation.isPending}
-                data-testid="button-sync-historical"
+              {/* Automatic Sync Status Indicator */}
+              <div 
+                className={`flex items-center px-3 py-2 text-sm rounded-md bg-gray-50 dark:bg-gray-800 ${realtime.getStatusColor()}`}
+                data-testid="status-automatic-sync"
               >
-                <RefreshCw className={`h-4 w-4 mr-2 ${syncHistoricalMutation.isPending ? 'animate-spin' : ''}`} />
-                {syncHistoricalMutation.isPending ? 'Sincronizando...' : 'Sincronizar'}
-              </Button>
+                <span className="mr-2">{realtime.getStatusIcon()}</span>
+                <span className="font-medium">{realtime.statusMessage}</span>
+              </div>
               <Button size="sm" variant="outline" data-testid="button-configure">
                 <Settings className="h-4 w-4 mr-2" />
                 Configurar

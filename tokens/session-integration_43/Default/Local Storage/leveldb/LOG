@@ -1,6 +1,3 @@
-2025/09/13-20:10:48.248 14a7 Reusing MANIFEST /home/runner/workspace/tokens/session-integration_43/Default/Local Storage/leveldb/MANIFEST-000001
-2025/09/13-20:10:48.263 14a7 Recovering log #4
-2025/09/13-20:10:48.263 14a7 Reusing old log /home/runner/workspace/tokens/session-integration_43/Default/Local Storage/leveldb/000004.log 
-2025/09/13-20:12:48.491 14a9 Level-0 table #8: started
-2025/09/13-20:12:48.508 14a9 Level-0 table #8: 21308 bytes OK
-2025/09/13-20:12:48.518 14a9 Delete type=0 #4
+2025/09/15-18:12:53.603 2702 Reusing MANIFEST /home/runner/workspace/tokens/session-integration_43/Default/Local Storage/leveldb/MANIFEST-000001
+2025/09/15-18:12:53.638 2702 Recovering log #3
+2025/09/15-18:12:53.638 2702 Reusing old log /home/runner/workspace/tokens/session-integration_43/Default/Local Storage/leveldb/000003.log 

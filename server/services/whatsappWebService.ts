@@ -585,7 +585,7 @@ class WhatsAppWebService {
     }
   }
 
-  private handleStatusUpdate(integrationId: number, status: string) {
+  private async handleStatusUpdate(integrationId: number, status: string) {
     const session = this.sessions.get(integrationId);
     if (!session) {
       console.log(`No session found for status update: ${integrationId}`);
@@ -594,34 +594,136 @@ class WhatsAppWebService {
 
     console.log(`📱 Status update for integration ${integrationId}: ${status}`);
 
+    // Get agency user ID for SSE events
+    const agencyUserId = session.agencyUserId;
+
     switch (status) {
       case 'qrReadSuccess':
         session.status = 'authenticating';
         console.log(`✅ QR Code scanned successfully for integration ${integrationId}`);
+        
+        // Emit connection status event
+        if (agencyUserId) {
+          try {
+            const { sseEventManager } = await import('./sseEventManager');
+            sseEventManager.sendToUser(agencyUserId, {
+              type: 'connection_status',
+              data: {
+                status: 'authenticating',
+                integrationId,
+                message: 'Autenticando dispositivo...'
+              },
+              userId: agencyUserId,
+              integrationId
+            });
+          } catch (error) {
+            console.error('Error sending authenticating SSE event:', error);
+          }
+        }
         break;
+        
       case 'chatsAvailable':
         session.status = 'ready';
         session.isReady = true;
         console.log(`🎉 WhatsApp Web session ${integrationId} is ready and connected`);
         this.updateIntegrationStatus(integrationId, 'connected');
+        
+        // Emit connection status event
+        if (agencyUserId) {
+          try {
+            const { sseEventManager } = await import('./sseEventManager');
+            sseEventManager.sendToUser(agencyUserId, {
+              type: 'connection_status',
+              data: {
+                status: 'connected',
+                integrationId,
+                message: 'WhatsApp conectado exitosamente ✅'
+              },
+              userId: agencyUserId,
+              integrationId
+            });
+          } catch (error) {
+            console.error('Error sending connected SSE event:', error);
+          }
+        }
         break;
+        
       case 'browserClose':
         console.log(`⚠️ Browser closed for integration ${integrationId}`);
         session.status = 'disconnected';
         session.isReady = false;
         this.updateIntegrationStatus(integrationId, 'error');
+        
+        // Emit connection status event
+        if (agencyUserId) {
+          try {
+            const { sseEventManager } = await import('./sseEventManager');
+            sseEventManager.sendToUser(agencyUserId, {
+              type: 'connection_status',
+              data: {
+                status: 'disconnected',
+                integrationId,
+                message: 'Conexión perdida: navegador cerrado'
+              },
+              userId: agencyUserId,
+              integrationId
+            });
+          } catch (error) {
+            console.error('Error sending browser close SSE event:', error);
+          }
+        }
         break;
+        
       case 'serverClose':
         console.log(`⚠️ Server closed for integration ${integrationId}`);
         session.status = 'disconnected';
         session.isReady = false;
         this.updateIntegrationStatus(integrationId, 'error');
+        
+        // Emit connection status event
+        if (agencyUserId) {
+          try {
+            const { sseEventManager } = await import('./sseEventManager');
+            sseEventManager.sendToUser(agencyUserId, {
+              type: 'connection_status',
+              data: {
+                status: 'disconnected',
+                integrationId,
+                message: 'Conexión perdida: servidor desconectado'
+              },
+              userId: agencyUserId,
+              integrationId
+            });
+          } catch (error) {
+            console.error('Error sending server close SSE event:', error);
+          }
+        }
         break;
+        
       case 'disconnectedMobile':
         console.log(`📱 Mobile disconnected for integration ${integrationId}`);
         session.status = 'disconnected';
         session.isReady = false;
         this.updateIntegrationStatus(integrationId, 'error');
+        
+        // Emit connection status event
+        if (agencyUserId) {
+          try {
+            const { sseEventManager } = await import('./sseEventManager');
+            sseEventManager.sendToUser(agencyUserId, {
+              type: 'connection_status',
+              data: {
+                status: 'disconnected',
+                integrationId,
+                message: 'Dispositivo móvil desconectado'
+              },
+              userId: agencyUserId,
+              integrationId
+            });
+          } catch (error) {
+            console.error('Error sending mobile disconnect SSE event:', error);
+          }
+        }
         break;
       case 'autocloseCalled':
         console.log(`🚫 Auto-close called for integration ${integrationId} - this should not happen with our config!`);
@@ -1014,7 +1116,7 @@ class WhatsAppWebService {
 
       // Create enhanced message record with full media support
       if (conversation) {
-        await storage.createMessage({
+        const newMessage = await storage.createMessage({
           conversationId: conversation.id,
           integrationId: integrationId,
           waMessageId: message.id || `${fromNumber}_${Date.now()}`,
@@ -1040,6 +1142,24 @@ class WhatsAppWebService {
             vcard: messageData.vcard
           }
         });
+
+        // Emit SSE event for real-time UI updates
+        try {
+          const { sseEventManager } = await import('./sseEventManager');
+          sseEventManager.sendToUser(agencyUserId, {
+            type: 'message_created',
+            data: {
+              message: newMessage,
+              conversation,
+              integrationId,
+              timestamp: new Date().toISOString()
+            },
+            userId: agencyUserId,
+            integrationId
+          });
+        } catch (sseError) {
+          console.error('Error sending SSE event for new message:', sseError);
+        }
 
         console.log(`✅ Enhanced message processed: ${messageData.type} from ${contactInfo.displayName}`);
       }
@@ -1249,6 +1369,24 @@ class WhatsAppWebService {
       };
       this.syncProgress.set(integrationId, progress);
 
+      // Emit sync started event via SSE
+      try {
+        const { sseEventManager } = await import('./sseEventManager');
+        sseEventManager.sendToUser(agencyUserId, {
+          type: 'sync_progress',
+          data: {
+            status: 'started',
+            progress,
+            integrationId,
+            message: `Starting historical sync of ${relevantChats.length} chats...`
+          },
+          userId: agencyUserId,
+          integrationId
+        });
+      } catch (sseError) {
+        console.error('Error sending sync start SSE event:', sseError);
+      }
+
       let syncedMessages = 0;
       const concurrencyLimit = 3; // Process 3 chats concurrently
       const batchDelay = 200; // 200ms delay between batches
@@ -1279,6 +1417,28 @@ class WhatsAppWebService {
         const rate = progress.processedChats / (elapsed / 1000);
         console.log(`📊 Progress: ${progress.processedChats}/${progress.totalChats} chats, ${progress.processedMessages} messages, ${progress.errors} errors (${rate.toFixed(2)} chats/sec)`);
 
+        // Emit periodic progress events via SSE (every 5 chats or every 10 seconds)
+        if (progress.processedChats % 5 === 0 || elapsed % 10000 < 1000) {
+          try {
+            const { sseEventManager } = await import('./sseEventManager');
+            sseEventManager.sendToUser(agencyUserId, {
+              type: 'sync_progress',
+              data: {
+                status: 'in_progress',
+                progress,
+                integrationId,
+                elapsed,
+                rate: rate.toFixed(2),
+                message: `Synced ${progress.processedChats}/${progress.totalChats} chats, ${progress.processedMessages} messages`
+              },
+              userId: agencyUserId,
+              integrationId
+            });
+          } catch (sseError) {
+            console.error('Error sending sync progress SSE event:', sseError);
+          }
+        }
+
         // Adaptive delay between batches based on performance
         if (i + concurrencyLimit < relevantChats.length) {
           await new Promise(resolve => setTimeout(resolve, batchDelay));
@@ -1290,10 +1450,52 @@ class WhatsAppWebService {
       console.log(`📈 Performance: ${(progress.processedMessages / (totalTime / 1000)).toFixed(2)} messages/sec, ${(progress.processedChats / (totalTime / 1000)).toFixed(2)} chats/sec`);
       
       await this.updateIntegrationStatus(integrationId, 'connected');
+
+      // Emit sync completed event via SSE
+      try {
+        const { sseEventManager } = await import('./sseEventManager');
+        sseEventManager.sendToUser(agencyUserId, {
+          type: 'sync_complete',
+          data: {
+            status: 'completed',
+            progress,
+            integrationId,
+            totalTime,
+            performanceStats: {
+              messagesPerSecond: (progress.processedMessages / (totalTime / 1000)).toFixed(2),
+              chatsPerSecond: (progress.processedChats / (totalTime / 1000)).toFixed(2)
+            },
+            message: `✅ Historical sync completed: ${progress.processedChats} chats, ${progress.processedMessages} messages`
+          },
+          userId: agencyUserId,
+          integrationId
+        });
+      } catch (sseError) {
+        console.error('Error sending sync complete SSE event:', sseError);
+      }
       
     } catch (error) {
       console.error(`❌ Optimized historical sync failed for integration ${integrationId}:`, error);
       await this.updateIntegrationStatus(integrationId, 'error');
+
+      // Emit sync error event via SSE
+      try {
+        const { sseEventManager } = await import('./sseEventManager');
+        sseEventManager.sendToUser(agencyUserId, {
+          type: 'sync_error',
+          data: {
+            status: 'error',
+            integrationId,
+            error: error instanceof Error ? error.message : 'Unknown error occurred',
+            message: `❌ Historical sync failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+          },
+          userId: agencyUserId,
+          integrationId
+        });
+      } catch (sseError) {
+        console.error('Error sending sync error SSE event:', sseError);
+      }
+
       throw error;
     } finally {
       // Clean up resources

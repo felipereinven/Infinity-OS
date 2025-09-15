@@ -2781,6 +2781,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Server-Sent Events endpoint for real-time updates
+  app.get("/api/sse/events", requireAuth, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const lastEventId = req.headers['last-event-id'] as string;
+      
+      // Import SSE manager dynamically to avoid circular dependencies
+      const { sseEventManager } = await import("./services/sseEventManager");
+      
+      // Add client to SSE manager
+      const clientId = sseEventManager.addClient(userId, res, lastEventId);
+      
+      console.log(`🔗 SSE connection established for user ${userId}, client ${clientId}`);
+      
+      // Send initial status
+      sseEventManager.sendToUser(userId, {
+        type: 'connection_status',
+        data: { 
+          status: 'connected', 
+          message: 'Real-time updates enabled',
+          timestamp: new Date().toISOString()
+        }
+      });
+
+    } catch (error) {
+      console.error("Error setting up SSE connection:", error);
+      res.status(500).json({ message: "Failed to establish SSE connection" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
