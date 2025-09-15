@@ -130,7 +130,7 @@ class WhatsAppWebService {
     try {
       const storage = await this.getStorage();
       const messages = await storage.getMessages(integrationId);
-      const messageIds = new Set(messages.map((msg: any) => msg.waMessageId).filter(Boolean));
+      const messageIds = new Set(messages.map((msg: any) => msg.waMessageId).filter(Boolean) as string[]);
       
       this.existingMessageIds.set(integrationId, messageIds);
       this.lastCacheUpdate.set(integrationId, now);
@@ -271,7 +271,7 @@ class WhatsAppWebService {
           console.log(`⏳ Session ${integrationId} in progress (${existingSession.status}), waiting...`);
           // Wait for existing session to complete
           let attempts = 0;
-          while (attempts < 30 && existingSession.status !== 'ready' && existingSession.status !== 'qr_ready' && existingSession.status !== 'disconnected') {
+          while (attempts < 30 && !['ready', 'qr_ready', 'disconnected'].includes(existingSession.status)) {
             await new Promise(resolve => setTimeout(resolve, 1000));
             attempts++;
           }
@@ -284,7 +284,7 @@ class WhatsAppWebService {
           }
           
           // If still not ready after waiting, do NOT create new session - throw error instead
-          if (existingSession.status !== 'disconnected') {
+          if (!['disconnected', 'ready', 'qr_ready'].includes(existingSession.status)) {
             console.log(`⚠️ Session ${integrationId} stuck in ${existingSession.status} state, refusing to create duplicate`);
             throw new Error(`Session in progress (${existingSession.status}). Please wait or disconnect first.`);
           }
@@ -426,7 +426,7 @@ class WhatsAppWebService {
             this.handleStatusUpdate(integrationId, statusSession);
             
             // Also resolve if session becomes ready without QR
-            if (statusSession === 'ready' && qrResolve) {
+            if ((statusSession as string) === 'chatsAvailable' && qrResolve) {
               console.log(`🎯 Session ready without QR for integration ${integrationId}`);
               qrResolve('SESSION_READY');
               qrResolve = null as any;
@@ -453,7 +453,7 @@ class WhatsAppWebService {
           updatesLog: false, // Disable update logs
           
           // Additional stability settings
-          timeout: 300000 // Overall timeout 5 minutes
+          // Overall timeout 5 minutes (handled by puppeteerOptions)
         })
         .then(client => {
           console.log(`✅ WPPConnect session created successfully with autoClose DISABLED for integration ${integrationId}`);
@@ -940,7 +940,7 @@ class WhatsAppWebService {
             });
           }, 2000); // Wait 2 seconds for session to stabilize
         }
-      } else if (state === 'DISCONNECTED') {
+      } else if ((state as string) === 'DISCONNECTED' || state === 'UNPAIRED' || state === 'TIMEOUT') {
         const session = this.sessions.get(integrationId);
         if (session) {
           session.status = 'disconnected';
@@ -976,7 +976,7 @@ class WhatsAppWebService {
 
       // Find or create conversation with enhanced data
       let conversations = await storage.getConversations(agencyUserId);
-      let conversation = conversations.find(c => 
+      let conversation = conversations.find((c: any) => 
         c.integrationId === integrationId && 
         c.waContactId === fromNumber
       );
@@ -1059,7 +1059,7 @@ class WhatsAppWebService {
 
       // Find conversation
       const conversations = await storage.getConversations(agencyUserId);
-      const conversation = conversations.find(c => 
+      const conversation = conversations.find((c: any) => 
         c.integrationId === integrationId && 
         c.waContactId === toNumber
       );
@@ -1195,7 +1195,7 @@ class WhatsAppWebService {
       
       // More permissive filtering - only exclude obvious system chats
       const relevantChats = chats.filter(chat => {
-        const chatId = chat.id || '';
+        const chatId = chat.id?._serialized || '';
         const isSystemChat = chatId.includes('status@broadcast') || chatId.includes('announcement');
         const isValidChat = chatId.includes('@c.us') || chatId.includes('@g.us'); // Individual or group
         
@@ -1299,8 +1299,7 @@ class WhatsAppWebService {
         const messages = await client.loadAndGetAllMessagesInChat(
           chat.id, 
           true, 
-          true, 
-          maxMessagesPerPage
+          true
         );
         
         if (!messages || messages.length === 0) {
