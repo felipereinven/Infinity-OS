@@ -110,7 +110,7 @@ export default function WhatsAppQRModal({ isOpen, onClose, onSuccess, existingIn
       setIntegrationId(integration.id);
       setStatusMessage('Generando código QR...');
 
-      // Initialize session and get QR code
+      // Initialize session first
       console.log(`🔄 Initializing session for integration ${integration.id}...`);
       const response2 = await fetch(`/api/whatsapp-web/${integration.id}/initialize`, {
         method: 'POST',
@@ -123,37 +123,10 @@ export default function WhatsAppQRModal({ isOpen, onClose, onSuccess, existingIn
         throw new Error(`Failed to initialize session: ${response2.status} ${errorData}`);
       }
 
-      const qrResponse = await response2.json();
-      console.log('📋 QR Response received:', {
-        hasQrCode: !!qrResponse.qrCode,
-        qrCodeLength: qrResponse.qrCode?.length || 0,
-        qrCodeType: typeof qrResponse.qrCode,
-        qrCodePrefix: qrResponse.qrCode?.substring(0, 30) || 'null',
-        status: qrResponse.status,
-        response: qrResponse
-      });
-
-      // Validate QR code response
-      if (!qrResponse.qrCode) {
-        console.error('❌ No QR code in response:', qrResponse);
-        throw new Error('No QR code received from server');
-      }
-
-      // Validate QR code format (should be data URL)
-      if (!qrResponse.qrCode.startsWith('data:image/')) {
-        console.error('❌ Invalid QR code format:', qrResponse.qrCode.substring(0, 50));
-        throw new Error('Invalid QR code format received');
-      }
-
-      console.log('✅ Setting QR code in state...');
-      setQrCode(qrResponse.qrCode);
-      setStep('qr_display');
-      setStatusMessage('Escanea el código QR con tu WhatsApp');
-
-      console.log('✅ QR code modal should now display. QR state updated.');
-
-      // Start polling for connection status
-      startStatusPolling(integration.id);
+      console.log('✅ Session initialized, starting QR polling...');
+      
+      // Start QR polling and status monitoring
+      startQRPolling(integration.id);
 
     } catch (error: any) {
       console.error('❌ Error initializing WhatsApp Web:', error);
@@ -167,18 +140,28 @@ export default function WhatsAppQRModal({ isOpen, onClose, onSuccess, existingIn
     }
   };
 
-  const startStatusPolling = (id: number) => {
+  // Poll QR endpoint until QR is available, then monitor status
+  const startQRPolling = (id: number) => {
+    console.log(`🔄 Starting QR polling for integration ${id}`);
+    
     const interval = setInterval(async () => {
       try {
-        const response = await fetch(`/api/whatsapp-web/${id}/status`);
-        const status = await response.json();
+        // Poll QR endpoint first
+        const qrResponse = await fetch(`/api/whatsapp-web/${id}/qr`);
+        
+        if (qrResponse.ok) {
+          const qrData = await qrResponse.json();
+          console.log('📋 QR polling response:', qrData);
 
-        switch (status.status) {
-          case 'authenticating':
-            setStep('scanning');
-            setStatusMessage('Autenticando... Por favor espera');
-            break;
-          case 'ready':
+          if (qrData.status === 'qr_ready' && qrData.qrCode) {
+            // QR code is available - display it (normalize format first)
+            const normalizedQrCode = formatImageSrc(qrData.qrCode);
+            setQrCode(normalizedQrCode);
+            setStep('qr_display');
+            setStatusMessage('Escanea el código QR con tu WhatsApp');
+            console.log('✅ QR code received, normalized, and displayed');
+          } else if (qrData.status === 'ready') {
+            // Already connected
             setStep('connected');
             setStatusMessage('¡Conectado exitosamente!');
             clearInterval(interval);
@@ -191,18 +174,50 @@ export default function WhatsAppQRModal({ isOpen, onClose, onSuccess, existingIn
               onSuccess();
               onClose();
             }, 2000);
-            break;
-          case 'disconnected':
-            setStep('error');
-            setStatusMessage('Conexión fallida. Por favor intenta de nuevo.');
-            clearInterval(interval);
-            setPollingInterval(null);
-            break;
+            return;
+          } else {
+            // Still initializing
+            setStatusMessage('Generando código QR...');
+            console.log(`⏳ Session still initializing: ${qrData.status}`);
+          }
+        }
+
+        // Also check status for scanning progress
+        const statusResponse = await fetch(`/api/whatsapp-web/${id}/status`);
+        if (statusResponse.ok) {
+          const status = await statusResponse.json();
+          
+          switch (status.status) {
+            case 'authenticating':
+              setStep('scanning');
+              setStatusMessage('Autenticando... Por favor espera');
+              break;
+            case 'ready':
+              setStep('connected');
+              setStatusMessage('¡Conectado exitosamente!');
+              clearInterval(interval);
+              setPollingInterval(null);
+              
+              // Update integration cache
+              queryClient.invalidateQueries({ queryKey: ['/api/crm/chat-integrations'] });
+              
+              setTimeout(() => {
+                onSuccess();
+                onClose();
+              }, 2000);
+              break;
+            case 'disconnected':
+              setStep('error');
+              setStatusMessage('Conexión fallida. Por favor intenta de nuevo.');
+              clearInterval(interval);
+              setPollingInterval(null);
+              break;
+          }
         }
       } catch (error) {
-        console.error('Error polling status:', error);
+        console.error('Error during QR/status polling:', error);
       }
-    }, 2000);
+    }, 2000); // Poll every 2 seconds
 
     setPollingInterval(interval);
   };
