@@ -55,9 +55,9 @@ app.get('/uploads/*', requireAuth, async (req: Request, res: Response) => {
         
         try {
           // Get storage instance and verify integration ownership
-          const { storage } = await import('./routes');
+          const { storage } = await import('./storage');
           const integration = await storage.getChatIntegrations(req.user!.id);
-          const userOwnsIntegration = integration.some(int => int.id === integrationId);
+          const userOwnsIntegration = integration.some((int: any) => int.id === integrationId);
           
           if (!userOwnsIntegration) {
             console.warn(`Unauthorized access attempt to integration ${integrationId} by user ${req.user?.id}`);
