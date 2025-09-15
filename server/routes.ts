@@ -1894,9 +1894,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const conversationId = parseInt(req.params.id);
+      
+      // Get conversation to retrieve integrationId
+      const conversations = await storage.getConversations(req.session.userId);
+      const conversation = conversations.find(c => c.id === conversationId);
+      
+      if (!conversation) {
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+
       const message = await storage.createMessage({
         ...req.body,
         conversationId,
+        integrationId: conversation.integrationId, // CRITICAL FIX: Add required integrationId
         userId: req.session.userId,
         isFromCustomer: false
       });
