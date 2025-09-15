@@ -1265,7 +1265,7 @@ class WhatsAppWebService {
   }
 
   // Mutex-protected sync wrapper to prevent concurrent operations
-  private async syncHistoricalChatsWithMutex(integrationId: number, agencyUserId: number): Promise<void> {
+  public async syncHistoricalChatsWithMutex(integrationId: number, agencyUserId: number): Promise<void> {
     // Check if sync is already in progress
     if (this.syncMutexes.has(integrationId)) {
       console.log(`Sync already in progress for integration ${integrationId}, waiting...`);
@@ -1286,7 +1286,7 @@ class WhatsAppWebService {
   }
   
   // Optimized historical chat sync with all performance improvements
-  private async syncHistoricalChatsOptimized(integrationId: number, agencyUserId: number): Promise<void> {
+  public async syncHistoricalChatsOptimized(integrationId: number, agencyUserId: number): Promise<void> {
     const startTime = Date.now();
     console.log(`🚀 Starting OPTIMIZED historical sync for integration ${integrationId}...`);
     

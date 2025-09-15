@@ -1984,6 +1984,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const customerName = webhookValue.contacts?.[0]?.profile?.name || waContactId;
       const waMessageId = message.id;
       
+      // Get platform from storage using platformId
+      const platforms = await storage.getChatPlatforms();
+      const platform = platforms.find(p => p.id === integration.platformId);
+      
+      if (!platform) {
+        throw new Error(`Platform not found for integration ${integration.id}`);
+      }
+      
       // Security: Redacted logging
       console.log('Processing WhatsApp message', {
         integrationId: integration.id,
@@ -2017,7 +2025,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         };
         
         const newConv = await storage.createConversation(conversationData);
-        conversation = newConv;
+        conversation = { ...newConv, platform } as any;
       } else {
         // Update existing conversation
         const updatedConv = await storage.updateConversation(conversation.id, {
@@ -2025,7 +2033,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           lastMessagePreview: message.text?.body?.substring(0, 100) || `[${message.type}]`,
           unreadCount: (conversation.unreadCount || 0) + 1
         });
-        conversation = updatedConv;
+        conversation = { ...updatedConv, platform } as any;
+      }
+      
+      // Safety check for conversation
+      if (!conversation) {
+        throw new Error('Failed to upsert conversation');
       }
       
       // Create message record
@@ -2317,7 +2330,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Create outbound message record
       try {
-        // Find or create conversation for this contact
+        // Find or create conversation for this contact  
+        const platforms = await storage.getChatPlatforms();
+        const platform = platforms.find(p => p.id === integration.platformId);
         const conversations = await storage.getConversations(req.user!.id);
         let conversation = conversations.find(c => 
           c.integrationId === integration.id && 
@@ -2340,7 +2355,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           };
           
           const newConv = await storage.createConversation(conversationData);
-          conversation = newConv;
+          conversation = { ...newConv, platform } as any;
+        }
+        
+        // Safety check for conversation
+        if (!conversation) {
+          throw new Error('Failed to upsert conversation');
         }
         
         // Record outbound message
