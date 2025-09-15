@@ -29,7 +29,8 @@ import {
   Tag,
   User,
   Building,
-  MapPin
+  MapPin,
+  RefreshCw
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
@@ -177,6 +178,61 @@ export default function ChatInbox() {
     },
   });
 
+  // Sync historical chats mutation  
+  const syncHistoricalMutation = useMutation({
+    mutationFn: async (integrationId: number) => {
+      const response = await fetch(`/api/crm/chat-integrations/${integrationId}/sync-historical`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || `HTTP error! status: ${response.status}`);
+      }
+      
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/crm/conversations"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/crm/chat-integrations"] });
+      toast({
+        title: "Sincronización completada",
+        description: "Todos los chats históricos han sido importados exitosamente",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error en sincronización",
+        description: error.message || "No se pudieron sincronizar los chats históricos",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSyncHistorical = () => {
+    // Use the shared platform utility for robust WhatsApp identification
+    const whatsappPlatformId = platforms?.find(p => p.name.toLowerCase() === 'whatsapp')?.id;
+    const whatsappIntegration = whatsappPlatformId 
+      ? integrations?.find(i => i.platformId === whatsappPlatformId)
+      : null;
+      
+    if (whatsappIntegration) {
+      console.log(`🚀 Starting historical sync for WhatsApp integration ${whatsappIntegration.id} (platform ID: ${whatsappPlatformId})`);
+      syncHistoricalMutation.mutate(whatsappIntegration.id);
+    } else {
+      console.error(`❌ WhatsApp integration not found. Available platforms:`, platforms);
+      console.error(`❌ Available integrations:`, integrations);
+      toast({
+        title: "Error",
+        description: "No se encontró integración de WhatsApp activa",
+        variant: "destructive",
+      });
+    }
+  };
+
   const handleSendMessage = () => {
     if (!newMessage.trim() || !selectedConversation) return;
 
@@ -238,10 +294,22 @@ export default function ChatInbox() {
         <div className="p-4 border-b border-gray-200 dark:border-gray-700">
           <div className="flex items-center justify-between mb-4">
             <h1 className="text-xl font-semibold">Bandeja de Entrada</h1>
-            <Button size="sm" variant="outline">
-              <Settings className="h-4 w-4 mr-2" />
-              Configurar
-            </Button>
+            <div className="flex space-x-2">
+              <Button 
+                size="sm" 
+                variant="outline"
+                onClick={handleSyncHistorical}
+                disabled={syncHistoricalMutation.isPending}
+                data-testid="button-sync-historical"
+              >
+                <RefreshCw className={`h-4 w-4 mr-2 ${syncHistoricalMutation.isPending ? 'animate-spin' : ''}`} />
+                {syncHistoricalMutation.isPending ? 'Sincronizando...' : 'Sincronizar'}
+              </Button>
+              <Button size="sm" variant="outline" data-testid="button-configure">
+                <Settings className="h-4 w-4 mr-2" />
+                Configurar
+              </Button>
+            </div>
           </div>
           
           {/* Search and filters */}

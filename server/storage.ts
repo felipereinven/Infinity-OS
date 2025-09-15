@@ -79,6 +79,7 @@ export interface IStorage {
   
   // Messages
   getMessages(conversationId: number, limit?: number): Promise<Message[]>;
+  getMessagesByIntegrationId(integrationId: number): Promise<Message[]>;
   createMessage(message: InsertMessage): Promise<Message>;
   markMessageAsRead(id: number): Promise<void>;
   
@@ -103,8 +104,8 @@ export interface IStorage {
   updateProduct(id: number, product: Partial<InsertProduct>, userId: number): Promise<Product>;
   
   // Sales
-  getSales(userId: number, limit?: number): Promise<(Sale & { client: Client; product?: Product })[]>;
-  getSale(id: number, userId: number): Promise<(Sale & { client: Client; product?: Product; payments: Payment[] }) | undefined>;
+  getSales(userId: number, limit?: number): Promise<(Sale & { client: Client | null; product: Product | null })[]>;
+  getSale(id: number, userId: number): Promise<(Sale & { client: Client | null; product: Product | null; payments: Payment[] }) | undefined>;
   createSale(sale: InsertSale): Promise<Sale>;
   updateSale(id: number, sale: Partial<InsertSale>, userId: number): Promise<Sale>;
   getSalesByClient(clientId: number, userId: number): Promise<Sale[]>;
@@ -135,8 +136,8 @@ export interface IStorage {
   deleteDocument(id: number): Promise<void>;
   
   // Reminders
-  getReminders(userId: number, limit?: number): Promise<(Reminder & { client?: Client; sale?: Sale })[]>;
-  getUpcomingReminders(userId: number): Promise<(Reminder & { client?: Client; sale?: Sale })[]>;
+  getReminders(userId: number, limit?: number): Promise<(Reminder & { client: Client | null; sale: Sale | null })[]>;
+  getUpcomingReminders(userId: number): Promise<(Reminder & { client: Client | null; sale: Sale | null })[]>;
   createReminder(reminder: InsertReminder): Promise<Reminder>;
   updateReminder(id: number, reminder: Partial<InsertReminder>): Promise<Reminder>;
   completeReminder(id: number): Promise<Reminder>;
@@ -156,19 +157,19 @@ export interface IStorage {
   }>;
 
   // Sales Targets - Metas de venta
-  getSalesTargets(userId?: number): Promise<(SalesTarget & { user: User })[]>;
-  getSalesTarget(id: number): Promise<(SalesTarget & { user: User }) | undefined>;
+  getSalesTargets(userId?: number): Promise<(SalesTarget & { user: User | null })[]>;
+  getSalesTarget(id: number): Promise<(SalesTarget & { user: User | null }) | undefined>;
   createSalesTarget(target: InsertSalesTarget): Promise<SalesTarget>;
   updateSalesTarget(id: number, target: Partial<InsertSalesTarget>): Promise<SalesTarget>;
   deleteSalesTarget(id: number): Promise<void>;
 
   // Sales Achievements - Logros de venta
-  getSalesAchievements(userId?: number): Promise<(SalesAchievement & { user: User })[]>;
+  getSalesAchievements(userId?: number): Promise<(SalesAchievement & { user: User | null })[]>;
   createSalesAchievement(achievement: InsertSalesAchievement): Promise<SalesAchievement>;
   updateSalesAchievement(id: number, achievement: Partial<InsertSalesAchievement>): Promise<SalesAchievement>;
 
   // Sales Commissions - Comisiones
-  getSalesCommissions(userId?: number): Promise<(SalesCommission & { user: User; sale: Sale })[]>;
+  getSalesCommissions(userId?: number): Promise<(SalesCommission & { user: User | null; sale: Sale | null })[]>;
   createSalesCommission(commission: InsertSalesCommission): Promise<SalesCommission>;
   updateSalesCommission(id: number, commission: Partial<InsertSalesCommission>): Promise<SalesCommission>;
 
@@ -516,7 +517,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Sales
-  async getSales(userId: number, limit = 50): Promise<(Sale & { client: Client; product?: Product })[]> {
+  async getSales(userId: number, limit = 50): Promise<(Sale & { client: Client | null; product: Product | null })[]> {
     return await db
       .select({
         id: sales.id,
@@ -543,7 +544,7 @@ export class DatabaseStorage implements IStorage {
       .limit(limit);
   }
 
-  async getSale(id: number, userId: number): Promise<(Sale & { client: Client; product?: Product; payments: Payment[] }) | undefined> {
+  async getSale(id: number, userId: number): Promise<(Sale & { client: Client | null; product: Product | null; payments: Payment[] }) | undefined> {
     const [sale] = await db
       .select({
         id: sales.id,
@@ -586,17 +587,17 @@ export class DatabaseStorage implements IStorage {
     const [updatedSale] = await db
       .update(sales)
       .set({ ...sale, updatedAt: new Date() })
-      .where(and(eq(sales.id, id), eq(sales.assignedUserId, userId)))
+      .where(and(eq(sales.id, id), eq(sales.salesUserId, userId)))
       .returning();
     return updatedSale;
   }
 
   async getSalesByClient(clientId: number, userId: number): Promise<Sale[]> {
     return await db.select().from(sales)
-      .where(and(eq(sales.clientId, clientId), eq(sales.assignedUserId, userId)));
+      .where(and(eq(sales.clientId, clientId), eq(sales.salesUserId, userId)));
   }
 
-  async getSalesByAdvisor(userId: number): Promise<(Sale & { client: Client; product?: Product })[]> {
+  async getSalesByAdvisor(userId: number): Promise<(Sale & { client: Client | null; product: Product | null })[]> {
     return await db
       .select({
         id: sales.id,
@@ -610,7 +611,6 @@ export class DatabaseStorage implements IStorage {
         travelDate: sales.travelDate,
         notes: sales.notes,
         salesUserId: sales.salesUserId,
-        assignedUserId: sales.salesUserId,
         createdAt: sales.createdAt,
         updatedAt: sales.updatedAt,
         client: clients,
@@ -722,7 +722,7 @@ export class DatabaseStorage implements IStorage {
 
     await db
       .update(sales)
-      .set({ paidAmount: totalPaid.total })
+      .set({ paidAmount: totalPaid.total || "0" })
       .where(eq(sales.id, payment.saleId));
 
     return newPayment;
@@ -757,24 +757,35 @@ export class DatabaseStorage implements IStorage {
       .select({
         id: itineraries.id,
         title: itineraries.title,
+        description: itineraries.description,
         startDate: itineraries.startDate,
         endDate: itineraries.endDate,
-        status: itineraries.status,
         details: itineraries.details,
         saleId: itineraries.saleId,
-        clientId: itineraries.clientId,
         createdAt: itineraries.createdAt,
-        updatedAt: itineraries.updatedAt,
-        client: clients,
-        sale: sales
+        updatedAt: itineraries.updatedAt
       })
       .from(itineraries)
       .leftJoin(sales, eq(itineraries.saleId, sales.id))
-      .leftJoin(clients, eq(itineraries.clientId, clients.id))
       .where(eq(sales.salesUserId, userId));
     
     if (saleId) {
-      query = query.where(and(eq(itineraries.saleId, saleId), eq(sales.salesUserId, userId)));
+      return await db
+        .select({
+          id: itineraries.id,
+          title: itineraries.title,
+          description: itineraries.description,
+          startDate: itineraries.startDate,
+          endDate: itineraries.endDate,
+          details: itineraries.details,
+          saleId: itineraries.saleId,
+          createdAt: itineraries.createdAt,
+          updatedAt: itineraries.updatedAt
+        })
+        .from(itineraries)
+        .leftJoin(sales, eq(itineraries.saleId, sales.id))
+        .where(and(eq(itineraries.saleId, saleId), eq(sales.salesUserId, userId)))
+        .orderBy(desc(itineraries.startDate));
     }
     
     return await query.orderBy(desc(itineraries.startDate));
@@ -796,17 +807,19 @@ export class DatabaseStorage implements IStorage {
 
   // Documents
   async getDocuments(clientId?: number, saleId?: number): Promise<Document[]> {
-    let query = db.select().from(documents);
+    const conditions = [];
     
-    if (clientId && saleId) {
-      query = query.where(and(eq(documents.clientId, clientId), eq(documents.saleId, saleId)));
-    } else if (clientId) {
-      query = query.where(eq(documents.clientId, clientId));
-    } else if (saleId) {
-      query = query.where(eq(documents.saleId, saleId));
+    if (clientId) {
+      conditions.push(eq(documents.clientId, clientId));
+    }
+    if (saleId) {
+      conditions.push(eq(documents.saleId, saleId));
     }
     
-    return await query.orderBy(desc(documents.createdAt));
+    const query = db.select().from(documents);
+    const finalQuery = conditions.length > 0 ? query.where(and(...conditions)) : query;
+    
+    return await finalQuery.orderBy(desc(documents.createdAt));
   }
 
   async createDocument(document: InsertDocument): Promise<Document> {
@@ -819,7 +832,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Reminders
-  async getReminders(userId: number, limit = 50): Promise<(Reminder & { client?: Client; sale?: Sale })[]> {
+  async getReminders(userId: number, limit = 50): Promise<(Reminder & { client: Client | null; sale: Sale | null })[]> {
     return await db
       .select({
         id: reminders.id,
@@ -847,7 +860,7 @@ export class DatabaseStorage implements IStorage {
       .limit(limit);
   }
 
-  async getUpcomingReminders(userId: number): Promise<(Reminder & { client?: Client; sale?: Sale })[]> {
+  async getUpcomingReminders(userId: number): Promise<(Reminder & { client: Client | null; sale: Sale | null })[]> {
     const now = new Date();
     const nextWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
 
@@ -913,13 +926,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getActivityLogs(entityId?: number, entity?: string): Promise<ActivityLog[]> {
-    let query = db.select().from(activityLogs);
+    const conditions = [];
     
-    if (entityId && entity) {
-      query = query.where(and(eq(activityLogs.entityId, entityId), eq(activityLogs.entity, entity)));
+    if (entityId) {
+      conditions.push(eq(activityLogs.entityId, entityId));
+    }
+    if (entity) {
+      conditions.push(eq(activityLogs.entity, entity));
     }
     
-    return await query.orderBy(desc(activityLogs.createdAt));
+    const query = db.select().from(activityLogs);
+    const finalQuery = conditions.length > 0 ? query.where(and(...conditions)) : query;
+    
+    return await finalQuery.orderBy(desc(activityLogs.createdAt));
   }
 
   // Dashboard Stats
@@ -1011,7 +1030,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Sales Targets - Metas de venta
-  async getSalesTargets(userId?: number): Promise<(SalesTarget & { user: User })[]> {
+  async getSalesTargets(userId?: number): Promise<(SalesTarget & { user: User | null })[]> {
     const query = db
       .select({
         id: salesTargets.id,
@@ -1038,7 +1057,7 @@ export class DatabaseStorage implements IStorage {
     return await query;
   }
 
-  async getSalesTarget(id: number): Promise<(SalesTarget & { user: User }) | undefined> {
+  async getSalesTarget(id: number): Promise<(SalesTarget & { user: User | null }) | undefined> {
     const [result] = await db
       .select({
         id: salesTargets.id,
@@ -1081,7 +1100,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Sales Achievements - Logros de venta
-  async getSalesAchievements(userId?: number): Promise<(SalesAchievement & { user: User })[]> {
+  async getSalesAchievements(userId?: number): Promise<(SalesAchievement & { user: User | null })[]> {
     const query = db
       .select({
         id: salesAchievements.id,
@@ -1124,7 +1143,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Sales Commissions - Comisiones
-  async getSalesCommissions(userId?: number): Promise<(SalesCommission & { user: User; sale: Sale })[]> {
+  async getSalesCommissions(userId?: number): Promise<(SalesCommission & { user: User | null; sale: Sale | null })[]> {
     const query = db
       .select({
         id: salesCommissions.id,
@@ -1774,6 +1793,12 @@ export class DatabaseStorage implements IStorage {
       .where(eq(messages.conversationId, conversationId))
       .orderBy(desc(messages.createdAt))
       .limit(limit);
+  }
+
+  async getMessagesByIntegrationId(integrationId: number): Promise<Message[]> {
+    return db.select().from(messages)
+      .where(eq(messages.integrationId, integrationId))
+      .orderBy(desc(messages.createdAt));
   }
 
   async createMessage(message: InsertMessage): Promise<Message> {

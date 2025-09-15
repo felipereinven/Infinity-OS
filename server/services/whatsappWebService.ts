@@ -129,7 +129,7 @@ class WhatsAppWebService {
     // Refresh cache
     try {
       const storage = await this.getStorage();
-      const messages = await storage.getMessages(integrationId);
+      const messages = await storage.getMessagesByIntegrationId(integrationId);
       const messageIds = new Set(messages.map((msg: any) => msg.waMessageId).filter(Boolean) as string[]);
       
       this.existingMessageIds.set(integrationId, messageIds);
@@ -1188,20 +1188,51 @@ class WhatsAppWebService {
       const existingMessageIds = await this.getExistingMessageIds(integrationId);
       console.log(`Found ${existingMessageIds.size} existing messages in cache`);
 
-      // Get all chats with improved filtering using new API
-      console.log(`📥 Fetching all chats from WhatsApp Web...`);
-      const chats = await client.listChats();
-      console.log(`📋 Retrieved ${chats.length} total chats from WhatsApp Web`);
+      // Get all chats with improved filtering and comprehensive enumeration
+      console.log(`📥 Fetching all chats from WhatsApp Web (optimized for 500+ chats)...`);
       
-      // More permissive filtering - only exclude obvious system chats
+      // First, get all chats including archived (refreshContacts not available in WPPConnect)
+      console.log(`📋 Fetching all available chats including archived ones...`);
+      
+      // Get all chats including archived chats which might be filtered by default
+      let chats;
+      try {
+        chats = await client.getAllChats();
+        console.log(`📋 Retrieved ${chats.length} total chats from WhatsApp Web using getAllChats()`);
+      } catch (getAllChatsError) {
+        console.warn(`getAllChats() failed, falling back to listChats():`, getAllChatsError);
+        // Fallback to original method with enhanced parameters
+        chats = await client.listChats();
+        console.log(`📋 Fallback: Retrieved ${chats.length} total chats from WhatsApp Web using listChats()`);
+      }
+      
+      // ULTRA permissive filtering - only exclude confirmed system chats 
       const relevantChats = chats.filter(chat => {
         const chatId = chat.id?._serialized || '';
-        const isSystemChat = chatId.includes('status@broadcast') || chatId.includes('announcement');
-        const isValidChat = chatId.includes('@c.us') || chatId.includes('@g.us'); // Individual or group
+        const chatName = chat.contact?.name || chat.name || 'Unknown';
         
-        console.log(`📋 Evaluating chat: ${chatId} | System: ${isSystemChat} | Valid: ${isValidChat} | Name: ${chat.contact?.name || chat.name || 'Unknown'}`);
+        // Very restrictive exclusions - only system/broadcast chats
+        const isSystemChat = chatId.includes('status@broadcast') || 
+                            chatId.includes('announcement') ||
+                            chatId.includes('newsletter@') ||
+                            chatName === 'WhatsApp';
         
-        return !isSystemChat && (isValidChat || chatId.length > 0);
+        // Extremely permissive inclusion criteria 
+        const isValidChat = chatId.includes('@c.us') ||    // Individual chats
+                           chatId.includes('@g.us') ||     // Group chats  
+                           chatId.includes('@s.whatsapp.net') || // Community/Business
+                           chatId.length > 10; // Any substantial chat ID
+        
+        const shouldInclude = !isSystemChat && isValidChat;
+        
+        // Log detailed chat evaluation for debugging
+        if (!shouldInclude) {
+          console.log(`❌ EXCLUDED chat: ${chatId} | Name: ${chatName} | System: ${isSystemChat} | Valid: ${isValidChat}`);
+        } else {
+          console.log(`✅ INCLUDED chat: ${chatId} | Name: ${chatName} | System: ${isSystemChat} | Valid: ${isValidChat}`);
+        }
+        
+        return shouldInclude;
       });
       
       console.log(`Found ${relevantChats.length} relevant chats to sync (${chats.length - relevantChats.length} broadcast/status chats skipped)`);
@@ -1284,8 +1315,8 @@ class WhatsAppWebService {
     let processedMessages = 0;
     let hasMoreMessages = true;
     let lastMessageTimestamp: number | undefined;
-    const maxMessagesPerPage = 100; // Increased from 50 for better efficiency
-    const maxTotalMessages = 1000; // Reasonable limit to prevent infinite loops
+    const maxMessagesPerPage = 200; // Increased for better efficiency with large chats
+    const maxTotalMessages = 10000; // Increased limit to handle long conversation histories
     let totalFetched = 0;
     
     try {

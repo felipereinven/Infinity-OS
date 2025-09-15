@@ -2,6 +2,10 @@ import express, { type Request, Response, NextFunction } from "express";
 import compression from "compression";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { requireAuth } from "./middleware/auth";
+import { setupSession } from "./middleware/session";
+import path from "path";
+import fs from "fs";
 
 const app = express();
 
@@ -19,6 +23,85 @@ app.use(compression({
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: false, limit: '10mb' }));
+
+// Setup session management first (required for authentication)
+setupSession(app);
+
+// Secure authenticated uploads serving - replaces public static serving
+app.get('/uploads/*', requireAuth, async (req: Request, res: Response) => {
+  try {
+    // CRITICAL FIX 1: Proper path handling - strip /uploads/ prefix and join correctly
+    const relativePath = req.path.replace(/^\/uploads\//, '');
+    const uploadsDir = path.join(process.cwd(), 'uploads');
+    const filePath = path.join(uploadsDir, relativePath);
+    
+    // Security check: ensure file path is within uploads directory
+    const resolvedFilePath = path.resolve(filePath);
+    const resolvedUploadsDir = path.resolve(uploadsDir);
+    if (!resolvedFilePath.startsWith(resolvedUploadsDir)) {
+      return res.status(403).json({ message: 'Access denied: Invalid file path' });
+    }
+    
+    // Check if file exists
+    if (!fs.existsSync(resolvedFilePath)) {
+      return res.status(404).json({ message: 'File not found' });
+    }
+    
+    // CRITICAL FIX 2: Authorization check for WhatsApp media files
+    if (req.path.includes('/whatsapp/')) {
+      const integrationIdMatch = req.path.match(/\/whatsapp\/(\d+)\//);
+      if (integrationIdMatch) {
+        const integrationId = parseInt(integrationIdMatch[1]);
+        
+        try {
+          // Get storage instance and verify integration ownership
+          const { storage } = await import('./routes');
+          const integration = await storage.getChatIntegrations(req.user!.id);
+          const userOwnsIntegration = integration.some(int => int.id === integrationId);
+          
+          if (!userOwnsIntegration) {
+            console.warn(`Unauthorized access attempt to integration ${integrationId} by user ${req.user?.id}`);
+            return res.status(403).json({ message: 'Access denied: You do not have permission to access this integration\'s files' });
+          }
+          
+          console.log(`Authorized access to WhatsApp media for integration ${integrationId} by user ${req.user?.id}`);
+        } catch (authError) {
+          console.error('Error validating integration ownership:', authError);
+          return res.status(500).json({ message: 'Error validating file access permissions' });
+        }
+      }
+    }
+    
+    // Set appropriate Content-Type header based on file extension
+    const fileExtension = path.extname(resolvedFilePath).toLowerCase();
+    const mimeTypes: Record<string, string> = {
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.png': 'image/png',
+      '.gif': 'image/gif',
+      '.webp': 'image/webp',
+      '.mp4': 'video/mp4',
+      '.webm': 'video/webm',
+      '.ogg': 'audio/ogg',
+      '.mp3': 'audio/mpeg',
+      '.wav': 'audio/wav',
+      '.pdf': 'application/pdf',
+      '.txt': 'text/plain',
+    };
+    
+    const contentType = mimeTypes[fileExtension] || 'application/octet-stream';
+    res.setHeader('Content-Type', contentType);
+    
+    // Add cache headers for better performance
+    res.setHeader('Cache-Control', 'public, max-age=86400'); // 24 hours
+    
+    // Serve the file securely
+    res.sendFile(resolvedFilePath);
+  } catch (error) {
+    console.error('Error serving upload file:', error);
+    res.status(500).json({ message: 'Error accessing file' });
+  }
+});
 
 app.use((req, res, next) => {
   const start = Date.now();
