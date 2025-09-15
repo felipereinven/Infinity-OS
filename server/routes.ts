@@ -12,6 +12,7 @@ import { seedDatabase } from "./seedData";
 import { createDatabaseBackup, createDataExport, cleanupOldBackups } from "./utils/backupSystem";
 import { validateDataIntegrity, cleanupOldData } from "./utils/dbOptimization";
 import { TFAService } from "./services/tfaService";
+import { whatsappWebService } from "./services/whatsappWebService";
 import path from "path";
 import fs from "fs";
 import multer from "multer";
@@ -2579,6 +2580,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(sessionStatus);
     } catch (error) {
       console.error("Error getting WhatsApp Web session status:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Get WhatsApp Web QR code for connection
+  app.get("/api/whatsapp-web/:integrationId/qr", requireAuth, async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      
+      // Validate integrationId
+      if (Number.isNaN(integrationId)) {
+        return res.status(400).json({ message: "Invalid integrationId" });
+      }
+      
+      // Verify user owns this integration
+      const integrations = await storage.getChatIntegrations(req.user!.id);
+      const integration = integrations.find(i => i.id === integrationId && i.connectionType === 'web_qr');
+      
+      if (!integration) {
+        return res.status(404).json({ 
+          message: "WhatsApp Web integration not found or access denied" 
+        });
+      }
+
+      const sessionStatus = whatsappWebService.getSessionStatus(integrationId);
+      if (!sessionStatus) {
+        return res.status(404).json({ 
+          message: "Session not initialized. Initialize session first." 
+        });
+      }
+
+      // Check if QR code is available
+      if (sessionStatus.status === 'qr_ready' && sessionStatus.qrCode) {
+        res.json({ 
+          qrCode: sessionStatus.qrCode,
+          status: sessionStatus.status 
+        });
+      } else if (sessionStatus.status === 'ready') {
+        res.json({ 
+          message: "Session is already connected. No QR code needed.", 
+          status: sessionStatus.status 
+        });
+      } else {
+        res.json({ 
+          message: "QR code not available. Session may be initializing.", 
+          status: sessionStatus.status 
+        });
+      }
+    } catch (error) {
+      console.error("Error getting WhatsApp Web QR code:", error);
       res.status(500).json({ message: "Internal server error" });
     }
   });
