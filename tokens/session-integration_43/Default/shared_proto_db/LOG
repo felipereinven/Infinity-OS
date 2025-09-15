@@ -1,3 +1,3 @@
-2025/09/15-19:32:55.250 46ce Reusing MANIFEST /home/runner/workspace/tokens/session-integration_43/Default/shared_proto_db/MANIFEST-000001
-2025/09/15-19:32:55.250 46ce Recovering log #3
-2025/09/15-19:32:55.250 46ce Reusing old log /home/runner/workspace/tokens/session-integration_43/Default/shared_proto_db/000003.log 
+2025/09/15-19:39:31.188 4bb8 Reusing MANIFEST /home/runner/workspace/tokens/session-integration_43/Default/shared_proto_db/MANIFEST-000001
+2025/09/15-19:39:31.189 4bb8 Recovering log #3
+2025/09/15-19:39:31.189 4bb8 Reusing old log /home/runner/workspace/tokens/session-integration_43/Default/shared_proto_db/000003.log 
