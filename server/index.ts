@@ -175,6 +175,5 @@ app.use((req, res, next) => {
     log(`serving on port ${port}`);
     log("Server is ready to accept connections");
     log("Health checks are ready at / and /health endpoints");
-    log("🚀 WhatsApp Web integration ready and secure");
   });
 })();
