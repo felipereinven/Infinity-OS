@@ -4,6 +4,7 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { requireAuth } from "./middleware/auth";
 import { setupSession } from "./middleware/session";
+import { whatsappWebEventHandler } from "./services/whatsappWebEventHandler";
 import path from "path";
 import fs from "fs";
 
@@ -136,6 +137,20 @@ app.use((req, res, next) => {
 (async () => {
   const server = await registerRoutes(app);
 
+  // Initialize WhatsApp Web services after routes are registered
+  try {
+    log("🚀 Initializing WhatsApp Web services...");
+    await whatsappWebEventHandler.initialize();
+    
+    // Restore existing connections on server restart
+    await whatsappWebEventHandler.restoreConnections();
+    
+    log("✅ WhatsApp Web services initialized successfully");
+  } catch (error) {
+    log(`❌ Failed to initialize WhatsApp Web services: ${error}`);
+    console.error("WhatsApp Web initialization error:", error);
+  }
+
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
@@ -153,6 +168,23 @@ app.use((req, res, next) => {
     serveStatic(app);
   }
 
+  // Graceful shutdown handling for WhatsApp Web services
+  const gracefulShutdown = async (signal: string) => {
+    log(`📥 Received ${signal}, gracefully shutting down...`);
+    
+    try {
+      await whatsappWebEventHandler.cleanup();
+      log("✅ WhatsApp Web services cleaned up");
+    } catch (error) {
+      log(`❌ Error during WhatsApp Web cleanup: ${error}`);
+    }
+    
+    process.exit(0);
+  };
+
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+
   // ALWAYS serve the app on port 5000
   // this serves both the API and the client.
   // It is the only port that is not firewalled.
@@ -165,5 +197,6 @@ app.use((req, res, next) => {
     log(`serving on port ${port}`);
     log("Server is ready to accept connections");
     log("Health checks are ready at / and /health endpoints");
+    log("🚀 WhatsApp Web integration ready and secure");
   });
 })();

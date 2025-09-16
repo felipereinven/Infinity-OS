@@ -191,7 +191,7 @@ class SSEEventManager extends EventEmitter {
   getStats(): { totalClients: number; clientsByUser: Record<number, number> } {
     const clientsByUser: Record<number, number> = {};
     
-    for (const client of this.clients.values()) {
+    for (const client of Array.from(this.clients.values())) {
       clientsByUser[client.userId] = (clientsByUser[client.userId] || 0) + 1;
     }
 
@@ -207,7 +207,7 @@ class SSEEventManager extends EventEmitter {
       const deadClients: string[] = [];
       const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
 
-      for (const [clientId, client] of this.clients) {
+      for (const [clientId, client] of Array.from(this.clients.entries())) {
         // Check if connection is still alive by trying to write a heartbeat
         if (client.response.destroyed || !client.response.writable) {
           deadClients.push(clientId);

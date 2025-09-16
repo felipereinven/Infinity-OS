@@ -1,7 +1,7 @@
 import {
   users, clients, products, sales, payments, paymentPlans, itineraries, documents, reminders, activityLogs,
   salesTargets, salesAchievements, salesCommissions, tfaTrustedDevices,
-  academyCourses, academyLessons, academyEnrollments, academyLessonProgress,
+  academyCourses, academyLessons, academyEnrollments, academyLessonProgress, academyCertificates,
   pipelineStages, leads, chatPlatforms, chatIntegrations, conversations, messages, quickReplies, chatAutomationRules,
   type User, type InsertUser, type Client, type InsertClient, type Product, type InsertProduct,
   type Sale, type InsertSale, type Payment, type InsertPayment, type PaymentPlan, type InsertPaymentPlan,
@@ -11,6 +11,7 @@ import {
   type TfaTrustedDevice, type InsertTfaTrustedDevice,
   type AcademyCourse, type InsertAcademyCourse, type AcademyLesson, type InsertAcademyLesson,
   type AcademyEnrollment, type InsertAcademyEnrollment, type AcademyLessonProgress, type InsertAcademyLessonProgress,
+  type AcademyCertificate, type InsertAcademyCertificate,
   type PipelineStage, type InsertPipelineStage, type Lead, type InsertLead,
   type ChatPlatform, type InsertChatPlatform, type ChatIntegration, type InsertChatIntegration,
   type Conversation, type InsertConversation, type Message, type InsertMessage,
@@ -74,6 +75,7 @@ export interface IStorage {
   // Conversations
   getConversations(userId: number, status?: string): Promise<(Conversation & { platform: ChatPlatform; lead?: Lead; client?: Client })[]>;
   getConversation(id: number, userId: number): Promise<(Conversation & { platform: ChatPlatform; messages: Message[] }) | undefined>;
+  getConversationByExternalChatId(externalChatId: string, integrationId: number): Promise<Conversation | undefined>;
   createConversation(conversation: InsertConversation): Promise<Conversation>;
   updateConversation(id: number, conversation: Partial<InsertConversation>): Promise<Conversation>;
   
@@ -1020,7 +1022,7 @@ export class DatabaseStorage implements IStorage {
       monthlySales: (Number(monthlySalesResult.total) || 0).toFixed(2),
       pendingPayments: (Number(pendingResult.total) || 0).toFixed(2),
       weeklyTrips: weeklyTripsResult.count,
-      recentSales: recentSalesResult,
+      recentSales: recentSalesResult.filter(sale => sale.client !== null) as (Sale & { client: Client })[],
       topProducts: topProductsResult.map(p => ({
         name: p.name,
         sales: p.sales,
@@ -1224,7 +1226,7 @@ export class DatabaseStorage implements IStorage {
       .leftJoin(users, eq(salesAchievements.userId, users.id))
       .where(and(
         ...conditions,
-        eq(users.organizationName, adminUser.organizationName)
+        eq(users.organizationName, sql.raw(`'${adminUser.organizationName || ''}'`))
       ))
       .orderBy(salesAchievements.ranking);
 
@@ -1369,10 +1371,6 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(academyLessons).where(and(eq(academyLessons.courseId, courseId), eq(academyLessons.isPublished, true))).orderBy(academyLessons.order);
   }
 
-  async getAcademyLesson(id: number): Promise<AcademyLesson | undefined> {
-    const [lesson] = await db.select().from(academyLessons).where(eq(academyLessons.id, id));
-    return lesson;
-  }
 
   async createAcademyLesson(lesson: InsertAcademyLesson): Promise<AcademyLesson> {
     const [newLesson] = await db.insert(academyLessons).values(lesson).returning();
@@ -1538,17 +1536,18 @@ export class DatabaseStorage implements IStorage {
   // ====================================
 
   async getLeads(userId: number, stageId?: number): Promise<(Lead & { stage: PipelineStage })[]> {
-    let query = db.select({
+    const whereConditions = [eq(leads.assignedUserId, userId)];
+    if (stageId) {
+      whereConditions.push(eq(leads.stageId, stageId));
+    }
+
+    const query = db.select({
       lead: leads,
       stage: pipelineStages
     })
     .from(leads)
     .innerJoin(pipelineStages, eq(leads.stageId, pipelineStages.id))
-    .where(eq(leads.assignedUserId, userId));
-
-    if (stageId) {
-      query = query.where(and(eq(leads.assignedUserId, userId), eq(leads.stageId, stageId)));
-    }
+    .where(and(...whereConditions));
 
     const result = await query.orderBy(desc(leads.updatedAt));
     return result.map(row => ({ ...row.lead, stage: row.stage }));
@@ -1607,10 +1606,11 @@ export class DatabaseStorage implements IStorage {
 
     // Create new client from lead data
     const clientData: InsertClient = {
-      name: lead.name,
+      firstName: lead.name || 'Sin Nombre',
+      lastName: '',
       email: lead.email || '',
       phone: lead.phone || '',
-      company: lead.company,
+      // company: lead.company, // Field doesn't exist on clients table
       notes: lead.notes,
       assignedUserId: lead.assignedUserId,
       preferences: lead.destination ? `Destino preferido: ${lead.destination}` : '',
@@ -1676,7 +1676,7 @@ export class DatabaseStorage implements IStorage {
   async getChatIntegrationByPhoneNumberId(phoneNumberId: string): Promise<ChatIntegration | undefined> {
     const [integration] = await db.select()
       .from(chatIntegrations)
-      .where(eq(chatIntegrations.phoneNumberId, phoneNumberId));
+      .where(eq(chatIntegrations.phoneNumber, phoneNumberId));
     return integration || undefined;
   }
 
@@ -1698,9 +1698,7 @@ export class DatabaseStorage implements IStorage {
 
   async validateWhatsAppIntegration(integrationId: number): Promise<boolean> {
     const [integration] = await db.select({
-      phoneNumberId: chatIntegrations.phoneNumberId,
-      appId: chatIntegrations.appId,
-      appSecret: chatIntegrations.appSecret,
+      phoneNumber: chatIntegrations.phoneNumber,
       accessToken: chatIntegrations.accessToken
     })
     .from(chatIntegrations)
@@ -1709,9 +1707,7 @@ export class DatabaseStorage implements IStorage {
     if (!integration) return false;
     
     // Validate required WhatsApp fields are present
-    return !!(integration.phoneNumberId && 
-             integration.appId && 
-             integration.appSecret && 
+    return !!(integration.phoneNumber && 
              integration.accessToken);
   }
 
@@ -1720,7 +1716,12 @@ export class DatabaseStorage implements IStorage {
   // ====================================
 
   async getConversations(userId: number, status?: string): Promise<(Conversation & { platform: ChatPlatform; lead?: Lead; client?: Client })[]> {
-    let query = db.select({
+    const whereConditions = [eq(conversations.assignedUserId, userId)];
+    if (status) {
+      whereConditions.push(eq(conversations.status, status));
+    }
+
+    const query = db.select({
       conversation: conversations,
       platform: chatPlatforms,
       lead: leads,
@@ -1730,14 +1731,7 @@ export class DatabaseStorage implements IStorage {
     .innerJoin(chatPlatforms, eq(conversations.platformId, chatPlatforms.id))
     .leftJoin(leads, eq(conversations.leadId, leads.id))
     .leftJoin(clients, eq(conversations.clientId, clients.id))
-    .where(eq(conversations.assignedUserId, userId));
-
-    if (status) {
-      query = query.where(and(
-        eq(conversations.assignedUserId, userId),
-        eq(conversations.status, status)
-      ));
-    }
+    .where(and(...whereConditions));
 
     const result = await query.orderBy(desc(conversations.lastMessageAt));
     return result.map(row => ({
@@ -1786,6 +1780,17 @@ export class DatabaseStorage implements IStorage {
       .where(eq(conversations.id, id))
       .returning();
     return updated;
+  }
+
+  async getConversationByExternalChatId(externalChatId: string, integrationId: number): Promise<Conversation | undefined> {
+    const [result] = await db.select()
+      .from(conversations)
+      .where(and(
+        eq(conversations.externalId, externalChatId),
+        eq(conversations.integrationId, integrationId)
+      ))
+      .limit(1);
+    return result;
   }
 
   async getMessages(conversationId: number, limit = 50): Promise<Message[]> {
@@ -1853,19 +1858,16 @@ export class DatabaseStorage implements IStorage {
   // ====================================
 
   async getQuickReplies(organizationId: number, category?: string): Promise<QuickReply[]> {
-    let query = db.select().from(quickReplies)
-      .where(and(
-        eq(quickReplies.organizationId, organizationId),
-        eq(quickReplies.isActive, true)
-      ));
-
+    const whereConditions = [
+      eq(quickReplies.organizationId, organizationId),
+      eq(quickReplies.isActive, true)
+    ];
     if (category) {
-      query = query.where(and(
-        eq(quickReplies.organizationId, organizationId),
-        eq(quickReplies.isActive, true),
-        eq(quickReplies.category, category)
-      ));
+      whereConditions.push(eq(quickReplies.category, category));
     }
+
+    const query = db.select().from(quickReplies)
+      .where(and(...whereConditions));
 
     return query.orderBy(quickReplies.category, quickReplies.title);
   }
@@ -1954,12 +1956,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllEnrollments(): Promise<(AcademyEnrollment & { user: { firstName: string; lastName: string; email: string }; course: { title: string } })[]> {
-    return db.select({
+    const results = await db.select({
       id: academyEnrollments.id,
       userId: academyEnrollments.userId,
       courseId: academyEnrollments.courseId,
       progress: academyEnrollments.progress,
       enrolledAt: academyEnrollments.enrolledAt,
+      completedAt: academyEnrollments.completedAt,
+      lastAccessedAt: academyEnrollments.lastAccessedAt,
+      certificateIssued: academyEnrollments.certificateIssued,
       user: {
         firstName: users.firstName,
         lastName: users.lastName,
@@ -1973,6 +1978,9 @@ export class DatabaseStorage implements IStorage {
     .leftJoin(users, eq(academyEnrollments.userId, users.id))
     .leftJoin(academyCourses, eq(academyEnrollments.courseId, academyCourses.id))
     .orderBy(academyEnrollments.enrolledAt);
+
+    // Filter out results where user or course is null and ensure proper typing
+    return results.filter(result => result.user && result.course && result.user.firstName && result.user.lastName) as (AcademyEnrollment & { user: { firstName: string; lastName: string; email: string }; course: { title: string } })[];
   }
 }
 
