@@ -268,7 +268,7 @@ export class WhatsAppWebService extends EventEmitter {
     }
   }
 
-  private async saveMedia(integrationId: number, media: MessageMedia, messageId: string): Promise<string> {
+  private async saveMedia(integrationId: number, media: any, messageId: string): Promise<string> {
     const mediaDir = path.join(process.cwd(), 'uploads', 'whatsapp', 'media', `integration_${integrationId}`);
     
     if (!fs.existsSync(mediaDir)) {

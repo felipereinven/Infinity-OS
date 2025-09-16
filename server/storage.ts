@@ -1711,6 +1711,13 @@ export class DatabaseStorage implements IStorage {
              integration.accessToken);
   }
 
+  async getChatIntegrationById(id: number): Promise<ChatIntegration | undefined> {
+    const [integration] = await db.select()
+      .from(chatIntegrations)
+      .where(eq(chatIntegrations.id, id));
+    return integration || undefined;
+  }
+
   // ====================================
   // CONVERSATIONS & MESSAGES
   // ====================================

@@ -36,9 +36,8 @@ export class WhatsAppWebEventHandler {
           qrGeneratedAt: new Date()
         });
 
-        // Get integration to find user ID for SSE
-        const integrations = await storage.getChatIntegrations(0); // We need to find the user
-        const integration = integrations.find(int => int.id === qrData.integrationId);
+        // Get integration by ID directly to find user ID for SSE
+        const integration = await storage.getChatIntegrationById(qrData.integrationId);
         
         if (integration) {
           // Send SSE event to user
@@ -74,8 +73,8 @@ export class WhatsAppWebEventHandler {
         });
 
         // Get integration for SSE
-        const integrations = await storage.getChatIntegrations(0);
-        const integration = integrations.find(int => int.id === eventData.integrationId);
+        // Get integration by ID directly for better performance
+        const integration = await storage.getChatIntegrationById(eventData.integrationId);
         
         if (integration) {
           sseEventManager.sendToUser(integration.agencyUserId, {
@@ -116,8 +115,8 @@ export class WhatsAppWebEventHandler {
         });
 
         // Get integration for SSE
-        const integrations = await storage.getChatIntegrations(0);
-        const integration = integrations.find(int => int.id === eventData.integrationId);
+        // Get integration by ID directly for better performance
+        const integration = await storage.getChatIntegrationById(eventData.integrationId);
         
         if (integration) {
           sseEventManager.sendToUser(integration.agencyUserId, {
@@ -154,8 +153,8 @@ export class WhatsAppWebEventHandler {
         });
 
         // Get integration for SSE
-        const integrations = await storage.getChatIntegrations(0);
-        const integration = integrations.find(int => int.id === eventData.integrationId);
+        // Get integration by ID directly for better performance
+        const integration = await storage.getChatIntegrationById(eventData.integrationId);
         
         if (integration) {
           sseEventManager.sendToUser(integration.agencyUserId, {
@@ -184,8 +183,8 @@ export class WhatsAppWebEventHandler {
         console.log(`📨 Message received for integration ${waMessage.integrationId} from ${waMessage.fromNumber}`);
         
         // Get integration details to find agency user
-        const integrations = await storage.getChatIntegrations(0);
-        const integration = integrations.find(int => int.id === waMessage.integrationId);
+        // Get integration by ID directly for better performance
+        const integration = await storage.getChatIntegrationById(waMessage.integrationId);
         
         if (!integration) {
           console.error(`Integration ${waMessage.integrationId} not found for message processing`);
@@ -285,8 +284,8 @@ export class WhatsAppWebEventHandler {
         });
 
         // Get integration for SSE
-        const integrations = await storage.getChatIntegrations(0);
-        const integration = integrations.find(int => int.id === errorData.integrationId);
+        // Get integration by ID directly for better performance
+        const integration = await storage.getChatIntegrationById(errorData.integrationId);
         
         if (integration) {
           sseEventManager.sendToUser(integration.agencyUserId, {
