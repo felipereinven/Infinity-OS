@@ -136,17 +136,6 @@ app.use((req, res, next) => {
 (async () => {
   const server = await registerRoutes(app);
 
-  // Initialize WhatsApp Web services after routes are registered
-  try {
-    log("🚀 Initializing WhatsApp Web services...");
-    
-    // Restore existing connections on server restart
-    
-    log("✅ WhatsApp Web services initialized successfully");
-  } catch (error) {
-    log(`❌ Failed to initialize WhatsApp Web services: ${error}`);
-    console.error("WhatsApp Web initialization error:", error);
-  }
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
@@ -165,16 +154,9 @@ app.use((req, res, next) => {
     serveStatic(app);
   }
 
-  // Graceful shutdown handling for WhatsApp Web services
+  // Graceful shutdown handling
   const gracefulShutdown = async (signal: string) => {
     log(`📥 Received ${signal}, gracefully shutting down...`);
-    
-    try {
-      log("✅ WhatsApp Web services cleaned up");
-    } catch (error) {
-      log(`❌ Error during WhatsApp Web cleanup: ${error}`);
-    }
-    
     process.exit(0);
   };
 
