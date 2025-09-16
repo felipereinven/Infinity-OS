@@ -510,7 +510,7 @@ export default function Integrations() {
                     <div className="space-y-6">
                       <h3 className="text-xl font-semibold mb-6">Conectar {platform.name}</h3>
                       
-                      {!integration ? (
+                      {!integration || (!integration.isActive && integration.syncStatus !== 'connected') ? (
                           <div className="text-center space-y-4">
                             <div className={`w-20 h-20 ${platform.color} rounded-full flex items-center justify-center mx-auto`}>
                               <IconComponent className="h-10 w-10 text-white" />
@@ -532,10 +532,15 @@ export default function Integrations() {
                               ) : (
                                 <>
                                   <Link className="h-5 w-5 mr-2" />
-                                  Conectar {platform.name}
+                                  {platform.id === 1 ? 'Conectar WhatsApp Web' : `Conectar ${platform.name}`}
                                 </>
                               )}
                             </Button>
+                            {platform.id === 1 && integration && integration.syncStatus === 'pending' && (
+                              <p className="text-sm text-blue-600 font-medium">
+                                🔄 Generando código QR... Espera un momento
+                              </p>
+                            )}
                           </div>
                         ) : (
                           <div className="text-center space-y-4">
