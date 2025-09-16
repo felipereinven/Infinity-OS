@@ -17,7 +17,8 @@ import {
   AlertCircle,
   Settings,
   Smartphone,
-  Link
+  Link,
+  MessageCircle
 } from 'lucide-react';
 
 interface ChatPlatform {
@@ -49,6 +50,30 @@ interface ChatIntegration {
 }
 
 const platforms: ChatPlatform[] = [
+  {
+    id: 1,
+    name: 'WhatsApp Web',
+    icon: MessageCircle,
+    color: 'bg-green-500',
+    description: 'Conecta WhatsApp Web escaneando un código QR para recibir mensajes en tiempo real',
+    fields: [
+      {
+        name: 'phoneNumber',
+        label: 'Número de teléfono (opcional)',
+        type: 'text',
+        placeholder: '+52 55 1234 5678',
+        required: false
+      }
+    ],
+    setupSteps: [
+      'Haz clic en "Conectar WhatsApp Web"',
+      'Se generará un código QR automáticamente',
+      'Abre WhatsApp en tu teléfono',
+      'Ve a Configuración > WhatsApp Web',
+      'Escanea el código QR que aparece en pantalla',
+      '¡Empieza a recibir mensajes de WhatsApp en tu CRM!'
+    ]
+  },
   {
     id: 2,
     name: 'Instagram',

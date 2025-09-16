@@ -31,7 +31,7 @@ export interface WhatsAppMessage {
 }
 
 export class WhatsAppWebService extends EventEmitter {
-  private clients: Map<number, Client> = new Map();
+  private clients: Map<number, any> = new Map();
   private configs: Map<number, WhatsAppWebConfig> = new Map();
   private qrCodes: Map<number, QRCodeData> = new Map();
   private readonly sessionsDir = path.join(process.cwd(), 'uploads', 'whatsapp', 'sessions');
@@ -205,7 +205,7 @@ export class WhatsAppWebService extends EventEmitter {
       let sentMessage;
       
       if (mediaPath && fs.existsSync(mediaPath)) {
-        const media = MessageMedia.fromFilePath(mediaPath);
+        const media = (MessageMedia as any).fromFilePath(mediaPath);
         sentMessage = await client.sendMessage(chatId, media, { caption: content || '' });
       } else {
         sentMessage = await client.sendMessage(chatId, content);
