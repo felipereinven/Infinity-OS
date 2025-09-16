@@ -4,7 +4,6 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { requireAuth } from "./middleware/auth";
 import { setupSession } from "./middleware/session";
-import { whatsappWebEventHandler } from "./services/whatsappWebEventHandler";
 import path from "path";
 import fs from "fs";
 
@@ -140,10 +139,8 @@ app.use((req, res, next) => {
   // Initialize WhatsApp Web services after routes are registered
   try {
     log("🚀 Initializing WhatsApp Web services...");
-    await whatsappWebEventHandler.initialize();
     
     // Restore existing connections on server restart
-    await whatsappWebEventHandler.restoreConnections();
     
     log("✅ WhatsApp Web services initialized successfully");
   } catch (error) {
@@ -173,7 +170,6 @@ app.use((req, res, next) => {
     log(`📥 Received ${signal}, gracefully shutting down...`);
     
     try {
-      await whatsappWebEventHandler.cleanup();
       log("✅ WhatsApp Web services cleaned up");
     } catch (error) {
       log(`❌ Error during WhatsApp Web cleanup: ${error}`);

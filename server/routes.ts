@@ -3,7 +3,7 @@ import express from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import crypto from "crypto";
-import { insertClientSchema, insertSaleSchema, insertPaymentSchema, insertReminderSchema, insertDocumentSchema, insertSalesTargetSchema, insertSalesAchievementSchema, insertSalesCommissionSchema, insertUserSchema, insertConversationSchema, insertMessageSchema, insertChatIntegrationSchema, type ChatIntegration } from "@shared/schema";
+import { insertClientSchema, insertSaleSchema, insertPaymentSchema, insertReminderSchema, insertDocumentSchema, insertSalesTargetSchema, insertSalesAchievementSchema, insertSalesCommissionSchema, insertUserSchema } from "@shared/schema";
 import { aiAssistant } from "./services/aiAssistant";
 import { uploadMiddleware, optimizeImage } from "./middleware/upload";
 import { hashPassword, comparePasswords, requireAuth, optionalAuth } from "./middleware/auth";
@@ -1620,31 +1620,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Chat platforms routes
-  app.get("/api/crm/chat-platforms", async (req, res) => {
-    try {
-      const platforms = await storage.getChatPlatforms();
-      res.json(platforms);
-    } catch (error) {
-      console.error("Error fetching chat platforms:", error);
-      res.status(500).json({ message: "Internal server error" });
-    }
-  });
 
-  // Chat integrations routes
-  app.get("/api/crm/chat-integrations", async (req, res) => {
-    try {
-      if (!req.session.userId) {
-        return res.status(401).json({ message: "Not authenticated" });
-      }
-
-      const integrations = await storage.getChatIntegrations(req.session.userId);
-      res.json(integrations);
-    } catch (error) {
-      console.error("Error fetching chat integrations:", error);
-      res.status(500).json({ message: "Internal server error" });
-    }
-  });
 
   app.post("/api/crm/chat-integrations", async (req, res) => {
     try {
