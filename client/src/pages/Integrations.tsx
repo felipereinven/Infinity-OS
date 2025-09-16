@@ -187,13 +187,25 @@ export default function Integrations() {
     
     if (existingIntegration && existingIntegration.isActive) {
       // Disconnect
-      updateIntegrationMutation.mutate({
-        id: existingIntegration.id,
-        data: { isActive: false }
-      });
+      if (platform.id === 1) {
+        // WhatsApp Web disconnect
+        handleWhatsAppDisconnect(existingIntegration.id);
+      } else {
+        // Regular disconnect
+        updateIntegrationMutation.mutate({
+          id: existingIntegration.id,
+          data: { isActive: false }
+        });
+      }
     } else {
-      // OAuth flow for social media
-      handleOAuthConnect(platform);
+      // Connect logic
+      if (platform.id === 1) {
+        // WhatsApp Web connection with QR
+        handleWhatsAppConnect(existingIntegration);
+      } else {
+        // OAuth flow for social media
+        handleOAuthConnect(platform);
+      }
     }
   };
 
@@ -225,6 +237,153 @@ export default function Integrations() {
       };
       createIntegrationMutation.mutate(data);
     }, 2000);
+  };
+
+  const handleWhatsAppConnect = async (existingIntegration?: ChatIntegration) => {
+    try {
+      let integrationId = existingIntegration?.id;
+      
+      // Si no hay integración existente, crear una nueva
+      if (!existingIntegration) {
+        const response = await fetch('/api/crm/chat-integrations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            platformId: 1,
+            connectionType: 'web_qr',
+            syncStatus: 'pending'
+          }),
+        });
+        
+        if (!response.ok) throw new Error('Failed to create WhatsApp integration');
+        const newIntegration = await response.json();
+        integrationId = newIntegration.id;
+        
+        // Refrescar integraciones
+        queryClient.invalidateQueries({ queryKey: ['/api/crm/chat-integrations'] });
+      }
+      
+      // Conectar con WhatsApp Web para generar QR
+      const connectResponse = await fetch(`/api/whatsapp-web/${integrationId}/connect`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionPath: `uploads/whatsapp/sessions/session_${integrationId}`
+        }),
+      });
+      
+      if (!connectResponse.ok) {
+        throw new Error('Failed to start WhatsApp Web connection');
+      }
+      
+      toast({
+        title: 'WhatsApp Web conectando...',
+        description: 'Generando código QR. Abre WhatsApp en tu teléfono y escanea el código.',
+      });
+      
+      // Polling para obtener el código QR
+      if (integrationId) {
+        pollForQRCode(integrationId);
+      }
+      
+    } catch (error) {
+      console.error('Error connecting WhatsApp Web:', error);
+      toast({
+        title: 'Error de conexión',
+        description: 'No se pudo conectar WhatsApp Web. Inténtalo de nuevo.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const handleWhatsAppDisconnect = async (integrationId: number) => {
+    try {
+      const response = await fetch(`/api/whatsapp-web/${integrationId}/disconnect`, {
+        method: 'DELETE'
+      });
+      
+      if (!response.ok) throw new Error('Failed to disconnect WhatsApp Web');
+      
+      // Actualizar estado en la base de datos
+      updateIntegrationMutation.mutate({
+        id: integrationId,
+        data: { 
+          isActive: false,
+          syncStatus: 'disconnected'
+        }
+      });
+      
+      toast({
+        title: 'WhatsApp Web desconectado',
+        description: 'La conexión se ha cerrado exitosamente.',
+      });
+    } catch (error) {
+      console.error('Error disconnecting WhatsApp Web:', error);
+      toast({
+        title: 'Error',
+        description: 'No se pudo desconectar WhatsApp Web.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const pollForQRCode = async (integrationId: number) => {
+    const maxAttempts = 30; // 30 segundos máximo
+    let attempts = 0;
+    
+    const poll = async () => {
+      try {
+        const response = await fetch(`/api/whatsapp-web/${integrationId}/qr`);
+        if (response.ok) {
+          const data = await response.json();
+          if (data.qrCode) {
+            // Mostrar QR en modal o nueva ventana
+            showQRCodeModal(data.qrCode, integrationId);
+            return;
+          }
+        }
+        
+        attempts++;
+        if (attempts < maxAttempts) {
+          setTimeout(poll, 1000); // Intentar cada segundo
+        } else {
+          toast({
+            title: 'Timeout de QR',
+            description: 'No se pudo generar el código QR. Inténtalo de nuevo.',
+            variant: 'destructive',
+          });
+        }
+      } catch (error) {
+        console.error('Error polling QR code:', error);
+      }
+    };
+    
+    poll();
+  };
+
+  const showQRCodeModal = (qrCode: string, integrationId: number) => {
+    // Por ahora, mostrar el QR en un alert simple
+    // Aquí puedes implementar un modal más sofisticado
+    const qrWindow = window.open('', '_blank', 'width=400,height=400');
+    if (qrWindow) {
+      qrWindow.document.write(`
+        <html>
+          <head><title>WhatsApp QR Code</title></head>
+          <body style="margin:0;padding:20px;text-align:center;">
+            <h3>Escanea este código QR con WhatsApp</h3>
+            <img src="${qrCode}" style="max-width:100%;" />
+            <p>Abre WhatsApp → Configuración → WhatsApp Web</p>
+          </body>
+        </html>
+      `);
+    } else {
+      // Fallback si no se puede abrir ventana
+      toast({
+        title: 'Código QR generado',
+        description: 'Revisa los logs del navegador para ver el código QR.',
+      });
+      console.log('WhatsApp QR Code:', qrCode);
+    }
   };
 
   const toggleIntegration = (integration: ChatIntegration) => {
