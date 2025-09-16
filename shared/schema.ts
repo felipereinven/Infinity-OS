@@ -762,7 +762,13 @@ export const chatIntegrations = pgTable("chat_integrations", {
   businessAccountId: text("business_account_id"),
   
   // Connection method type
-  connectionType: text("connection_type").default("cloud_api"), // cloud_api
+  connectionType: text("connection_type").default("cloud_api"), // cloud_api, whatsapp_web
+  
+  // WhatsApp Web specific fields
+  sessionPath: text("session_path"), // Path to WhatsApp Web session data
+  qrCode: text("qr_code"), // Current QR code for connection (base64 or data URL)
+  webSessionStatus: text("web_session_status").default("disconnected"), // pending, qr_generated, connected, disconnected
+  sessionBackup: text("session_backup"), // JSON backup of session for recovery
   
   // Integration settings
   isActive: boolean("is_active").notNull().default(true),
@@ -770,8 +776,10 @@ export const chatIntegrations = pgTable("chat_integrations", {
   
   // Status
   lastSyncAt: timestamp("last_sync_at"),
-  syncStatus: text("sync_status").default("pending"), // pending, connected, error
+  syncStatus: text("sync_status").default("pending"), // pending, connected, error, qr_required
   errorMessage: text("error_message"),
+  qrGeneratedAt: timestamp("qr_generated_at"), // When QR was last generated
+  connectedAt: timestamp("connected_at"), // When WhatsApp Web connected successfully
   
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
