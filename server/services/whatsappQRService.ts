@@ -255,6 +255,12 @@ class WhatsAppQRService {
         unreadCount: (conversation.unreadCount || 0) + 1
       }, organizationId);
     }
+    
+    // Ensure conversation exists
+    if (!conversation) {
+      console.error(`❌ Failed to create or find conversation for integration ${integrationId}`);
+      return;
+    }
 
     // Create message record
     const newMessage: InsertMessage = {
@@ -394,6 +400,12 @@ class WhatsAppQRService {
           lastMessageAt: new Date(),
           lastMessagePreview: content.substring(0, 100)
         }, organizationId);
+      }
+      
+      // Ensure conversation exists
+      if (!conversation) {
+        console.error(`❌ Failed to create or find conversation for outbound message`);
+        return { success: false, error: 'Failed to create conversation' };
       }
 
       // Store sent message
