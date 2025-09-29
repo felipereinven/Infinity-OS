@@ -2016,7 +2016,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Chat integrations - Get all integrations for organization
   app.get("/api/messaging/integrations", requireAuth, async (req, res) => {
     try {
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
       const integrations = await storage.getChatIntegrations(organizationId);
       res.json(integrations);
     } catch (error) {
@@ -2028,7 +2028,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create chat integration
   app.post("/api/messaging/integrations", requireAuth, async (req, res) => {
     try {
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
       const { platformId, connectionType } = req.body;
 
       // Create integration record
@@ -2051,7 +2051,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/messaging/whatsapp-qr/:integrationId/connect", requireAuth, async (req, res) => {
     try {
       const integrationId = parseInt(req.params.integrationId);
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
 
       // Verify integration belongs to organization
       const integration = await storage.getChatIntegration(integrationId, organizationId);
@@ -2080,7 +2080,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/messaging/whatsapp-qr/:integrationId/qr", requireAuth, async (req, res) => {
     try {
       const integrationId = parseInt(req.params.integrationId);
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
 
       // Verify integration belongs to organization
       const integration = await storage.getChatIntegration(integrationId, organizationId);
@@ -2110,7 +2110,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/messaging/whatsapp-qr/:integrationId/status", requireAuth, async (req, res) => {
     try {
       const integrationId = parseInt(req.params.integrationId);
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
 
       // Verify integration belongs to organization
       const integration = await storage.getChatIntegration(integrationId, organizationId);
@@ -2136,7 +2136,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/messaging/whatsapp-qr/:integrationId/send", requireAuth, async (req, res) => {
     try {
       const integrationId = parseInt(req.params.integrationId);
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
       const { to, content } = req.body;
 
       if (!to || !content) {
@@ -2173,7 +2173,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/messaging/whatsapp-qr/:integrationId/disconnect", requireAuth, async (req, res) => {
     try {
       const integrationId = parseInt(req.params.integrationId);
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
 
       // Verify integration belongs to organization
       const integration = await storage.getChatIntegration(integrationId, organizationId);
@@ -2203,7 +2203,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/messaging/telegram/:integrationId/connect", requireAuth, async (req, res) => {
     try {
       const integrationId = parseInt(req.params.integrationId);
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
       const { botToken, botUsername } = req.body;
 
       // Verify integration belongs to organization
@@ -2232,7 +2232,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/messaging/telegram/:integrationId/status", requireAuth, async (req, res) => {
     try {
       const integrationId = parseInt(req.params.integrationId);
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
 
       // Verify integration belongs to organization
       const integration = await storage.getChatIntegrations(organizationId);
@@ -2254,7 +2254,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/messaging/telegram/:integrationId/send", requireAuth, async (req, res) => {
     try {
       const integrationId = parseInt(req.params.integrationId);
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
       const { chatId, content } = req.body;
 
       // Verify integration belongs to organization
@@ -2277,7 +2277,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/messaging/telegram/:integrationId/disconnect", requireAuth, async (req, res) => {
     try {
       const integrationId = parseInt(req.params.integrationId);
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
 
       // Verify integration belongs to organization
       const integration = await storage.getChatIntegrations(organizationId);
@@ -2330,7 +2330,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/messaging/instagram/:integrationId/connect", requireAuth, async (req, res) => {
     try {
       const integrationId = parseInt(req.params.integrationId);
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
       const { code, appId, appSecret, redirectUri } = req.body;
 
       // Verify integration belongs to organization
@@ -2373,7 +2373,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/messaging/instagram/:integrationId/status", requireAuth, async (req, res) => {
     try {
       const integrationId = parseInt(req.params.integrationId);
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
 
       // Verify integration belongs to organization
       const integration = await storage.getChatIntegrations(organizationId);
@@ -2395,7 +2395,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/messaging/instagram/:integrationId/send", requireAuth, async (req, res) => {
     try {
       const integrationId = parseInt(req.params.integrationId);
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
       const { recipientId, content } = req.body;
 
       // Verify integration belongs to organization
@@ -2418,7 +2418,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/messaging/instagram/:integrationId/disconnect", requireAuth, async (req, res) => {
     try {
       const integrationId = parseInt(req.params.integrationId);
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
 
       // Verify integration belongs to organization
       const integration = await storage.getChatIntegrations(organizationId);
@@ -2508,7 +2508,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Conversations - Get all conversations
   app.get("/api/messaging/conversations", requireAuth, async (req, res) => {
     try {
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
       const integrationId = req.query.integrationId ? parseInt(req.query.integrationId as string) : undefined;
       
       const conversations = await storage.getConversations(organizationId, integrationId);
@@ -2523,7 +2523,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch("/api/messaging/conversations/:id/link-client", requireAuth, async (req, res) => {
     try {
       const conversationId = parseInt(req.params.id);
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
       const { clientId } = req.body;
 
       if (!clientId || typeof clientId !== 'number') {
@@ -2553,7 +2553,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch("/api/messaging/conversations/:id/unlink-client", requireAuth, async (req, res) => {
     try {
       const conversationId = parseInt(req.params.id);
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
 
       await storage.linkConversationToClient(conversationId, null, organizationId);
 
@@ -2570,7 +2570,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Search clients for linking
   app.get("/api/clients/search", requireAuth, async (req, res) => {
     try {
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
       const { q } = req.query;
       
       if (!q || typeof q !== 'string') {
@@ -2589,7 +2589,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/messaging/conversations/:id", requireAuth, async (req, res) => {
     try {
       const conversationId = parseInt(req.params.id);
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
       
       const conversation = await storage.getConversation(conversationId, organizationId);
       if (!conversation) {
@@ -2607,7 +2607,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/messaging/conversations/:id/messages", requireAuth, async (req, res) => {
     try {
       const conversationId = parseInt(req.params.id);
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
       
       const messages = await storage.getMessages(conversationId, organizationId, limit);
@@ -2622,7 +2622,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch("/api/messaging/conversations/:id/read", requireAuth, async (req, res) => {
     try {
       const conversationId = parseInt(req.params.id);
-      const organizationId = req.user!.organizationId;
+      const organizationId = req.user!.id;
       
       // Update conversation unread count
       await storage.updateConversation(conversationId, {
