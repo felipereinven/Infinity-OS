@@ -65,7 +65,8 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
   const { data: conversation, isLoading } = useQuery<Conversation>({
     queryKey: ["/api/messaging/conversations", conversationId],
     queryFn: async () => {
-      return apiRequest("GET", `/api/messaging/conversations/${conversationId}`);
+      const response = await apiRequest("GET", `/api/messaging/conversations/${conversationId}`);
+      return response.json();
     },
     enabled: !!conversationId,
   });
@@ -75,7 +76,8 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
     queryKey: ["/api/clients/search", clientSearchQuery],
     queryFn: async () => {
       if (!clientSearchQuery.trim()) return [];
-      return apiRequest("GET", `/api/clients/search?q=${encodeURIComponent(clientSearchQuery.trim())}`);
+      const response = await apiRequest("GET", `/api/clients/search?q=${encodeURIComponent(clientSearchQuery.trim())}`);
+      return response.json();
     },
     enabled: !!clientSearchQuery.trim(),
   });
@@ -83,7 +85,8 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
   // Link conversation to client mutation
   const linkClientMutation = useMutation({
     mutationFn: async (clientId: number) => {
-      return apiRequest("PATCH", `/api/messaging/conversations/${conversationId}/link-client`, { clientId });
+      const response = await apiRequest("PATCH", `/api/messaging/conversations/${conversationId}/link-client`, { clientId });
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries(["/api/messaging/conversations", conversationId]);
@@ -107,7 +110,8 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
   // Unlink conversation from client mutation
   const unlinkClientMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("PATCH", `/api/messaging/conversations/${conversationId}/unlink-client`);
+      const response = await apiRequest("PATCH", `/api/messaging/conversations/${conversationId}/unlink-client`);
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries(["/api/messaging/conversations", conversationId]);
@@ -339,7 +343,7 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {conversation.messages.length === 0 ? (
+        {(!conversation.messages || conversation.messages.length === 0) ? (
           <div className="flex items-center justify-center h-full">
             <div className="text-center">
               <p className="text-muted-foreground">No hay mensajes en esta conversación</p>
