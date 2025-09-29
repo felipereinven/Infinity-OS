@@ -249,16 +249,19 @@ class WhatsAppQRService {
     
     try {
       // Find message by external ID and update status
-      const existingMessage = await storage.getMessage(parseInt(message.id._serialized), integration.organizationId);
+      const existingMessage = await storage.getMessageByExternalId(message.id._serialized, integration.organizationId);
       if (existingMessage) {
         const updateData: any = { status };
         if (ack === 2) updateData.deliveredAt = new Date();
         if (ack === 3) updateData.readAt = new Date();
         
         await storage.updateMessage(existingMessage.id, updateData, integration.organizationId);
+        console.log(`✅ Updated message ${existingMessage.id} status to: ${status}`);
+      } else {
+        console.warn(`⚠️ Message not found for external ID: ${message.id._serialized}`);
       }
     } catch (error) {
-      console.error('Error updating message ack:', error);
+      console.error('❌ Error updating message ack:', error);
     }
   }
 

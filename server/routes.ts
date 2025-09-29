@@ -12,6 +12,7 @@ import { seedDatabase } from "./seedData";
 import { createDatabaseBackup, createDataExport, cleanupOldBackups } from "./utils/backupSystem";
 import { validateDataIntegrity, cleanupOldData } from "./utils/dbOptimization";
 import { TFAService } from "./services/tfaService";
+import { whatsappQRService } from "./services/whatsappQRService";
 import path from "path";
 import fs from "fs";
 import multer from "multer";
@@ -1990,6 +1991,272 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ message: "Configuration updated" });
     } catch (error) {
       console.error("Error updating system config:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // ===================================
+  // MESSAGING SYSTEM ROUTES
+  // ===================================
+
+  // Chat platforms - Get available platforms
+  app.get("/api/messaging/platforms", requireAuth, async (req, res) => {
+    try {
+      const platforms = await storage.getChatPlatforms();
+      res.json(platforms);
+    } catch (error) {
+      console.error("Error fetching chat platforms:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Chat integrations - Get all integrations for organization
+  app.get("/api/messaging/integrations", requireAuth, async (req, res) => {
+    try {
+      const organizationId = req.user!.organizationId;
+      const integrations = await storage.getChatIntegrations(organizationId);
+      res.json(integrations);
+    } catch (error) {
+      console.error("Error fetching chat integrations:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Create chat integration
+  app.post("/api/messaging/integrations", requireAuth, async (req, res) => {
+    try {
+      const organizationId = req.user!.organizationId;
+      const { platformId, connectionType } = req.body;
+
+      // Create integration record
+      const integration = await storage.createChatIntegration({
+        organizationId,
+        platformId,
+        connectionType,
+        isConnected: false,
+        status: 'disconnected'
+      });
+
+      res.status(201).json(integration);
+    } catch (error) {
+      console.error("Error creating chat integration:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // WhatsApp QR specific routes
+  app.post("/api/messaging/whatsapp-qr/:integrationId/connect", requireAuth, async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      const organizationId = req.user!.organizationId;
+
+      // Verify integration belongs to organization
+      const integration = await storage.getChatIntegration(integrationId, organizationId);
+      if (!integration) {
+        return res.status(404).json({ message: "Integration not found" });
+      }
+
+      // Initialize WhatsApp QR service
+      await whatsappQRService.createIntegration({
+        integrationId,
+        organizationId,
+        sessionPath: `./uploads/whatsapp/sessions/session_${integrationId}`
+      });
+
+      res.json({ 
+        message: "WhatsApp QR connection initiated", 
+        status: whatsappQRService.getStatus(integrationId) 
+      });
+    } catch (error) {
+      console.error("Error connecting WhatsApp QR:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Get WhatsApp QR code
+  app.get("/api/messaging/whatsapp-qr/:integrationId/qr", requireAuth, async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      const organizationId = req.user!.organizationId;
+
+      // Verify integration belongs to organization
+      const integration = await storage.getChatIntegration(integrationId, organizationId);
+      if (!integration) {
+        return res.status(404).json({ message: "Integration not found" });
+      }
+
+      const qrCode = whatsappQRService.getQRCode(integrationId);
+      const status = whatsappQRService.getStatus(integrationId);
+
+      if (!qrCode && status === 'qr_required') {
+        return res.status(202).json({ message: "QR code is being generated", status });
+      }
+
+      if (!qrCode) {
+        return res.status(404).json({ message: "QR code not available", status });
+      }
+
+      res.json({ qrCode, status });
+    } catch (error) {
+      console.error("Error fetching QR code:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Get WhatsApp connection status
+  app.get("/api/messaging/whatsapp-qr/:integrationId/status", requireAuth, async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      const organizationId = req.user!.organizationId;
+
+      // Verify integration belongs to organization
+      const integration = await storage.getChatIntegration(integrationId, organizationId);
+      if (!integration) {
+        return res.status(404).json({ message: "Integration not found" });
+      }
+
+      const status = whatsappQRService.getStatus(integrationId);
+      const isReady = whatsappQRService.isReady(integrationId);
+
+      res.json({ 
+        status, 
+        isReady,
+        isConnected: status === 'connected'
+      });
+    } catch (error) {
+      console.error("Error checking WhatsApp status:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Send WhatsApp message
+  app.post("/api/messaging/whatsapp-qr/:integrationId/send", requireAuth, async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      const organizationId = req.user!.organizationId;
+      const { to, content } = req.body;
+
+      if (!to || !content) {
+        return res.status(400).json({ message: "Phone number and content are required" });
+      }
+
+      // Verify integration belongs to organization
+      const integration = await storage.getChatIntegration(integrationId, organizationId);
+      if (!integration) {
+        return res.status(404).json({ message: "Integration not found" });
+      }
+
+      // Send message
+      const result = await whatsappQRService.sendMessage(integrationId, to, content, organizationId);
+
+      if (result.success) {
+        res.json({ 
+          message: "Message sent successfully", 
+          messageId: result.messageId 
+        });
+      } else {
+        res.status(400).json({ 
+          message: "Failed to send message", 
+          error: result.error 
+        });
+      }
+    } catch (error) {
+      console.error("Error sending WhatsApp message:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Disconnect WhatsApp
+  app.post("/api/messaging/whatsapp-qr/:integrationId/disconnect", requireAuth, async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      const organizationId = req.user!.organizationId;
+
+      // Verify integration belongs to organization
+      const integration = await storage.getChatIntegration(integrationId, organizationId);
+      if (!integration) {
+        return res.status(404).json({ message: "Integration not found" });
+      }
+
+      // Destroy WhatsApp service
+      await whatsappQRService.destroyIntegration(integrationId);
+
+      // Update database
+      await storage.updateChatIntegration(integrationId, {
+        isConnected: false,
+        status: 'disconnected',
+        qrCode: null,
+        qrGeneratedAt: null
+      }, organizationId);
+
+      res.json({ message: "WhatsApp disconnected successfully" });
+    } catch (error) {
+      console.error("Error disconnecting WhatsApp:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Conversations - Get all conversations
+  app.get("/api/messaging/conversations", requireAuth, async (req, res) => {
+    try {
+      const organizationId = req.user!.organizationId;
+      const integrationId = req.query.integrationId ? parseInt(req.query.integrationId as string) : undefined;
+      
+      const conversations = await storage.getConversations(organizationId, integrationId);
+      res.json(conversations);
+    } catch (error) {
+      console.error("Error fetching conversations:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Get specific conversation with messages
+  app.get("/api/messaging/conversations/:id", requireAuth, async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      const organizationId = req.user!.organizationId;
+      
+      const conversation = await storage.getConversation(conversationId, organizationId);
+      if (!conversation) {
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+
+      res.json(conversation);
+    } catch (error) {
+      console.error("Error fetching conversation:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Get messages for a conversation
+  app.get("/api/messaging/conversations/:id/messages", requireAuth, async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      const organizationId = req.user!.organizationId;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
+      
+      const messages = await storage.getMessages(conversationId, organizationId, limit);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching messages:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Mark conversation messages as read
+  app.patch("/api/messaging/conversations/:id/read", requireAuth, async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      const organizationId = req.user!.organizationId;
+      
+      // Update conversation unread count
+      await storage.updateConversation(conversationId, {
+        unreadCount: 0
+      }, organizationId);
+
+      res.json({ message: "Messages marked as read" });
+    } catch (error) {
+      console.error("Error marking messages as read:", error);
       res.status(500).json({ message: "Internal server error" });
     }
   });

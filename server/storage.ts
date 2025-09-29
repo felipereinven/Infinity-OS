@@ -228,6 +228,7 @@ export interface IStorage {
   // Messages
   getMessages(conversationId: number, organizationId: number, limit?: number): Promise<Message[]>;
   getMessage(id: number, organizationId: number): Promise<Message | undefined>;
+  getMessageByExternalId(externalId: string, organizationId: number): Promise<Message | undefined>;
   createMessage(message: InsertMessage): Promise<Message>;
   updateMessage(id: number, message: Partial<InsertMessage>, organizationId: number): Promise<Message>;
   markMessageAsRead(id: number, organizationId: number): Promise<Message>;
@@ -2199,6 +2200,39 @@ export class DatabaseStorage implements IStorage {
     .leftJoin(chatIntegrations, eq(conversations.integrationId, chatIntegrations.id))
     .where(and(
       eq(messages.id, id),
+      eq(chatIntegrations.organizationId, organizationId)
+    ));
+
+    return results[0];
+  }
+
+  async getMessageByExternalId(externalId: string, organizationId: number): Promise<Message | undefined> {
+    const results = await db.select({
+      id: messages.id,
+      conversationId: messages.conversationId,
+      externalId: messages.externalId,
+      messageType: messages.messageType,
+      content: messages.content,
+      mediaUrl: messages.mediaUrl,
+      mediaMimeType: messages.mediaMimeType,
+      mediaSize: messages.mediaSize,
+      direction: messages.direction,
+      status: messages.status,
+      senderName: messages.senderName,
+      senderPhone: messages.senderPhone,
+      senderUserId: messages.senderUserId,
+      metadata: messages.metadata,
+      replyToMessageId: messages.replyToMessageId,
+      sentAt: messages.sentAt,
+      deliveredAt: messages.deliveredAt,
+      readAt: messages.readAt,
+      createdAt: messages.createdAt
+    })
+    .from(messages)
+    .leftJoin(conversations, eq(messages.conversationId, conversations.id))
+    .leftJoin(chatIntegrations, eq(conversations.integrationId, chatIntegrations.id))
+    .where(and(
+      eq(messages.externalId, externalId),
       eq(chatIntegrations.organizationId, organizationId)
     ));
 
