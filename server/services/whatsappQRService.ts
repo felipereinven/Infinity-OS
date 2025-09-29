@@ -175,6 +175,11 @@ class WhatsAppQRService {
           }, organizationId);
           
           console.log(`✅ Integration ${integrationId} is now connected`);
+          
+          // Start synchronizing existing chats and message history
+          this.synchronizeExistingChats(integration).catch(error => {
+            console.error(`❌ Error synchronizing chats for integration ${integrationId}:`, error);
+          });
         } else if (connection === 'connecting') {
           integration.status = 'connecting';
           console.log(`🔄 Connecting WhatsApp for integration ${integrationId}`);
@@ -482,6 +487,188 @@ class WhatsAppQRService {
   isReady(integrationId: number): boolean {
     const integration = this.integrations.get(integrationId);
     return integration?.status === 'connected' && !!integration.socket;
+  }
+
+  // Synchronize existing chats and message history
+  private async synchronizeExistingChats(integration: WhatsAppQRIntegration): Promise<void> {
+    const { socket, integrationId, organizationId } = integration;
+    if (!socket) return;
+
+    console.log(`🔄 Starting chat synchronization for integration ${integrationId}`);
+    
+    try {
+      // Get all existing chats from WhatsApp
+      const chats = await socket.getChats();
+      console.log(`📋 Found ${chats.length} chats to synchronize`);
+
+      let processedChats = 0;
+      let totalMessages = 0;
+
+      // Process chats in batches to avoid overwhelming the system
+      const batchSize = 5;
+      for (let i = 0; i < chats.length; i += batchSize) {
+        const chatBatch = chats.slice(i, i + batchSize);
+        
+        await Promise.all(chatBatch.map(async (chat) => {
+          try {
+            await this.synchronizeChat(integration, chat);
+            processedChats++;
+            
+            // Update progress in database
+            await storage.updateChatIntegration(integrationId, {
+              metadata: JSON.stringify({
+                syncProgress: {
+                  totalChats: chats.length,
+                  processedChats,
+                  totalMessages,
+                  status: 'syncing',
+                  lastSyncAt: new Date()
+                }
+              })
+            }, organizationId);
+            
+            console.log(`✅ Synchronized chat ${processedChats}/${chats.length}: ${chat.name || 'Unknown'}`);
+          } catch (error) {
+            console.error(`❌ Error synchronizing chat ${chat.id}:`, error);
+          }
+        }));
+
+        // Small delay between batches to prevent rate limiting
+        if (i + batchSize < chats.length) {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+      }
+
+      // Mark synchronization as complete
+      await storage.updateChatIntegration(integrationId, {
+        metadata: JSON.stringify({
+          syncProgress: {
+            totalChats: chats.length,
+            processedChats,
+            totalMessages,
+            status: 'completed',
+            completedAt: new Date()
+          }
+        })
+      }, organizationId);
+
+      console.log(`🎉 Chat synchronization completed for integration ${integrationId}. Processed ${processedChats} chats with ${totalMessages} messages`);
+      
+    } catch (error) {
+      console.error(`❌ Error during chat synchronization for integration ${integrationId}:`, error);
+      
+      // Mark synchronization as failed
+      await storage.updateChatIntegration(integrationId, {
+        metadata: JSON.stringify({
+          syncProgress: {
+            status: 'failed',
+            error: error instanceof Error ? error.message : 'Unknown error',
+            failedAt: new Date()
+          }
+        })
+      }, organizationId);
+    }
+  }
+
+  // Synchronize individual chat and its message history
+  private async synchronizeChat(integration: WhatsAppQRIntegration, chat: any): Promise<void> {
+    const { socket, integrationId, organizationId } = integration;
+    if (!socket) return;
+
+    // Skip group chats for now (can be enabled later)
+    if (chat.id.includes('@g.us')) {
+      return;
+    }
+
+    const contactPhone = chat.id.replace('@s.whatsapp.net', '');
+    const contactName = chat.name || chat.pushName || contactPhone;
+
+    // Check if conversation already exists
+    let conversation = await this.findConversationByPhone(integrationId, contactPhone, organizationId);
+    
+    if (!conversation) {
+      // Create new conversation
+      const newConversation: InsertConversation = {
+        integrationId,
+        contactName,
+        contactPhone,
+        externalId: chat.id,
+        platformContactId: contactPhone,
+        status: 'active',
+        priority: 'normal',
+        unreadCount: chat.unreadCount || 0,
+        lastMessageAt: new Date(chat.conversationTimestamp * 1000) || new Date(),
+        lastMessagePreview: ''
+      };
+      
+      conversation = await storage.createConversation(newConversation);
+      console.log(`📝 Created conversation for ${contactName}`);
+    }
+
+    // Fetch recent message history (last 50 messages by default)
+    try {
+      const messageHistory = await socket.fetchChatMessages(chat.id, 50);
+      console.log(`📨 Fetching ${messageHistory.length} messages for ${contactName}`);
+
+      // Process messages in reverse order (oldest first)
+      const messagesToProcess = messageHistory.reverse();
+      
+      for (const message of messagesToProcess) {
+        try {
+          // Check if message already exists
+          const existingMessage = await storage.getMessageByExternalId(message.key.id || '', organizationId);
+          if (existingMessage) {
+            continue; // Skip if already exists
+          }
+
+          // Create message record
+          const messageDirection = message.key.fromMe ? 'outbound' : 'inbound';
+          const messageContent = message.message?.conversation || 
+                               message.message?.extendedTextMessage?.text || 
+                               (this.hasMedia(message) ? `[${this.getMessageType(message)}]` : '[Message]');
+
+          const newMessage: InsertMessage = {
+            conversationId: conversation.id,
+            externalId: message.key.id || '',
+            messageType: this.getMessageType(message),
+            content: messageContent,
+            direction: messageDirection,
+            status: 'received',
+            senderName: messageDirection === 'outbound' ? 'You' : contactName,
+            senderPhone: messageDirection === 'outbound' ? '' : contactPhone,
+            sentAt: new Date((message.messageTimestamp as number) * 1000),
+            metadata: {
+              baileys: {
+                key: message.key,
+                messageTimestamp: message.messageTimestamp,
+                fromSync: true
+              }
+            }
+          };
+
+          await storage.createMessage(newMessage);
+
+        } catch (messageError) {
+          console.error(`❌ Error processing message:`, messageError);
+        }
+      }
+
+      // Update conversation with latest message info
+      if (messagesToProcess.length > 0) {
+        const latestMessage = messagesToProcess[messagesToProcess.length - 1];
+        const latestContent = latestMessage.message?.conversation || 
+                             latestMessage.message?.extendedTextMessage?.text || 
+                             '[Media]';
+        
+        await storage.updateConversation(conversation.id, {
+          lastMessageAt: new Date((latestMessage.messageTimestamp as number) * 1000),
+          lastMessagePreview: latestContent.substring(0, 100)
+        }, organizationId);
+      }
+
+    } catch (error) {
+      console.error(`❌ Error fetching message history for ${contactName}:`, error);
+    }
   }
 }
 
