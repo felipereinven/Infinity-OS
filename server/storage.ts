@@ -2313,7 +2313,7 @@ export class DatabaseStorage implements IStorage {
 
     return db.select().from(messages)
       .where(eq(messages.conversationId, conversationId))
-      .orderBy(desc(messages.sentAt))
+      .orderBy(asc(messages.sentAt))
       .limit(limit);
   }
 

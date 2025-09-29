@@ -89,8 +89,8 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(["/api/messaging/conversations", conversationId]);
-      queryClient.invalidateQueries(["/api/messaging/conversations"]);
+      queryClient.invalidateQueries({ queryKey: ["/api/messaging/conversations", conversationId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/messaging/conversations"] });
       setShowClientSearch(false);
       setClientSearchQuery("");
       toast({
@@ -114,8 +114,8 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(["/api/messaging/conversations", conversationId]);
-      queryClient.invalidateQueries(["/api/messaging/conversations"]);
+      queryClient.invalidateQueries({ queryKey: ["/api/messaging/conversations", conversationId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/messaging/conversations"] });
       toast({
         title: "Cliente desvinculado",
         description: "La conversación se ha desvinculado del cliente",
@@ -192,8 +192,8 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
     onSuccess: () => {
       setNewMessage("");
       // Refresh conversation to get new message
-      queryClient.invalidateQueries(["/api/messaging/conversations", conversationId]);
-      queryClient.invalidateQueries(["/api/messaging/conversations"]);
+      queryClient.invalidateQueries({ queryKey: ["/api/messaging/conversations", conversationId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/messaging/conversations"] });
       toast({
         title: "Mensaje enviado",
         description: "Tu mensaje ha sido enviado correctamente",
