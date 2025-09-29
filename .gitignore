@@ -8,3 +8,12 @@ vite.config.ts.*
 # Security: Never commit WhatsApp Web session tokens or user data
 tokens/
 session-integration_*/
+uploads/whatsapp/
+creds.json
+*.key
+app-state-sync-key-*.json
+sender-key-*.json
+session-*.json
+device-list-*.json
+lid-mapping-*.json
+pre-key-*.json
