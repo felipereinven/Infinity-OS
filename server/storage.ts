@@ -1735,6 +1735,41 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Chat integrations
+  async getAllChatIntegrationsForInit(): Promise<(ChatIntegration & { platform: ChatPlatform })[]> {
+    // Load all integrations for service initialization (across all organizations)
+    return db.select({
+      id: chatIntegrations.id,
+      organizationId: chatIntegrations.organizationId,
+      platformId: chatIntegrations.platformId,
+      accessToken: chatIntegrations.accessToken,
+      isConnected: chatIntegrations.isConnected,
+      connectionType: chatIntegrations.connectionType,
+      status: chatIntegrations.status,
+      qrCode: chatIntegrations.qrCode,
+      qrGeneratedAt: chatIntegrations.qrGeneratedAt,
+      webhookUrl: chatIntegrations.webhookUrl,
+      webhookSecret: chatIntegrations.webhookSecret,
+      metadata: chatIntegrations.metadata,
+      lastSyncAt: chatIntegrations.lastSyncAt,
+      createdAt: chatIntegrations.createdAt,
+      updatedAt: chatIntegrations.updatedAt,
+      platform: {
+        id: chatPlatforms.id,
+        name: chatPlatforms.name,
+        displayName: chatPlatforms.displayName,
+        icon: chatPlatforms.icon,
+        color: chatPlatforms.color,
+        isActive: chatPlatforms.isActive,
+        requiresSetup: chatPlatforms.requiresSetup,
+        setupInstructions: chatPlatforms.setupInstructions,
+        createdAt: chatPlatforms.createdAt
+      }
+    })
+    .from(chatIntegrations)
+    .leftJoin(chatPlatforms, eq(chatIntegrations.platformId, chatPlatforms.id))
+    .where(eq(chatPlatforms.name, 'whatsapp_business'));
+  }
+
   async getChatIntegrations(organizationId: number): Promise<(ChatIntegration & { platform: ChatPlatform })[]> {
     const results = await db.select({
       id: chatIntegrations.id,
@@ -2219,6 +2254,40 @@ export class DatabaseStorage implements IStorage {
       .where(eq(conversations.id, id))
       .returning();
     return result[0];
+  }
+
+  async getConversationByExternalId(externalId: string, integrationId: number, organizationId: number): Promise<Conversation | undefined> {
+    const results = await db.select({
+      id: conversations.id,
+      integrationId: conversations.integrationId,
+      contactName: conversations.contactName,
+      contactPhone: conversations.contactPhone,
+      contactEmail: conversations.contactEmail,
+      contactAvatar: conversations.contactAvatar,
+      externalId: conversations.externalId,
+      platformContactId: conversations.platformContactId,
+      clientId: conversations.clientId,
+      leadId: conversations.leadId,
+      assignedUserId: conversations.assignedUserId,
+      status: conversations.status,
+      priority: conversations.priority,
+      tags: conversations.tags,
+      lastMessageAt: conversations.lastMessageAt,
+      lastMessagePreview: conversations.lastMessagePreview,
+      unreadCount: conversations.unreadCount,
+      createdAt: conversations.createdAt,
+      updatedAt: conversations.updatedAt
+    })
+    .from(conversations)
+    .leftJoin(chatIntegrations, eq(conversations.integrationId, chatIntegrations.id))
+    .where(and(
+      eq(conversations.externalId, externalId),
+      eq(conversations.integrationId, integrationId),
+      eq(chatIntegrations.organizationId, organizationId)
+    ))
+    .limit(1);
+
+    return results[0];
   }
 
   // Messages

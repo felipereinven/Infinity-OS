@@ -13,6 +13,7 @@ import { createDatabaseBackup, createDataExport, cleanupOldBackups } from "./uti
 import { validateDataIntegrity, cleanupOldData } from "./utils/dbOptimization";
 import { TFAService } from "./services/tfaService";
 import { whatsappQRService } from "./services/whatsappQRService";
+import { whatsappBusinessService } from "./services/whatsappBusinessService";
 import path from "path";
 import fs from "fs";
 import multer from "multer";
