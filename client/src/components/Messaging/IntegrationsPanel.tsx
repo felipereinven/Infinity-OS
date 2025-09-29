@@ -298,8 +298,17 @@ export default function IntegrationsPanel({
                           onClick={() => deleteIntegrationMutation.mutate(integration.id)}
                           disabled={deleteIntegrationMutation.isPending}
                           data-testid={`button-delete-${platform.name}`}
+                          title={deleteIntegrationMutation.isPending ? "Eliminando..." : "Eliminar integración"}
+                          aria-label={deleteIntegrationMutation.isPending ? "Eliminando integración..." : "Eliminar integración"}
                         >
-                          <Trash2 className="h-4 w-4" />
+                          {deleteIntegrationMutation.isPending ? (
+                            <>
+                              <RefreshCw className="h-4 w-4 animate-spin" />
+                              <span className="sr-only">Eliminando...</span>
+                            </>
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
                         </Button>
                       </div>
                     </div>
@@ -318,8 +327,17 @@ export default function IntegrationsPanel({
                         className="w-full"
                         data-testid={`button-add-${platform.name}`}
                       >
-                        <Plus className="h-4 w-4 mr-2" />
-                        Agregar {platform.displayName}
+                        {createIntegrationMutation.isPending ? (
+                          <>
+                            <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                            Configurando...
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="h-4 w-4 mr-2" />
+                            Agregar {platform.displayName}
+                          </>
+                        )}
                       </Button>
                     </div>
                   )}

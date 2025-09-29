@@ -60,6 +60,7 @@ export default function WhatsAppQRSetup({
   const [qrCode, setQrCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [qrTimeout, setQrTimeout] = useState<NodeJS.Timeout | null>(null);
+  const [isRefreshingQR, setIsRefreshingQR] = useState(false);
   const { toast } = useToast();
 
   // Connect WhatsApp mutation
@@ -102,8 +103,10 @@ export default function WhatsAppQRSetup({
   });
 
   // Poll QR code with timeout handling
-  const pollQRCode = async () => {
+  const pollQRCode = async (showLoading = false) => {
     if (!integration) return;
+    
+    if (showLoading) setIsRefreshingQR(true);
     
     try {
       const response = await apiRequest("GET", `/api/messaging/whatsapp-qr/${integration.id}/qr`);
@@ -128,6 +131,8 @@ export default function WhatsAppQRSetup({
       console.error('Error polling QR code:', error);
       setError(error.message || "Error al obtener el código QR");
       setCurrentStep('error');
+    } finally {
+      if (showLoading) setIsRefreshingQR(false);
     }
   };
 
@@ -211,26 +216,27 @@ export default function WhatsAppQRSetup({
     }
   }, [open, integration, qrTimeout]);
 
-  const handleDisconnect = async () => {
-    if (!integration) return;
-    
-    try {
-      await apiRequest("POST", `/api/messaging/whatsapp-qr/${integration.id}/disconnect`);
-      
+  // Disconnect mutation for better loading state management
+  const disconnectMutation = useMutation({
+    mutationFn: async () => {
+      if (!integration) throw new Error("No integration provided");
+      return apiRequest("POST", `/api/messaging/whatsapp-qr/${integration.id}/disconnect`);
+    },
+    onSuccess: () => {
       toast({
         title: "WhatsApp desconectado",
         description: "Tu cuenta ha sido desconectada correctamente",
       });
-      
       onSuccess();
-    } catch (error: any) {
+    },
+    onError: (error: any) => {
       toast({
         title: "Error al desconectar",
         description: error.message || "No se pudo desconectar WhatsApp",
         variant: "destructive",
       });
-    }
-  };
+    },
+  });
 
   const getStepContent = () => {
     switch (currentStep) {
@@ -328,11 +334,21 @@ export default function WhatsAppQRSetup({
 
               <Button 
                 variant="outline" 
-                onClick={pollQRCode}
+                onClick={() => pollQRCode(true)}
+                disabled={isRefreshingQR}
                 data-testid="button-refresh-qr"
               >
-                <RefreshCw className="h-4 w-4 mr-2" />
-                Actualizar código
+                {isRefreshingQR ? (
+                  <>
+                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                    Actualizando...
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                    Actualizar código
+                  </>
+                )}
               </Button>
             </CardContent>
           </Card>
@@ -397,11 +413,19 @@ export default function WhatsAppQRSetup({
                 
                 <Button 
                   variant="outline"
-                  onClick={handleDisconnect}
+                  onClick={() => disconnectMutation.mutate()}
+                  disabled={disconnectMutation.isPending}
                   className="w-full"
                   data-testid="button-disconnect"
                 >
-                  Desconectar WhatsApp
+                  {disconnectMutation.isPending ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                      Desconectando...
+                    </>
+                  ) : (
+                    "Desconectar WhatsApp"
+                  )}
                 </Button>
               </div>
             </CardContent>

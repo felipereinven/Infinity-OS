@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Send, X, Phone, User, MoreVertical, Paperclip, UserPlus, Building2, Search, AlertCircle } from "lucide-react";
+import { Send, X, Phone, User, MoreVertical, Paperclip, UserPlus, Building2, Search, AlertCircle, RefreshCw } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
@@ -75,7 +75,7 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
   });
 
   // Fetch integration status for validation
-  const { data: integrationStatus, isError: integrationStatusError } = useQuery({
+  const { data: integrationStatus, isError: integrationStatusError, isLoading: integrationStatusLoading } = useQuery({
     queryKey: ["/api/messaging/integrations", conversation?.integrationId, "status"],
     queryFn: async () => {
       if (!conversation?.integrationId) return null;
@@ -269,6 +269,7 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
 
   // Integration is connected only if we have valid status data AND it's marked as connected
   const isIntegrationConnected = integrationStatus?.isConnected === true && !integrationStatusError;
+  // Don't block sending during status loading - let backend handle validation
   const canSendMessage = newMessage.trim() && !sendMessageMutation.isPending && isIntegrationConnected;
 
   // Get integration status message for user feedback
@@ -350,9 +351,17 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
               <p className="text-sm text-muted-foreground">
                 {conversation.contactPhone}
               </p>
-              <Badge variant="secondary" className="text-xs">
-                {conversation.integration?.platform?.displayName || 'Unknown'}
-              </Badge>
+              <div className="flex items-center gap-1">
+                <Badge variant="secondary" className="text-xs">
+                  {conversation.integration?.platform?.displayName || 'Unknown'}
+                </Badge>
+                {integrationStatusLoading && (
+                  <div className="flex items-center gap-1">
+                    <RefreshCw className="h-3 w-3 animate-spin text-muted-foreground" />
+                    <span className="text-xs text-muted-foreground">Verificando...</span>
+                  </div>
+                )}
+              </div>
               {conversation.client ? (
                 <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
                   <Building2 className="h-3 w-3 mr-1" />
@@ -459,8 +468,19 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Integration status alert */}
-      {!isIntegrationConnected && (
+      {/* Integration status alert - non-blocking */}
+      {integrationStatusLoading && (
+        <div className="px-4 py-2 bg-blue-50 dark:bg-blue-900/20 border-t border-blue-200 dark:border-blue-800">
+          <div className="flex items-center gap-2 text-blue-800 dark:text-blue-200">
+            <RefreshCw className="h-4 w-4 animate-spin" />
+            <span className="text-sm">
+              Verificando estado de la integración...
+            </span>
+          </div>
+        </div>
+      )}
+      
+      {!isIntegrationConnected && !integrationStatusLoading && (
         <div className="px-4 py-2 bg-yellow-50 dark:bg-yellow-900/20 border-t border-yellow-200 dark:border-yellow-800">
           <div className="flex items-center gap-2 text-yellow-800 dark:text-yellow-200">
             <AlertCircle className="h-4 w-4" />
