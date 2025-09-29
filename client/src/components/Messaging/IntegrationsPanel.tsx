@@ -252,28 +252,17 @@ export default function IntegrationsPanel({
                       )}
 
                       <div className="flex gap-2">
-                        {platform.name === 'whatsapp_qr' ? (
-                          <Button
-                            onClick={() => {
-                              // This will be handled by opening WhatsApp QR setup
-                              setSelectedPlatform(platform);
-                            }}
-                            className="flex-1"
-                            variant={integration.isConnected ? "outline" : "default"}
-                            data-testid={`button-configure-${platform.name}`}
-                          >
-                            {integration.isConnected ? "Reconfigurar" : "Configurar"}
-                          </Button>
-                        ) : (
-                          <Button
-                            disabled
-                            className="flex-1"
-                            variant="outline"
-                            data-testid={`button-configure-${platform.name}`}
-                          >
-                            Próximamente
-                          </Button>
-                        )}
+                        <Button
+                          onClick={() => {
+                            // Handle configuration for each platform
+                            setSelectedPlatform(platform);
+                          }}
+                          className="flex-1"
+                          variant={integration.isConnected ? "outline" : "default"}
+                          data-testid={`button-configure-${platform.name}`}
+                        >
+                          {integration.isConnected ? "Reconfigurar" : "Configurar"}
+                        </Button>
                         
                         <Button
                           variant="outline"
@@ -292,27 +281,15 @@ export default function IntegrationsPanel({
                         Esta plataforma no está configurada
                       </p>
                       
-                      {platform.name === 'whatsapp_qr' ? (
-                        <Button
-                          onClick={() => createIntegrationMutation.mutate(platform.id)}
-                          disabled={createIntegrationMutation.isPending}
-                          className="w-full"
-                          data-testid={`button-add-${platform.name}`}
-                        >
-                          <Plus className="h-4 w-4 mr-2" />
-                          Agregar WhatsApp QR
-                        </Button>
-                      ) : (
-                        <Button
-                          disabled
-                          className="w-full"
-                          variant="outline"
-                          data-testid={`button-add-${platform.name}`}
-                        >
-                          <Plus className="h-4 w-4 mr-2" />
-                          Próximamente
-                        </Button>
-                      )}
+                      <Button
+                        onClick={() => createIntegrationMutation.mutate(platform.id)}
+                        disabled={createIntegrationMutation.isPending}
+                        className="w-full"
+                        data-testid={`button-add-${platform.name}`}
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        Agregar {platform.displayName}
+                      </Button>
                     </div>
                   )}
                 </CardContent>
