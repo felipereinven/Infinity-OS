@@ -1,4 +1,6 @@
-import { Client, LocalAuth, Message as WAMessage } from 'whatsapp-web.js';
+import pkg from 'whatsapp-web.js';
+const { Client, LocalAuth, MessageMedia } = pkg;
+import type { Message as WAMessage } from 'whatsapp-web.js';
 import QRCode from 'qrcode';
 import { storage } from '../storage';
 import { InsertConversation, InsertMessage } from '@shared/schema';

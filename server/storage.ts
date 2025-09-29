@@ -1958,30 +1958,67 @@ export class DatabaseStorage implements IStorage {
         .orderBy(desc(conversations.lastMessageAt));
     }
     
-    return results.filter(result => result.integration?.id).map(result => ({
-      id: result.id,
-      integrationId: result.integrationId,
-      contactName: result.contactName,
-      contactPhone: result.contactPhone,
-      contactEmail: result.contactEmail,
-      contactAvatar: result.contactAvatar,
-      externalId: result.externalId,
-      platformContactId: result.platformContactId,
-      clientId: result.clientId,
-      leadId: result.leadId,
-      assignedUserId: result.assignedUserId,
-      status: result.status,
-      priority: result.priority,
-      tags: result.tags,
-      lastMessageAt: result.lastMessageAt,
-      lastMessagePreview: result.lastMessagePreview,
-      unreadCount: result.unreadCount,
-      createdAt: result.createdAt,
-      updatedAt: result.updatedAt,
-      integration: result.integration as ChatIntegration & { platform: ChatPlatform },
-      client: result.client?.id ? result.client as Client : undefined,
-      lead: result.lead?.id ? result.lead as Lead : undefined
-    }));
+    // Map results to match frontend expectations
+    return results
+      .filter(result => result.integration?.id)
+      .map(result => {
+        const conversation: any = {
+          id: result.id,
+          integrationId: result.integrationId,
+          contactName: result.contactName,
+          contactPhone: result.contactPhone,
+          contactEmail: result.contactEmail,
+          contactAvatar: result.contactAvatar,
+          externalId: result.externalId,
+          platformContactId: result.platformContactId,
+          clientId: result.clientId,
+          leadId: result.leadId,
+          assignedUserId: result.assignedUserId,
+          status: result.status,
+          priority: result.priority,
+          tags: result.tags,
+          lastMessageAt: result.lastMessageAt,
+          lastMessagePreview: result.lastMessagePreview,
+          unreadCount: result.unreadCount,
+          createdAt: result.createdAt,
+          updatedAt: result.updatedAt
+        };
+
+        // Include integration data if available
+        if (result.integration?.id && result.integration.platform) {
+          conversation.integration = {
+            id: result.integration.id,
+            organizationId: result.integration.organizationId,
+            platformId: result.integration.platformId,
+            isConnected: result.integration.isConnected,
+            connectionType: result.integration.connectionType,
+            status: result.integration.status,
+            platform: {
+              id: result.integration.platform.id,
+              name: result.integration.platform.name,
+              displayName: result.integration.platform.displayName,
+              icon: result.integration.platform.icon,
+              color: result.integration.platform.color,
+              isActive: result.integration.platform.isActive,
+              requiresSetup: result.integration.platform.requiresSetup,
+              setupInstructions: result.integration.platform.setupInstructions,
+              createdAt: result.integration.platform.createdAt
+            }
+          };
+        }
+
+        // Include client data if available
+        if (result.client?.id) {
+          conversation.client = result.client;
+        }
+
+        // Include lead data if available  
+        if (result.lead?.id) {
+          conversation.lead = result.lead;
+        }
+
+        return conversation;
+      });
   }
 
   async getConversation(id: number, organizationId: number): Promise<(Conversation & { integration: ChatIntegration & { platform: ChatPlatform }; client?: Client; lead?: Lead; messages: Message[] }) | undefined> {
@@ -2099,7 +2136,8 @@ export class DatabaseStorage implements IStorage {
     // Get messages for this conversation
     const conversationMessages = await this.getMessages(id, organizationId);
 
-    return {
+    // Build conversation response with proper integration data
+    const result: any = {
       id: conversation.id,
       integrationId: conversation.integrationId,
       contactName: conversation.contactName,
@@ -2119,11 +2157,42 @@ export class DatabaseStorage implements IStorage {
       unreadCount: conversation.unreadCount,
       createdAt: conversation.createdAt,
       updatedAt: conversation.updatedAt,
-      integration: conversation.integration as ChatIntegration & { platform: ChatPlatform },
-      client: conversation.client?.id ? conversation.client as Client : undefined,
-      lead: conversation.lead?.id ? conversation.lead as Lead : undefined,
       messages: conversationMessages
     };
+
+    // Include integration data if available
+    if (conversation.integration?.id && conversation.integration.platform) {
+      result.integration = {
+        id: conversation.integration.id,
+        organizationId: conversation.integration.organizationId,
+        platformId: conversation.integration.platformId,
+        isConnected: conversation.integration.isConnected,
+        connectionType: conversation.integration.connectionType,
+        status: conversation.integration.status,
+        platform: {
+          id: conversation.integration.platform.id,
+          name: conversation.integration.platform.name,
+          displayName: conversation.integration.platform.displayName,
+          icon: conversation.integration.platform.icon,
+          color: conversation.integration.platform.color,
+          isActive: conversation.integration.platform.isActive,
+          requiresSetup: conversation.integration.platform.requiresSetup,
+          setupInstructions: conversation.integration.platform.setupInstructions,
+          createdAt: conversation.integration.platform.createdAt
+        }
+      };
+    }
+
+    // Include client and lead data if available
+    if (conversation.client?.id) {
+      result.client = conversation.client;
+    }
+    
+    if (conversation.lead?.id) {
+      result.lead = conversation.lead;
+    }
+
+    return result;
   }
 
   async createConversation(conversation: InsertConversation): Promise<Conversation> {

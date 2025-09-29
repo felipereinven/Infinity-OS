@@ -24,6 +24,7 @@ import Achievements from "@/pages/Achievements";
 import CourseDetail from "@/pages/CourseDetail";
 import LessonPlayer from "@/pages/LessonPlayer";
 import CRM from "@/pages/CRM";
+import Messages from "@/pages/Messages";
 import LandingPage from "@/pages/LandingPage";
 import AuthPage from "@/pages/AuthPage";
 import TFAVerificationPage from "@/pages/TFAVerificationPage";
@@ -164,6 +165,13 @@ function Router() {
         </ProtectedRoute>
       </Route>
       
+      <Route path="/messages">
+        <ProtectedRoute>
+          <MainLayout>
+            <Messages />
+          </MainLayout>
+        </ProtectedRoute>
+      </Route>
       
       {/* Academy routes - independent layout */}
       <Route path="/academy">
