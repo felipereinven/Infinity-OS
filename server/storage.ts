@@ -3,6 +3,7 @@ import {
   salesTargets, salesAchievements, salesCommissions, tfaTrustedDevices,
   academyCourses, academyLessons, academyEnrollments, academyLessonProgress, academyCertificates,
   pipelineStages, leads,
+  chatPlatforms, chatIntegrations, conversations, messages, messageTemplates,
   type User, type InsertUser, type Client, type InsertClient, type Product, type InsertProduct,
   type Sale, type InsertSale, type Payment, type InsertPayment, type PaymentPlan, type InsertPaymentPlan,
   type Itinerary, type InsertItinerary, type Document, type InsertDocument, type Reminder, type InsertReminder,
@@ -12,7 +13,10 @@ import {
   type AcademyCourse, type InsertAcademyCourse, type AcademyLesson, type InsertAcademyLesson,
   type AcademyEnrollment, type InsertAcademyEnrollment, type AcademyLessonProgress, type InsertAcademyLessonProgress,
   type AcademyCertificate, type InsertAcademyCertificate,
-  type PipelineStage, type InsertPipelineStage, type Lead, type InsertLead
+  type PipelineStage, type InsertPipelineStage, type Lead, type InsertLead,
+  type ChatPlatform, type InsertChatPlatform, type ChatIntegration, type InsertChatIntegration,
+  type Conversation, type InsertConversation, type Message, type InsertMessage,
+  type MessageTemplate, type InsertMessageTemplate
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, gte, lte, sum, count, sql, inArray } from "drizzle-orm";
@@ -201,6 +205,38 @@ export interface IStorage {
   getAllCoursesForAdmin(): Promise<AcademyCourse[]>;
   getLessonsForCourse(courseId: number): Promise<AcademyLesson[]>;
   getAllEnrollments(): Promise<(AcademyEnrollment & { user: { firstName: string; lastName: string; email: string }; course: { title: string } })[]>;
+  
+  // Messaging System
+  // Chat platforms
+  getChatPlatforms(): Promise<ChatPlatform[]>;
+  getChatPlatform(id: number): Promise<ChatPlatform | undefined>;
+  getChatPlatformByName(name: string): Promise<ChatPlatform | undefined>;
+  
+  // Chat integrations
+  getChatIntegrations(organizationId: number): Promise<(ChatIntegration & { platform: ChatPlatform })[]>;
+  getChatIntegration(id: number, organizationId: number): Promise<(ChatIntegration & { platform: ChatPlatform }) | undefined>;
+  createChatIntegration(integration: InsertChatIntegration): Promise<ChatIntegration>;
+  updateChatIntegration(id: number, integration: Partial<InsertChatIntegration>, organizationId: number): Promise<ChatIntegration>;
+  deleteChatIntegration(id: number, organizationId: number): Promise<void>;
+  
+  // Conversations
+  getConversations(organizationId: number, integrationId?: number): Promise<(Conversation & { integration: ChatIntegration & { platform: ChatPlatform }; client?: Client; lead?: Lead })[]>;
+  getConversation(id: number, organizationId: number): Promise<(Conversation & { integration: ChatIntegration & { platform: ChatPlatform }; client?: Client; lead?: Lead; messages: Message[] }) | undefined>;
+  createConversation(conversation: InsertConversation): Promise<Conversation>;
+  updateConversation(id: number, conversation: Partial<InsertConversation>, organizationId: number): Promise<Conversation>;
+  
+  // Messages
+  getMessages(conversationId: number, organizationId: number, limit?: number): Promise<Message[]>;
+  getMessage(id: number, organizationId: number): Promise<Message | undefined>;
+  createMessage(message: InsertMessage): Promise<Message>;
+  updateMessage(id: number, message: Partial<InsertMessage>, organizationId: number): Promise<Message>;
+  markMessageAsRead(id: number, organizationId: number): Promise<Message>;
+  
+  // Message templates
+  getMessageTemplates(organizationId: number, category?: string): Promise<MessageTemplate[]>;
+  createMessageTemplate(template: InsertMessageTemplate): Promise<MessageTemplate>;
+  updateMessageTemplate(id: number, template: Partial<InsertMessageTemplate>, organizationId: number): Promise<MessageTemplate>;
+  deleteMessageTemplate(id: number, organizationId: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1676,6 +1712,582 @@ export class DatabaseStorage implements IStorage {
 
     // Filter out results where user or course is null and ensure proper typing
     return results.filter(result => result.user && result.course && result.user.firstName && result.user.lastName) as (AcademyEnrollment & { user: { firstName: string; lastName: string; email: string }; course: { title: string } })[];
+  }
+
+  // ================================
+  // MESSAGING SYSTEM IMPLEMENTATIONS
+  // ================================
+
+  // Chat platforms
+  async getChatPlatforms(): Promise<ChatPlatform[]> {
+    return db.select().from(chatPlatforms).where(eq(chatPlatforms.isActive, true)).orderBy(chatPlatforms.id);
+  }
+
+  async getChatPlatform(id: number): Promise<ChatPlatform | undefined> {
+    const result = await db.select().from(chatPlatforms).where(eq(chatPlatforms.id, id));
+    return result[0];
+  }
+
+  async getChatPlatformByName(name: string): Promise<ChatPlatform | undefined> {
+    const result = await db.select().from(chatPlatforms).where(eq(chatPlatforms.name, name));
+    return result[0];
+  }
+
+  // Chat integrations
+  async getChatIntegrations(organizationId: number): Promise<(ChatIntegration & { platform: ChatPlatform })[]> {
+    const results = await db.select({
+      id: chatIntegrations.id,
+      organizationId: chatIntegrations.organizationId,
+      platformId: chatIntegrations.platformId,
+      isConnected: chatIntegrations.isConnected,
+      connectionType: chatIntegrations.connectionType,
+      status: chatIntegrations.status,
+      lastConnectedAt: chatIntegrations.lastConnectedAt,
+      config: chatIntegrations.config,
+      metadata: chatIntegrations.metadata,
+      qrCode: chatIntegrations.qrCode,
+      qrGeneratedAt: chatIntegrations.qrGeneratedAt,
+      sessionPath: chatIntegrations.sessionPath,
+      accessToken: chatIntegrations.accessToken,
+      refreshToken: chatIntegrations.refreshToken,
+      tokenExpiresAt: chatIntegrations.tokenExpiresAt,
+      botToken: chatIntegrations.botToken,
+      botUsername: chatIntegrations.botUsername,
+      webhookUrl: chatIntegrations.webhookUrl,
+      webhookSecret: chatIntegrations.webhookSecret,
+      createdAt: chatIntegrations.createdAt,
+      updatedAt: chatIntegrations.updatedAt,
+      platform: {
+        id: chatPlatforms.id,
+        name: chatPlatforms.name,
+        displayName: chatPlatforms.displayName,
+        icon: chatPlatforms.icon,
+        color: chatPlatforms.color,
+        isActive: chatPlatforms.isActive,
+        requiresSetup: chatPlatforms.requiresSetup,
+        setupInstructions: chatPlatforms.setupInstructions,
+        createdAt: chatPlatforms.createdAt
+      }
+    })
+    .from(chatIntegrations)
+    .leftJoin(chatPlatforms, eq(chatIntegrations.platformId, chatPlatforms.id))
+    .where(eq(chatIntegrations.organizationId, organizationId))
+    .orderBy(chatIntegrations.createdAt);
+
+    return results.filter(result => result.platform) as (ChatIntegration & { platform: ChatPlatform })[];
+  }
+
+  async getChatIntegration(id: number, organizationId: number): Promise<(ChatIntegration & { platform: ChatPlatform }) | undefined> {
+    const results = await db.select({
+      id: chatIntegrations.id,
+      organizationId: chatIntegrations.organizationId,
+      platformId: chatIntegrations.platformId,
+      isConnected: chatIntegrations.isConnected,
+      connectionType: chatIntegrations.connectionType,
+      status: chatIntegrations.status,
+      lastConnectedAt: chatIntegrations.lastConnectedAt,
+      config: chatIntegrations.config,
+      metadata: chatIntegrations.metadata,
+      qrCode: chatIntegrations.qrCode,
+      qrGeneratedAt: chatIntegrations.qrGeneratedAt,
+      sessionPath: chatIntegrations.sessionPath,
+      accessToken: chatIntegrations.accessToken,
+      refreshToken: chatIntegrations.refreshToken,
+      tokenExpiresAt: chatIntegrations.tokenExpiresAt,
+      botToken: chatIntegrations.botToken,
+      botUsername: chatIntegrations.botUsername,
+      webhookUrl: chatIntegrations.webhookUrl,
+      webhookSecret: chatIntegrations.webhookSecret,
+      createdAt: chatIntegrations.createdAt,
+      updatedAt: chatIntegrations.updatedAt,
+      platform: {
+        id: chatPlatforms.id,
+        name: chatPlatforms.name,
+        displayName: chatPlatforms.displayName,
+        icon: chatPlatforms.icon,
+        color: chatPlatforms.color,
+        isActive: chatPlatforms.isActive,
+        requiresSetup: chatPlatforms.requiresSetup,
+        setupInstructions: chatPlatforms.setupInstructions,
+        createdAt: chatPlatforms.createdAt
+      }
+    })
+    .from(chatIntegrations)
+    .leftJoin(chatPlatforms, eq(chatIntegrations.platformId, chatPlatforms.id))
+    .where(and(eq(chatIntegrations.id, id), eq(chatIntegrations.organizationId, organizationId)));
+
+    const result = results[0];
+    return result?.platform ? result as (ChatIntegration & { platform: ChatPlatform }) : undefined;
+  }
+
+  async createChatIntegration(integration: InsertChatIntegration): Promise<ChatIntegration> {
+    const result = await db.insert(chatIntegrations).values(integration).returning();
+    return result[0];
+  }
+
+  async updateChatIntegration(id: number, integration: Partial<InsertChatIntegration>, organizationId: number): Promise<ChatIntegration> {
+    const result = await db.update(chatIntegrations)
+      .set({ ...integration, updatedAt: new Date() })
+      .where(and(eq(chatIntegrations.id, id), eq(chatIntegrations.organizationId, organizationId)))
+      .returning();
+    return result[0];
+  }
+
+  async deleteChatIntegration(id: number, organizationId: number): Promise<void> {
+    await db.delete(chatIntegrations)
+      .where(and(eq(chatIntegrations.id, id), eq(chatIntegrations.organizationId, organizationId)));
+  }
+
+  // Conversations
+  async getConversations(organizationId: number, integrationId?: number): Promise<(Conversation & { integration: ChatIntegration & { platform: ChatPlatform }; client?: Client; lead?: Lead })[]> {
+    const baseQuery = db.select({
+      id: conversations.id,
+      integrationId: conversations.integrationId,
+      contactName: conversations.contactName,
+      contactPhone: conversations.contactPhone,
+      contactEmail: conversations.contactEmail,
+      contactAvatar: conversations.contactAvatar,
+      externalId: conversations.externalId,
+      platformContactId: conversations.platformContactId,
+      clientId: conversations.clientId,
+      leadId: conversations.leadId,
+      assignedUserId: conversations.assignedUserId,
+      status: conversations.status,
+      priority: conversations.priority,
+      tags: conversations.tags,
+      lastMessageAt: conversations.lastMessageAt,
+      lastMessagePreview: conversations.lastMessagePreview,
+      unreadCount: conversations.unreadCount,
+      createdAt: conversations.createdAt,
+      updatedAt: conversations.updatedAt,
+      integration: {
+        id: chatIntegrations.id,
+        organizationId: chatIntegrations.organizationId,
+        platformId: chatIntegrations.platformId,
+        isConnected: chatIntegrations.isConnected,
+        connectionType: chatIntegrations.connectionType,
+        status: chatIntegrations.status,
+        lastConnectedAt: chatIntegrations.lastConnectedAt,
+        config: chatIntegrations.config,
+        metadata: chatIntegrations.metadata,
+        qrCode: chatIntegrations.qrCode,
+        qrGeneratedAt: chatIntegrations.qrGeneratedAt,
+        sessionPath: chatIntegrations.sessionPath,
+        accessToken: chatIntegrations.accessToken,
+        refreshToken: chatIntegrations.refreshToken,
+        tokenExpiresAt: chatIntegrations.tokenExpiresAt,
+        botToken: chatIntegrations.botToken,
+        botUsername: chatIntegrations.botUsername,
+        webhookUrl: chatIntegrations.webhookUrl,
+        webhookSecret: chatIntegrations.webhookSecret,
+        createdAt: chatIntegrations.createdAt,
+        updatedAt: chatIntegrations.updatedAt,
+        platform: {
+          id: chatPlatforms.id,
+          name: chatPlatforms.name,
+          displayName: chatPlatforms.displayName,
+          icon: chatPlatforms.icon,
+          color: chatPlatforms.color,
+          isActive: chatPlatforms.isActive,
+          requiresSetup: chatPlatforms.requiresSetup,
+          setupInstructions: chatPlatforms.setupInstructions,
+          createdAt: chatPlatforms.createdAt
+        }
+      },
+      client: {
+        id: clients.id,
+        firstName: clients.firstName,
+        lastName: clients.lastName,
+        email: clients.email,
+        phone: clients.phone,
+        document: clients.document,
+        documentType: clients.documentType,
+        address: clients.address,
+        city: clients.city,
+        country: clients.country,
+        dateOfBirth: clients.dateOfBirth,
+        preferences: clients.preferences,
+        socialMedia: clients.socialMedia,
+        notes: clients.notes,
+        assignedUserId: clients.assignedUserId,
+        createdAt: clients.createdAt,
+        updatedAt: clients.updatedAt
+      },
+      lead: {
+        id: leads.id,
+        name: leads.name,
+        email: leads.email,
+        phone: leads.phone,
+        company: leads.company,
+        source: leads.source,
+        interest: leads.interest,
+        budget: leads.budget,
+        travelDate: leads.travelDate,
+        destination: leads.destination,
+        notes: leads.notes,
+        stageId: leads.stageId,
+        assignedUserId: leads.assignedUserId,
+        priority: leads.priority,
+        score: leads.score,
+        convertedToClientId: leads.convertedToClientId,
+        convertedToSaleId: leads.convertedToSaleId,
+        convertedAt: leads.convertedAt,
+        createdAt: leads.createdAt,
+        updatedAt: leads.updatedAt,
+        lastContactAt: leads.lastContactAt
+      }
+    })
+    .from(conversations)
+    .leftJoin(chatIntegrations, eq(conversations.integrationId, chatIntegrations.id))
+    .leftJoin(chatPlatforms, eq(chatIntegrations.platformId, chatPlatforms.id))
+    .leftJoin(clients, eq(conversations.clientId, clients.id))
+    .leftJoin(leads, eq(conversations.leadId, leads.id));
+
+    let results;
+    if (integrationId) {
+      results = await baseQuery
+        .where(and(
+          eq(chatIntegrations.organizationId, organizationId),
+          eq(conversations.integrationId, integrationId)
+        ))
+        .orderBy(desc(conversations.lastMessageAt));
+    } else {
+      results = await baseQuery
+        .where(eq(chatIntegrations.organizationId, organizationId))
+        .orderBy(desc(conversations.lastMessageAt));
+    }
+    
+    return results.filter(result => result.integration?.id).map(result => ({
+      id: result.id,
+      integrationId: result.integrationId,
+      contactName: result.contactName,
+      contactPhone: result.contactPhone,
+      contactEmail: result.contactEmail,
+      contactAvatar: result.contactAvatar,
+      externalId: result.externalId,
+      platformContactId: result.platformContactId,
+      clientId: result.clientId,
+      leadId: result.leadId,
+      assignedUserId: result.assignedUserId,
+      status: result.status,
+      priority: result.priority,
+      tags: result.tags,
+      lastMessageAt: result.lastMessageAt,
+      lastMessagePreview: result.lastMessagePreview,
+      unreadCount: result.unreadCount,
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt,
+      integration: result.integration as ChatIntegration & { platform: ChatPlatform },
+      client: result.client?.id ? result.client as Client : undefined,
+      lead: result.lead?.id ? result.lead as Lead : undefined
+    }));
+  }
+
+  async getConversation(id: number, organizationId: number): Promise<(Conversation & { integration: ChatIntegration & { platform: ChatPlatform }; client?: Client; lead?: Lead; messages: Message[] }) | undefined> {
+    // Get conversation with relationships
+    const conversationResults = await db.select({
+      id: conversations.id,
+      integrationId: conversations.integrationId,
+      contactName: conversations.contactName,
+      contactPhone: conversations.contactPhone,
+      contactEmail: conversations.contactEmail,
+      contactAvatar: conversations.contactAvatar,
+      externalId: conversations.externalId,
+      platformContactId: conversations.platformContactId,
+      clientId: conversations.clientId,
+      leadId: conversations.leadId,
+      assignedUserId: conversations.assignedUserId,
+      status: conversations.status,
+      priority: conversations.priority,
+      tags: conversations.tags,
+      lastMessageAt: conversations.lastMessageAt,
+      lastMessagePreview: conversations.lastMessagePreview,
+      unreadCount: conversations.unreadCount,
+      createdAt: conversations.createdAt,
+      updatedAt: conversations.updatedAt,
+      integration: {
+        id: chatIntegrations.id,
+        organizationId: chatIntegrations.organizationId,
+        platformId: chatIntegrations.platformId,
+        isConnected: chatIntegrations.isConnected,
+        connectionType: chatIntegrations.connectionType,
+        status: chatIntegrations.status,
+        lastConnectedAt: chatIntegrations.lastConnectedAt,
+        config: chatIntegrations.config,
+        metadata: chatIntegrations.metadata,
+        qrCode: chatIntegrations.qrCode,
+        qrGeneratedAt: chatIntegrations.qrGeneratedAt,
+        sessionPath: chatIntegrations.sessionPath,
+        accessToken: chatIntegrations.accessToken,
+        refreshToken: chatIntegrations.refreshToken,
+        tokenExpiresAt: chatIntegrations.tokenExpiresAt,
+        botToken: chatIntegrations.botToken,
+        botUsername: chatIntegrations.botUsername,
+        webhookUrl: chatIntegrations.webhookUrl,
+        webhookSecret: chatIntegrations.webhookSecret,
+        createdAt: chatIntegrations.createdAt,
+        updatedAt: chatIntegrations.updatedAt,
+        platform: {
+          id: chatPlatforms.id,
+          name: chatPlatforms.name,
+          displayName: chatPlatforms.displayName,
+          icon: chatPlatforms.icon,
+          color: chatPlatforms.color,
+          isActive: chatPlatforms.isActive,
+          requiresSetup: chatPlatforms.requiresSetup,
+          setupInstructions: chatPlatforms.setupInstructions,
+          createdAt: chatPlatforms.createdAt
+        }
+      },
+      client: {
+        id: clients.id,
+        firstName: clients.firstName,
+        lastName: clients.lastName,
+        email: clients.email,
+        phone: clients.phone,
+        document: clients.document,
+        documentType: clients.documentType,
+        address: clients.address,
+        city: clients.city,
+        country: clients.country,
+        dateOfBirth: clients.dateOfBirth,
+        preferences: clients.preferences,
+        socialMedia: clients.socialMedia,
+        notes: clients.notes,
+        assignedUserId: clients.assignedUserId,
+        createdAt: clients.createdAt,
+        updatedAt: clients.updatedAt
+      },
+      lead: {
+        id: leads.id,
+        name: leads.name,
+        email: leads.email,
+        phone: leads.phone,
+        company: leads.company,
+        source: leads.source,
+        interest: leads.interest,
+        budget: leads.budget,
+        travelDate: leads.travelDate,
+        destination: leads.destination,
+        notes: leads.notes,
+        stageId: leads.stageId,
+        assignedUserId: leads.assignedUserId,
+        priority: leads.priority,
+        score: leads.score,
+        convertedToClientId: leads.convertedToClientId,
+        convertedToSaleId: leads.convertedToSaleId,
+        convertedAt: leads.convertedAt,
+        createdAt: leads.createdAt,
+        updatedAt: leads.updatedAt,
+        lastContactAt: leads.lastContactAt
+      }
+    })
+    .from(conversations)
+    .leftJoin(chatIntegrations, eq(conversations.integrationId, chatIntegrations.id))
+    .leftJoin(chatPlatforms, eq(chatIntegrations.platformId, chatPlatforms.id))
+    .leftJoin(clients, eq(conversations.clientId, clients.id))
+    .leftJoin(leads, eq(conversations.leadId, leads.id))
+    .where(and(
+      eq(conversations.id, id),
+      eq(chatIntegrations.organizationId, organizationId)
+    ));
+
+    const conversation = conversationResults[0];
+    if (!conversation?.integration) return undefined;
+
+    // Get messages for this conversation
+    const conversationMessages = await this.getMessages(id, organizationId);
+
+    return {
+      id: conversation.id,
+      integrationId: conversation.integrationId,
+      contactName: conversation.contactName,
+      contactPhone: conversation.contactPhone,
+      contactEmail: conversation.contactEmail,
+      contactAvatar: conversation.contactAvatar,
+      externalId: conversation.externalId,
+      platformContactId: conversation.platformContactId,
+      clientId: conversation.clientId,
+      leadId: conversation.leadId,
+      assignedUserId: conversation.assignedUserId,
+      status: conversation.status,
+      priority: conversation.priority,
+      tags: conversation.tags,
+      lastMessageAt: conversation.lastMessageAt,
+      lastMessagePreview: conversation.lastMessagePreview,
+      unreadCount: conversation.unreadCount,
+      createdAt: conversation.createdAt,
+      updatedAt: conversation.updatedAt,
+      integration: conversation.integration as ChatIntegration & { platform: ChatPlatform },
+      client: conversation.client?.id ? conversation.client as Client : undefined,
+      lead: conversation.lead?.id ? conversation.lead as Lead : undefined,
+      messages: conversationMessages
+    };
+  }
+
+  async createConversation(conversation: InsertConversation): Promise<Conversation> {
+    const result = await db.insert(conversations).values(conversation).returning();
+    return result[0];
+  }
+
+  async updateConversation(id: number, conversation: Partial<InsertConversation>, organizationId: number): Promise<Conversation> {
+    // First verify the conversation belongs to this organization
+    const existing = await db.select({ integrationId: conversations.integrationId })
+      .from(conversations)
+      .leftJoin(chatIntegrations, eq(conversations.integrationId, chatIntegrations.id))
+      .where(and(
+        eq(conversations.id, id),
+        eq(chatIntegrations.organizationId, organizationId)
+      ));
+
+    if (!existing[0]) {
+      throw new Error("Conversation not found");
+    }
+
+    const result = await db.update(conversations)
+      .set({ ...conversation, updatedAt: new Date() })
+      .where(eq(conversations.id, id))
+      .returning();
+    return result[0];
+  }
+
+  // Messages
+  async getMessages(conversationId: number, organizationId: number, limit: number = 50): Promise<Message[]> {
+    // First verify the conversation belongs to this organization
+    const verifyConversation = await db.select({ id: conversations.id })
+      .from(conversations)
+      .leftJoin(chatIntegrations, eq(conversations.integrationId, chatIntegrations.id))
+      .where(and(
+        eq(conversations.id, conversationId),
+        eq(chatIntegrations.organizationId, organizationId)
+      ));
+
+    if (!verifyConversation[0]) {
+      return [];
+    }
+
+    return db.select().from(messages)
+      .where(eq(messages.conversationId, conversationId))
+      .orderBy(desc(messages.sentAt))
+      .limit(limit);
+  }
+
+  async getMessage(id: number, organizationId: number): Promise<Message | undefined> {
+    const results = await db.select({
+      id: messages.id,
+      conversationId: messages.conversationId,
+      externalId: messages.externalId,
+      messageType: messages.messageType,
+      content: messages.content,
+      mediaUrl: messages.mediaUrl,
+      mediaMimeType: messages.mediaMimeType,
+      mediaSize: messages.mediaSize,
+      direction: messages.direction,
+      status: messages.status,
+      senderName: messages.senderName,
+      senderPhone: messages.senderPhone,
+      senderUserId: messages.senderUserId,
+      metadata: messages.metadata,
+      replyToMessageId: messages.replyToMessageId,
+      sentAt: messages.sentAt,
+      deliveredAt: messages.deliveredAt,
+      readAt: messages.readAt,
+      createdAt: messages.createdAt
+    })
+    .from(messages)
+    .leftJoin(conversations, eq(messages.conversationId, conversations.id))
+    .leftJoin(chatIntegrations, eq(conversations.integrationId, chatIntegrations.id))
+    .where(and(
+      eq(messages.id, id),
+      eq(chatIntegrations.organizationId, organizationId)
+    ));
+
+    return results[0];
+  }
+
+  async createMessage(message: InsertMessage): Promise<Message> {
+    const result = await db.insert(messages).values(message).returning();
+    
+    // Update conversation with last message info
+    await db.update(conversations)
+      .set({
+        lastMessageAt: result[0].sentAt,
+        lastMessagePreview: result[0].content || `[${result[0].messageType}]`,
+        updatedAt: new Date()
+      })
+      .where(eq(conversations.id, result[0].conversationId));
+
+    return result[0];
+  }
+
+  async updateMessage(id: number, message: Partial<InsertMessage>, organizationId: number): Promise<Message> {
+    // First verify the message belongs to this organization
+    const existing = await db.select({ id: messages.id })
+      .from(messages)
+      .leftJoin(conversations, eq(messages.conversationId, conversations.id))
+      .leftJoin(chatIntegrations, eq(conversations.integrationId, chatIntegrations.id))
+      .where(and(
+        eq(messages.id, id),
+        eq(chatIntegrations.organizationId, organizationId)
+      ));
+
+    if (!existing[0]) {
+      throw new Error("Message not found");
+    }
+
+    const result = await db.update(messages)
+      .set(message)
+      .where(eq(messages.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async markMessageAsRead(id: number, organizationId: number): Promise<Message> {
+    return this.updateMessage(id, { readAt: new Date(), status: 'read' }, organizationId);
+  }
+
+  // Message templates
+  async getMessageTemplates(organizationId: number, category?: string): Promise<MessageTemplate[]> {
+    if (category) {
+      return db.select().from(messageTemplates)
+        .where(and(
+          eq(messageTemplates.organizationId, organizationId),
+          eq(messageTemplates.isActive, true),
+          eq(messageTemplates.category, category)
+        ))
+        .orderBy(messageTemplates.name);
+    } else {
+      return db.select().from(messageTemplates)
+        .where(and(
+          eq(messageTemplates.organizationId, organizationId),
+          eq(messageTemplates.isActive, true)
+        ))
+        .orderBy(messageTemplates.name);
+    }
+  }
+
+  async createMessageTemplate(template: InsertMessageTemplate): Promise<MessageTemplate> {
+    const result = await db.insert(messageTemplates).values(template).returning();
+    return result[0];
+  }
+
+  async updateMessageTemplate(id: number, template: Partial<InsertMessageTemplate>, organizationId: number): Promise<MessageTemplate> {
+    const result = await db.update(messageTemplates)
+      .set({ ...template, updatedAt: new Date() })
+      .where(and(
+        eq(messageTemplates.id, id),
+        eq(messageTemplates.organizationId, organizationId)
+      ))
+      .returning();
+    return result[0];
+  }
+
+  async deleteMessageTemplate(id: number, organizationId: number): Promise<void> {
+    await db.delete(messageTemplates)
+      .where(and(
+        eq(messageTemplates.id, id),
+        eq(messageTemplates.organizationId, organizationId)
+      ));
   }
 }
 
