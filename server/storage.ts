@@ -1769,7 +1769,8 @@ export class DatabaseStorage implements IStorage {
     .leftJoin(chatPlatforms, eq(chatIntegrations.platformId, chatPlatforms.id))
     .where(or(
       eq(chatPlatforms.name, 'whatsapp_business'),
-      eq(chatPlatforms.name, 'telegram')
+      eq(chatPlatforms.name, 'telegram'),
+      eq(chatPlatforms.name, 'instagram')
     ));
   }
 

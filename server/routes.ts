@@ -15,6 +15,7 @@ import { TFAService } from "./services/tfaService";
 import { whatsappQRService } from "./services/whatsappQRService";
 import { whatsappBusinessService } from "./services/whatsappBusinessService";
 import { telegramService } from "./services/telegramService";
+import { instagramService } from "./services/instagramService";
 import path from "path";
 import fs from "fs";
 import multer from "multer";
@@ -2303,6 +2304,203 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(200).send("OK");
     } catch (error) {
       console.error("Error processing Telegram webhook:", error);
+      res.status(500).send("Error");
+    }
+  });
+
+  // Instagram Messaging API routes
+  app.get("/api/messaging/instagram/oauth", requireAuth, async (req, res) => {
+    try {
+      const { appId, redirectUri, integrationId } = req.query;
+      
+      if (!appId || !redirectUri || !integrationId) {
+        return res.status(400).json({ message: "Missing required parameters: appId, redirectUri, integrationId" });
+      }
+
+      const state = `${integrationId}_${Date.now()}`;
+      const oauthUrl = instagramService.generateOAuthUrl(appId as string, redirectUri as string, state);
+      
+      res.json({ oauthUrl, state });
+    } catch (error) {
+      console.error("Error generating Instagram OAuth URL:", error);
+      res.status(500).json({ message: "Failed to generate OAuth URL" });
+    }
+  });
+
+  app.post("/api/messaging/instagram/:integrationId/connect", requireAuth, async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      const organizationId = req.user!.organizationId;
+      const { code, appId, appSecret, redirectUri } = req.body;
+
+      // Verify integration belongs to organization
+      const integration = await storage.getChatIntegrations(organizationId);
+      const userOwnsIntegration = integration.some((int: any) => int.id === integrationId);
+      
+      if (!userOwnsIntegration) {
+        return res.status(403).json({ message: "Integration not found or access denied" });
+      }
+
+      // Exchange code for access token
+      const tokenData = await instagramService.exchangeCodeForToken(appId, appSecret, code, redirectUri);
+      
+      // Get Instagram user info
+      const userInfo = await instagramService.getInstagramUserId(tokenData.accessToken);
+
+      await instagramService.createIntegration({
+        integrationId,
+        organizationId,
+        accessToken: tokenData.accessToken,
+        instagramUserId: userInfo.id,
+        appId,
+        appSecret,
+        expiresIn: tokenData.expiresIn
+      });
+
+      res.json({ 
+        success: true, 
+        message: "Instagram account connected successfully",
+        username: userInfo.username,
+        userId: userInfo.id
+      });
+    } catch (error) {
+      console.error("Error connecting Instagram account:", error);
+      res.status(500).json({ message: error instanceof Error ? error.message : "Failed to connect Instagram account" });
+    }
+  });
+
+  // Get Instagram connection status
+  app.get("/api/messaging/instagram/:integrationId/status", requireAuth, async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      const organizationId = req.user!.organizationId;
+
+      // Verify integration belongs to organization
+      const integration = await storage.getChatIntegrations(organizationId);
+      const userOwnsIntegration = integration.some((int: any) => int.id === integrationId);
+      
+      if (!userOwnsIntegration) {
+        return res.status(403).json({ message: "Integration not found or access denied" });
+      }
+
+      const status = await instagramService.getIntegrationStatus(integrationId);
+      res.json({ status });
+    } catch (error) {
+      console.error("Error getting Instagram status:", error);
+      res.status(500).json({ message: "Failed to get Instagram status" });
+    }
+  });
+
+  // Send Instagram message
+  app.post("/api/messaging/instagram/:integrationId/send", requireAuth, async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      const organizationId = req.user!.organizationId;
+      const { recipientId, content } = req.body;
+
+      // Verify integration belongs to organization
+      const integration = await storage.getChatIntegrations(organizationId);
+      const userOwnsIntegration = integration.some((int: any) => int.id === integrationId);
+      
+      if (!userOwnsIntegration) {
+        return res.status(403).json({ message: "Integration not found or access denied" });
+      }
+
+      const messageId = await instagramService.sendMessage(integrationId, recipientId, content);
+      res.json({ success: true, messageId });
+    } catch (error) {
+      console.error("Error sending Instagram message:", error);
+      res.status(500).json({ message: error instanceof Error ? error.message : "Failed to send message" });
+    }
+  });
+
+  // Disconnect Instagram
+  app.post("/api/messaging/instagram/:integrationId/disconnect", requireAuth, async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      const organizationId = req.user!.organizationId;
+
+      // Verify integration belongs to organization
+      const integration = await storage.getChatIntegrations(organizationId);
+      const userOwnsIntegration = integration.some((int: any) => int.id === integrationId);
+      
+      if (!userOwnsIntegration) {
+        return res.status(403).json({ message: "Integration not found or access denied" });
+      }
+
+      await instagramService.disconnectIntegration(integrationId);
+      res.json({ success: true, message: "Instagram account disconnected successfully" });
+    } catch (error) {
+      console.error("Error disconnecting Instagram account:", error);
+      res.status(500).json({ message: "Failed to disconnect Instagram account" });
+    }
+  });
+
+  // Instagram webhook endpoint with signature verification
+  app.post("/api/messaging/instagram/:integrationId/webhook", express.raw({ type: 'application/json' }), async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      const signature = req.headers['x-hub-signature-256'] as string;
+      const bodyString = req.body.toString();
+      
+      // Get integration to access app secret for verification
+      const allIntegrations = await storage.getAllChatIntegrationsForInit();
+      const integration = allIntegrations.find(int => 
+        int.id === integrationId && int.platform?.name === 'instagram'
+      );
+      
+      if (!integration) {
+        console.error(`❌ Instagram integration ${integrationId} not found for webhook`);
+        return res.status(404).send("Integration not found");
+      }
+
+      // Verify webhook signature for security
+      const appSecret = integration.webhookSecret || '';
+      if (!instagramService.verifyWebhookSignature(bodyString, signature, appSecret)) {
+        console.error(`❌ Invalid webhook signature for integration ${integrationId}`);
+        return res.status(401).send("Unauthorized");
+      }
+
+      // Parse body and process webhook
+      const webhookBody = JSON.parse(bodyString);
+      await instagramService.handleWebhook(webhookBody, integrationId);
+      res.status(200).send("OK");
+    } catch (error) {
+      console.error("Error processing Instagram webhook:", error);
+      res.status(500).send("Error");
+    }
+  });
+
+  // Instagram webhook verification (required by Meta)
+  app.get("/api/messaging/instagram/:integrationId/webhook", async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      const mode = req.query['hub.mode'];
+      const token = req.query['hub.verify_token'];
+      const challenge = req.query['hub.challenge'];
+
+      // Get integration to verify token
+      const allIntegrations = await storage.getAllChatIntegrationsForInit();
+      const integration = allIntegrations.find(int => 
+        int.id === integrationId && int.platform?.name === 'instagram'
+      );
+      
+      if (!integration) {
+        console.error(`❌ Instagram integration ${integrationId} not found for verification`);
+        return res.status(404).send("Integration not found");
+      }
+
+      const expectedToken = integration.webhookSecret || process.env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN || 'instagram_webhook_verify';
+
+      if (mode === 'subscribe' && token === expectedToken) {
+        console.log(`✅ Instagram webhook verified for integration ${integrationId}`);
+        res.status(200).send(challenge);
+      } else {
+        console.error(`❌ Instagram webhook verification failed for integration ${integrationId}`);
+        res.status(403).send('Verification failed');
+      }
+    } catch (error) {
+      console.error("Error verifying Instagram webhook:", error);
       res.status(500).send("Error");
     }
   });
