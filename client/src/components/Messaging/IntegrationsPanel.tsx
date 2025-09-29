@@ -9,7 +9,8 @@ import {
   Plus,
   Check,
   AlertCircle,
-  Trash2
+  Trash2,
+  RefreshCw
 } from "lucide-react";
 import {
   Dialog,
@@ -27,8 +28,10 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { ErrorBoundary } from "@/components/ui/error-boundary";
 import WhatsAppQRSetup from "./WhatsAppQRSetup";
 import TelegramBotSetup from "./TelegramBotSetup";
 import InstagramSetup from "./InstagramSetup";
@@ -132,10 +135,14 @@ export default function IntegrationsPanel({
   // Create integration mutation
   const createIntegrationMutation = useMutation({
     mutationFn: async (platformId: number) => {
-      return apiRequest("POST", "/api/messaging/integrations", {
+      const response = await apiRequest("POST", "/api/messaging/integrations", {
         platformId,
         connectionType: "qr"
       });
+      if (!response.ok) {
+        throw new Error(`Failed to create integration: ${response.statusText}`);
+      }
+      return await response.json();
     },
     onSuccess: () => {
       onRefresh();
@@ -145,6 +152,7 @@ export default function IntegrationsPanel({
       });
     },
     onError: (error: any) => {
+      console.error('Create integration error:', error);
       toast({
         title: "Error al crear integración",
         description: error.message || "No se pudo crear la integración",
@@ -211,7 +219,8 @@ export default function IntegrationsPanel({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
+    <ErrorBoundary>
+      <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -303,15 +312,7 @@ export default function IntegrationsPanel({
                       <Button
                         onClick={() => {
                           // Create integration first, then show setup
-                          createIntegrationMutation.mutate(platform.id, {
-                            onSuccess: (newIntegration) => {
-                              setSetupState({
-                                show: true,
-                                platform,
-                                integration: newIntegration
-                              });
-                            }
-                          });
+                          createIntegrationMutation.mutate(platform.id);
                         }}
                         disabled={createIntegrationMutation.isPending}
                         className="w-full"
@@ -399,6 +400,7 @@ export default function IntegrationsPanel({
           )}
         </>
       )}
-    </Dialog>
+      </Dialog>
+    </ErrorBoundary>
   );
 }

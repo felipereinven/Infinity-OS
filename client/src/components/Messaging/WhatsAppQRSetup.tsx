@@ -7,7 +7,8 @@ import {
   AlertCircle, 
   RefreshCw,
   Wifi,
-  WifiOff
+  WifiOff,
+  Clock
 } from "lucide-react";
 import {
   Dialog,
@@ -28,6 +29,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { ErrorBoundary } from "@/components/ui/error-boundary";
 
 interface Integration {
   id: number;
@@ -54,8 +56,10 @@ export default function WhatsAppQRSetup({
   integration,
   onSuccess 
 }: WhatsAppQRSetupProps) {
-  const [currentStep, setCurrentStep] = useState<'setup' | 'qr' | 'connecting' | 'connected'>('setup');
+  const [currentStep, setCurrentStep] = useState<'setup' | 'qr' | 'connecting' | 'connected' | 'error'>('setup');
   const [qrCode, setQrCode] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [qrTimeout, setQrTimeout] = useState<NodeJS.Timeout | null>(null);
   const { toast } = useToast();
 
   // Connect WhatsApp mutation
@@ -97,32 +101,56 @@ export default function WhatsAppQRSetup({
     retry: false,
   });
 
-  // Poll QR code
+  // Poll QR code with timeout handling
   const pollQRCode = async () => {
     if (!integration) return;
     
     try {
       const response = await apiRequest("GET", `/api/messaging/whatsapp-qr/${integration.id}/qr`);
+      if (!response.ok) {
+        throw new Error(`Failed to get QR code: ${response.statusText}`);
+      }
       const data = await response.json();
       if (data.qrCode) {
         setQrCode(data.qrCode);
         setCurrentStep('qr');
+        setError(null);
+        
+        // Set 30-second timeout for QR code
+        if (qrTimeout) clearTimeout(qrTimeout);
+        const timeout = setTimeout(() => {
+          setError("El código QR ha expirado. Genera uno nuevo.");
+          setCurrentStep('error');
+        }, 30000);
+        setQrTimeout(timeout);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error polling QR code:', error);
+      setError(error.message || "Error al obtener el código QR");
+      setCurrentStep('error');
     }
   };
 
-  // Poll status
+  // Poll status with better error handling
   const pollStatus = async () => {
     if (!integration) return;
     
     try {
       const response = await apiRequest("GET", `/api/messaging/whatsapp-qr/${integration.id}/status`);
+      if (!response.ok) {
+        throw new Error(`Failed to get status: ${response.statusText}`);
+      }
       const data = await response.json();
       
       if (data.isConnected) {
+        // Clear timeout if connected
+        if (qrTimeout) {
+          clearTimeout(qrTimeout);
+          setQrTimeout(null);
+        }
+        
         setCurrentStep('connected');
+        setError(null);
         toast({
           title: "¡WhatsApp conectado!",
           description: "Tu cuenta de WhatsApp está lista para usar",
@@ -130,11 +158,16 @@ export default function WhatsAppQRSetup({
         setTimeout(() => {
           onSuccess();
         }, 2000);
-      } else if (response.status === 'connecting') {
+      } else if (data.status === 'connecting') {
         setCurrentStep('connecting');
+      } else if (data.status === 'error') {
+        setError("Error en la conexión de WhatsApp");
+        setCurrentStep('error');
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error polling status:', error);
+      setError(error.message || "Error al verificar el estado de conexión");
+      setCurrentStep('error');
     }
   };
 
@@ -167,9 +200,16 @@ export default function WhatsAppQRSetup({
       } else {
         setCurrentStep('setup');
         setQrCode(null);
+        setError(null);
+      }
+    } else {
+      // Cleanup timeouts when dialog closes
+      if (qrTimeout) {
+        clearTimeout(qrTimeout);
+        setQrTimeout(null);
       }
     }
-  }, [open, integration]);
+  }, [open, integration, qrTimeout]);
 
   const handleDisconnect = async () => {
     if (!integration) return;
@@ -368,13 +408,52 @@ export default function WhatsAppQRSetup({
           </Card>
         );
 
+      case 'error':
+        return (
+          <Card>
+            <CardHeader className="text-center">
+              <div className="mx-auto w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mb-4">
+                <AlertCircle className="h-6 w-6 text-red-600" />
+              </div>
+              <CardTitle>Error de conexión</CardTitle>
+              <CardDescription>
+                Ocurrió un problema al conectar WhatsApp
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  {error || "Error desconocido al conectar WhatsApp"}
+                </AlertDescription>
+              </Alert>
+              
+              <div className="space-y-2">
+                <Button 
+                  onClick={() => {
+                    setError(null);
+                    setCurrentStep('setup');
+                    setQrCode(null);
+                  }}
+                  className="w-full"
+                  data-testid="button-retry-connection"
+                >
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                  Intentar de nuevo
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        );
+
       default:
         return null;
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
+    <ErrorBoundary>
+      <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -391,6 +470,7 @@ export default function WhatsAppQRSetup({
           </Button>
         </div>
       </DialogContent>
-    </Dialog>
+      </Dialog>
+    </ErrorBoundary>
   );
 }
