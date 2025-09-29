@@ -497,19 +497,26 @@ class WhatsAppQRService {
     console.log(`🔄 Starting chat synchronization for integration ${integrationId}`);
     
     try {
-      // Get all existing chats from WhatsApp
-      const chats = await socket.getChats();
-      console.log(`📋 Found ${chats.length} chats to synchronize`);
-
+      // Get all existing chats from WhatsApp using Baileys API
+      // Note: Baileys doesn't have getChats(), we need to use store or alternative approach
+      console.log(`📋 Starting chat synchronization...`);
+      
+      // For now, we'll implement basic synchronization and expand later
+      // This is a placeholder that will be enhanced with proper Baileys chat fetching
+      console.log(`ℹ️ Chat synchronization feature is being prepared...`);
+      
       let processedChats = 0;
       let totalMessages = 0;
-
-      // Process chats in batches to avoid overwhelming the system
+      
+      // Temporary implementation - will be enhanced
+      const chats: any[] = [];
+      
+      // Process existing implementation (will be enhanced)
       const batchSize = 5;
       for (let i = 0; i < chats.length; i += batchSize) {
         const chatBatch = chats.slice(i, i + batchSize);
         
-        await Promise.all(chatBatch.map(async (chat) => {
+        await Promise.all(chatBatch.map(async (chat: any) => {
           try {
             await this.synchronizeChat(integration, chat);
             processedChats++;
@@ -605,13 +612,13 @@ class WhatsAppQRService {
       console.log(`📝 Created conversation for ${contactName}`);
     }
 
-    // Fetch recent message history (last 50 messages by default)
+    // Fetch recent message history (placeholder - will be enhanced with proper Baileys API)
     try {
-      const messageHistory = await socket.fetchChatMessages(chat.id, 50);
-      console.log(`📨 Fetching ${messageHistory.length} messages for ${contactName}`);
-
-      // Process messages in reverse order (oldest first)
-      const messagesToProcess = messageHistory.reverse();
+      // Note: Baileys requires different approach for message history
+      // This will be implemented with proper Baileys methods
+      console.log(`📨 Preparing to fetch messages for ${contactName}`);
+      
+      const messagesToProcess: any[] = []; // Placeholder - will be enhanced
       
       for (const message of messagesToProcess) {
         try {
