@@ -2060,19 +2060,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Initialize WhatsApp QR service
-      await whatsappQRService.createIntegration({
-        integrationId,
-        organizationId,
-        sessionPath: `./uploads/whatsapp/sessions/session_${integrationId}`
-      });
+      try {
+        await whatsappQRService.createIntegration({
+          integrationId,
+          organizationId,
+          sessionPath: `./uploads/whatsapp/sessions/session_${integrationId}`
+        });
 
-      res.json({ 
-        message: "WhatsApp QR connection initiated", 
-        status: whatsappQRService.getStatus(integrationId) 
-      });
+        res.json({ 
+          message: "WhatsApp QR connection initiated", 
+          status: whatsappQRService.getStatus(integrationId) 
+        });
+      } catch (serviceError) {
+        console.error(`❌ WhatsApp service initialization failed for integration ${integrationId}:`, serviceError);
+        
+        // Update integration status to error
+        await storage.updateChatIntegration(integrationId, {
+          status: 'error'
+        }, organizationId);
+        
+        return res.status(502).json({ 
+          message: "Failed to initialize WhatsApp service",
+          error: serviceError instanceof Error ? serviceError.message : 'Unknown error',
+          details: "Check if Chrome/Chromium is properly installed and accessible"
+        });
+      }
     } catch (error) {
       console.error("Error connecting WhatsApp QR:", error);
-      res.status(500).json({ message: "Internal server error" });
+      res.status(500).json({ 
+        message: "Internal server error",
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
     }
   });
 
