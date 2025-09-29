@@ -765,3 +765,253 @@ export type PipelineStage = typeof pipelineStages.$inferSelect;
 export type InsertPipelineStage = z.infer<typeof insertPipelineStageSchema>;
 export type Lead = typeof leads.$inferSelect;
 export type InsertLead = z.infer<typeof insertLeadSchema>;
+
+
+// ================================
+// UNIFIED MESSAGING SYSTEM
+// ================================
+
+// Chat platforms available (WhatsApp, Instagram, Telegram, Facebook)
+export const chatPlatforms = pgTable("chat_platforms", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(), // whatsapp_qr, whatsapp_business, instagram, telegram, facebook
+  displayName: text("display_name").notNull(), // WhatsApp QR, WhatsApp Business, Instagram, Telegram, Facebook
+  icon: text("icon"), // icon class or emoji
+  color: text("color"), // hex color for UI
+  isActive: boolean("is_active").notNull().default(true),
+  requiresSetup: boolean("requires_setup").notNull().default(true),
+  setupInstructions: text("setup_instructions"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Chat integrations per organization/user
+export const chatIntegrations = pgTable("chat_integrations", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").references(() => users.id).notNull(), // admin user
+  platformId: integer("platform_id").references(() => chatPlatforms.id).notNull(),
+  
+  // Connection details
+  isConnected: boolean("is_connected").notNull().default(false),
+  connectionType: text("connection_type"), // qr, api, oauth
+  status: text("status").default("disconnected"), // disconnected, connecting, connected, error
+  lastConnectedAt: timestamp("last_connected_at"),
+  
+  // Platform-specific configuration (stored as JSON)
+  config: jsonb("config"), // API keys, tokens, phone numbers, etc
+  metadata: jsonb("metadata"), // additional platform data
+  
+  // QR Code specific (for WhatsApp QR)
+  qrCode: text("qr_code"), // QR code string
+  qrGeneratedAt: timestamp("qr_generated_at"),
+  sessionPath: text("session_path"), // path to session files
+  
+  // API specific (for WhatsApp Business, Instagram, etc)
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  tokenExpiresAt: timestamp("token_expires_at"),
+  
+  // Bot specific (for Telegram)
+  botToken: text("bot_token"),
+  botUsername: text("bot_username"),
+  webhookUrl: text("webhook_url"),
+  webhookSecret: text("webhook_secret"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Conversations (unified chat threads)
+export const conversations = pgTable("conversations", {
+  id: serial("id").primaryKey(),
+  integrationId: integer("integration_id").references(() => chatIntegrations.id).notNull(),
+  
+  // Contact information
+  contactName: text("contact_name"),
+  contactPhone: text("contact_phone"),
+  contactEmail: text("contact_email"),
+  contactAvatar: text("contact_avatar"),
+  
+  // External platform identifiers
+  externalId: text("external_id").notNull(), // platform-specific contact ID
+  platformContactId: text("platform_contact_id"), // WhatsApp contact ID, Telegram chat ID, etc
+  
+  // CRM relationships
+  clientId: integer("client_id").references(() => clients.id),
+  leadId: integer("lead_id").references(() => leads.id),
+  assignedUserId: integer("assigned_user_id").references(() => users.id),
+  
+  // Conversation metadata
+  status: text("status").default("active"), // active, archived, spam, blocked
+  priority: text("priority").default("normal"), // high, normal, low
+  tags: jsonb("tags"), // conversation tags
+  
+  // Message tracking
+  lastMessageAt: timestamp("last_message_at"),
+  lastMessagePreview: text("last_message_preview"),
+  unreadCount: integer("unread_count").default(0),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Messages within conversations
+export const messages = pgTable("messages", {
+  id: serial("id").primaryKey(),
+  conversationId: integer("conversation_id").references(() => conversations.id, { onDelete: "cascade" }).notNull(),
+  
+  // Message identification
+  externalId: text("external_id"), // platform-specific message ID
+  messageType: text("message_type").notNull(), // text, image, video, audio, document, location, sticker
+  
+  // Message content
+  content: text("content"), // text content or caption
+  mediaUrl: text("media_url"), // URL for media files
+  mediaMimeType: text("media_mime_type"), // MIME type for media
+  mediaSize: integer("media_size"), // file size in bytes
+  
+  // Message metadata
+  direction: text("direction").notNull(), // inbound, outbound
+  status: text("status").default("sent"), // sent, delivered, read, failed
+  
+  // Sender information
+  senderName: text("sender_name"),
+  senderPhone: text("sender_phone"),
+  senderUserId: integer("sender_user_id").references(() => users.id), // if sent by team member
+  
+  // Additional data
+  metadata: jsonb("metadata"), // platform-specific data
+  replyToMessageId: integer("reply_to_message_id"), // for message replies
+  
+  sentAt: timestamp("sent_at").notNull(),
+  deliveredAt: timestamp("delivered_at"),
+  readAt: timestamp("read_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Message templates for quick responses
+export const messageTemplates = pgTable("message_templates", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").references(() => users.id).notNull(),
+  
+  name: text("name").notNull(),
+  content: text("content").notNull(),
+  category: text("category"), // greeting, faq, booking, payment, etc
+  shortcuts: text("shortcuts").array(), // keyboard shortcuts
+  isActive: boolean("is_active").notNull().default(true),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+
+// ================================
+// MESSAGING RELATIONS
+// ================================
+
+export const chatIntegrationsRelations = relations(chatIntegrations, ({ one, many }) => ({
+  organization: one(users, {
+    fields: [chatIntegrations.organizationId],
+    references: [users.id],
+  }),
+  platform: one(chatPlatforms, {
+    fields: [chatIntegrations.platformId],
+    references: [chatPlatforms.id],
+  }),
+  conversations: many(conversations),
+}));
+
+export const conversationsRelations = relations(conversations, ({ one, many }) => ({
+  integration: one(chatIntegrations, {
+    fields: [conversations.integrationId],
+    references: [chatIntegrations.id],
+  }),
+  client: one(clients, {
+    fields: [conversations.clientId],
+    references: [clients.id],
+  }),
+  lead: one(leads, {
+    fields: [conversations.leadId],
+    references: [leads.id],
+  }),
+  assignedUser: one(users, {
+    fields: [conversations.assignedUserId],
+    references: [users.id],
+  }),
+  messages: many(messages),
+}));
+
+export const messagesRelations = relations(messages, ({ one }) => ({
+  conversation: one(conversations, {
+    fields: [messages.conversationId],
+    references: [conversations.id],
+  }),
+  senderUser: one(users, {
+    fields: [messages.senderUserId],
+    references: [users.id],
+  }),
+  replyToMessage: one(messages, {
+    fields: [messages.replyToMessageId],
+    references: [messages.id],
+    relationName: "messageReplies",
+  }),
+}));
+
+export const messageTemplatesRelations = relations(messageTemplates, ({ one }) => ({
+  organization: one(users, {
+    fields: [messageTemplates.organizationId],
+    references: [users.id],
+  }),
+}));
+
+
+// ================================
+// MESSAGING SCHEMA VALIDATIONS
+// ================================
+
+export const insertChatPlatformSchema = createInsertSchema(chatPlatforms).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertChatIntegrationSchema = createInsertSchema(chatIntegrations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertConversationSchema = createInsertSchema(conversations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertMessageSchema = createInsertSchema(messages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertMessageTemplateSchema = createInsertSchema(messageTemplates).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+
+// ================================
+// MESSAGING TYPES
+// ================================
+
+export type ChatPlatform = typeof chatPlatforms.$inferSelect;
+export type InsertChatPlatform = z.infer<typeof insertChatPlatformSchema>;
+
+export type ChatIntegration = typeof chatIntegrations.$inferSelect;
+export type InsertChatIntegration = z.infer<typeof insertChatIntegrationSchema>;
+
+export type Conversation = typeof conversations.$inferSelect;
+export type InsertConversation = z.infer<typeof insertConversationSchema>;
+
+export type Message = typeof messages.$inferSelect;
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+
+export type MessageTemplate = typeof messageTemplates.$inferSelect;
+export type InsertMessageTemplate = z.infer<typeof insertMessageTemplateSchema>;
