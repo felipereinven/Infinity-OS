@@ -9,13 +9,11 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import ConversationsList from "@/components/Messaging/ConversationsList";
 import ChatWindow from "@/components/Messaging/ChatWindow";
 import IntegrationsPanel from "@/components/Messaging/IntegrationsPanel";
-import WhatsAppQRSetup from "@/components/Messaging/WhatsAppQRSetup";
 import type { ChatIntegration, ChatPlatform, Conversation, Client, Lead } from "@shared/schema";
 
 export default function Messages() {
   const [selectedConversationId, setSelectedConversationId] = useState<number | null>(null);
   const [showIntegrations, setShowIntegrations] = useState(false);
-  const [showWhatsAppSetup, setShowWhatsAppSetup] = useState(false);
   const [platformFilter, setPlatformFilter] = useState<string>("all");
 
   // Fetch integrations to check if any are connected
@@ -35,9 +33,6 @@ export default function Messages() {
     : allConversations.filter((conv: Conversation & { integration: ChatIntegration & { platform: ChatPlatform }; client?: Client; lead?: Lead }) => conv.integration?.platform?.name === platformFilter);
 
   const hasConnectedIntegrations = integrations.some((integration: ChatIntegration & { platform: ChatPlatform }) => integration.isConnected);
-  const whatsappIntegration = integrations.find((integration: ChatIntegration & { platform: ChatPlatform }) => 
-    integration.platform?.name === 'whatsapp_qr'
-  );
 
   if (integrationsLoading) {
     return (
@@ -98,7 +93,7 @@ export default function Messages() {
               <CardContent className="space-y-3">
                 <Button 
                   className="w-full" 
-                  onClick={() => setShowWhatsAppSetup(true)}
+                  onClick={() => setShowIntegrations(true)}
                   data-testid="button-setup-whatsapp"
                 >
                   <Smartphone className="h-4 w-4 mr-2" />
@@ -223,19 +218,6 @@ export default function Messages() {
           integrations={integrations}
           onRefresh={() => {
             // Refresh integrations query
-            window.location.reload();
-          }}
-        />
-      )}
-
-      {showWhatsAppSetup && (
-        <WhatsAppQRSetup
-          open={showWhatsAppSetup}
-          onClose={() => setShowWhatsAppSetup(false)}
-          integration={whatsappIntegration}
-          onSuccess={() => {
-            setShowWhatsAppSetup(false);
-            // Refresh the page to reload integrations
             window.location.reload();
           }}
         />

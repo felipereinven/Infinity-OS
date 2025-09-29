@@ -29,6 +29,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import WhatsAppQRSetup from "./WhatsAppQRSetup";
+import TelegramBotSetup from "./TelegramBotSetup";
+import InstagramSetup from "./InstagramSetup";
+import WhatsAppBusinessSetup from "./WhatsAppBusinessSetup";
+import FacebookSetup from "./FacebookSetup";
 
 interface Platform {
   id: number;
@@ -56,13 +61,23 @@ interface IntegrationsPanelProps {
   onRefresh: () => void;
 }
 
+interface PlatformSetupState {
+  show: boolean;
+  platform: Platform | null;
+  integration: Integration | null;
+}
+
 export default function IntegrationsPanel({ 
   open, 
   onClose, 
   integrations,
   onRefresh 
 }: IntegrationsPanelProps) {
-  const [selectedPlatform, setSelectedPlatform] = useState<Platform | null>(null);
+  const [setupState, setSetupState] = useState<PlatformSetupState>({
+    show: false,
+    platform: null,
+    integration: null
+  });
   const { toast } = useToast();
 
   // Available platforms
@@ -255,7 +270,11 @@ export default function IntegrationsPanel({
                         <Button
                           onClick={() => {
                             // Handle configuration for each platform
-                            setSelectedPlatform(platform);
+                            setSetupState({
+                              show: true,
+                              platform,
+                              integration
+                            });
                           }}
                           className="flex-1"
                           variant={integration.isConnected ? "outline" : "default"}
@@ -282,7 +301,18 @@ export default function IntegrationsPanel({
                       </p>
                       
                       <Button
-                        onClick={() => createIntegrationMutation.mutate(platform.id)}
+                        onClick={() => {
+                          // Create integration first, then show setup
+                          createIntegrationMutation.mutate(platform.id, {
+                            onSuccess: (newIntegration) => {
+                              setSetupState({
+                                show: true,
+                                platform,
+                                integration: newIntegration
+                              });
+                            }
+                          });
+                        }}
                         disabled={createIntegrationMutation.isPending}
                         className="w-full"
                         data-testid={`button-add-${platform.name}`}
@@ -304,6 +334,71 @@ export default function IntegrationsPanel({
           </Button>
         </div>
       </DialogContent>
+
+      {/* Platform-specific setup components */}
+      {setupState.show && setupState.platform && (
+        <>
+          {setupState.platform.name === 'whatsapp_qr' && (
+            <WhatsAppQRSetup
+              open={setupState.show}
+              onClose={() => setSetupState({ show: false, platform: null, integration: null })}
+              integration={setupState.integration || undefined}
+              onSuccess={() => {
+                onRefresh();
+                setSetupState({ show: false, platform: null, integration: null });
+              }}
+            />
+          )}
+
+          {setupState.platform.name === 'telegram' && (
+            <TelegramBotSetup
+              open={setupState.show}
+              onClose={() => setSetupState({ show: false, platform: null, integration: null })}
+              integration={setupState.integration || undefined}
+              onSuccess={() => {
+                onRefresh();
+                setSetupState({ show: false, platform: null, integration: null });
+              }}
+            />
+          )}
+
+          {setupState.platform.name === 'instagram' && (
+            <InstagramSetup
+              open={setupState.show}
+              onClose={() => setSetupState({ show: false, platform: null, integration: null })}
+              integration={setupState.integration || undefined}
+              onSuccess={() => {
+                onRefresh();
+                setSetupState({ show: false, platform: null, integration: null });
+              }}
+            />
+          )}
+
+          {setupState.platform.name === 'whatsapp_business' && (
+            <WhatsAppBusinessSetup
+              open={setupState.show}
+              onClose={() => setSetupState({ show: false, platform: null, integration: null })}
+              integration={setupState.integration || undefined}
+              onSuccess={() => {
+                onRefresh();
+                setSetupState({ show: false, platform: null, integration: null });
+              }}
+            />
+          )}
+
+          {setupState.platform.name === 'facebook' && (
+            <FacebookSetup
+              open={setupState.show}
+              onClose={() => setSetupState({ show: false, platform: null, integration: null })}
+              integration={setupState.integration || undefined}
+              onSuccess={() => {
+                onRefresh();
+                setSetupState({ show: false, platform: null, integration: null });
+              }}
+            />
+          )}
+        </>
+      )}
     </Dialog>
   );
 }
