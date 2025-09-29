@@ -117,13 +117,9 @@ export default function IntegrationsPanel({
   // Create integration mutation
   const createIntegrationMutation = useMutation({
     mutationFn: async (platformId: number) => {
-      return apiRequest("/api/messaging/integrations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          platformId,
-          connectionType: "qr"
-        }),
+      return apiRequest("POST", "/api/messaging/integrations", {
+        platformId,
+        connectionType: "qr"
       });
     },
     onSuccess: () => {
@@ -145,9 +141,7 @@ export default function IntegrationsPanel({
   // Delete integration mutation
   const deleteIntegrationMutation = useMutation({
     mutationFn: async (integrationId: number) => {
-      return apiRequest(`/api/messaging/integrations/${integrationId}`, {
-        method: "DELETE",
-      });
+      return apiRequest("DELETE", `/api/messaging/integrations/${integrationId}`);
     },
     onSuccess: () => {
       onRefresh();

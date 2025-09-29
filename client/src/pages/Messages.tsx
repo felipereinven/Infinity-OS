@@ -10,6 +10,7 @@ import ConversationsList from "@/components/Messaging/ConversationsList";
 import ChatWindow from "@/components/Messaging/ChatWindow";
 import IntegrationsPanel from "@/components/Messaging/IntegrationsPanel";
 import WhatsAppQRSetup from "@/components/Messaging/WhatsAppQRSetup";
+import type { ChatIntegration, ChatPlatform, Conversation, Client, Lead } from "@shared/schema";
 
 export default function Messages() {
   const [selectedConversationId, setSelectedConversationId] = useState<number | null>(null);
@@ -18,23 +19,23 @@ export default function Messages() {
   const [platformFilter, setPlatformFilter] = useState<string>("all");
 
   // Fetch integrations to check if any are connected
-  const { data: integrations = [], isLoading: integrationsLoading } = useQuery({
+  const { data: integrations = [], isLoading: integrationsLoading } = useQuery<(ChatIntegration & { platform: ChatPlatform })[]>({
     queryKey: ["/api/messaging/integrations"],
   });
 
   // Fetch conversations
-  const { data: allConversations = [], isLoading: conversationsLoading } = useQuery({
+  const { data: allConversations = [], isLoading: conversationsLoading } = useQuery<(Conversation & { integration: ChatIntegration & { platform: ChatPlatform }; client?: Client; lead?: Lead })[]>({
     queryKey: ["/api/messaging/conversations"],
-    enabled: integrations.some(integration => integration.isConnected),
+    enabled: integrations.some((integration: ChatIntegration & { platform: ChatPlatform }) => integration.isConnected),
   });
 
   // Filter conversations by platform
   const conversations = platformFilter === "all" 
     ? allConversations 
-    : allConversations.filter(conv => conv.integration?.platform?.name === platformFilter);
+    : allConversations.filter((conv: Conversation & { integration: ChatIntegration & { platform: ChatPlatform }; client?: Client; lead?: Lead }) => conv.integration?.platform?.name === platformFilter);
 
-  const hasConnectedIntegrations = integrations.some(integration => integration.isConnected);
-  const whatsappIntegration = integrations.find(integration => 
+  const hasConnectedIntegrations = integrations.some((integration: ChatIntegration & { platform: ChatPlatform }) => integration.isConnected);
+  const whatsappIntegration = integrations.find((integration: ChatIntegration & { platform: ChatPlatform }) => 
     integration.platform?.name === 'whatsapp_qr'
   );
 
@@ -73,7 +74,7 @@ export default function Messages() {
           </Button>
           {hasConnectedIntegrations && (
             <Badge variant="secondary" className="bg-green-100 text-green-800">
-              {integrations.filter(i => i.isConnected).length} conectado(s)
+              {integrations.filter((i: ChatIntegration & { platform: ChatPlatform }) => i.isConnected).length} conectado(s)
             </Badge>
           )}
         </div>
