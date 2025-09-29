@@ -1767,7 +1767,10 @@ export class DatabaseStorage implements IStorage {
     })
     .from(chatIntegrations)
     .leftJoin(chatPlatforms, eq(chatIntegrations.platformId, chatPlatforms.id))
-    .where(eq(chatPlatforms.name, 'whatsapp_business'));
+    .where(or(
+      eq(chatPlatforms.name, 'whatsapp_business'),
+      eq(chatPlatforms.name, 'telegram')
+    ));
   }
 
   async getChatIntegrations(organizationId: number): Promise<(ChatIntegration & { platform: ChatPlatform })[]> {

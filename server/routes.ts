@@ -14,6 +14,7 @@ import { validateDataIntegrity, cleanupOldData } from "./utils/dbOptimization";
 import { TFAService } from "./services/tfaService";
 import { whatsappQRService } from "./services/whatsappQRService";
 import { whatsappBusinessService } from "./services/whatsappBusinessService";
+import { telegramService } from "./services/telegramService";
 import path from "path";
 import fs from "fs";
 import multer from "multer";
@@ -2194,6 +2195,115 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error disconnecting WhatsApp:", error);
       res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Telegram Bot API routes
+  app.post("/api/messaging/telegram/:integrationId/connect", requireAuth, async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      const organizationId = req.user!.organizationId;
+      const { botToken, botUsername } = req.body;
+
+      // Verify integration belongs to organization
+      const integration = await storage.getChatIntegrations(organizationId);
+      const userOwnsIntegration = integration.some((int: any) => int.id === integrationId);
+      
+      if (!userOwnsIntegration) {
+        return res.status(403).json({ message: "Integration not found or access denied" });
+      }
+
+      await telegramService.createIntegration({
+        integrationId,
+        organizationId,
+        botToken,
+        botUsername
+      });
+
+      res.json({ success: true, message: "Telegram bot connected successfully" });
+    } catch (error) {
+      console.error("Error connecting Telegram bot:", error);
+      res.status(500).json({ message: error instanceof Error ? error.message : "Failed to connect Telegram bot" });
+    }
+  });
+
+  // Get Telegram connection status
+  app.get("/api/messaging/telegram/:integrationId/status", requireAuth, async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      const organizationId = req.user!.organizationId;
+
+      // Verify integration belongs to organization
+      const integration = await storage.getChatIntegrations(organizationId);
+      const userOwnsIntegration = integration.some((int: any) => int.id === integrationId);
+      
+      if (!userOwnsIntegration) {
+        return res.status(403).json({ message: "Integration not found or access denied" });
+      }
+
+      const status = await telegramService.getIntegrationStatus(integrationId);
+      res.json({ status });
+    } catch (error) {
+      console.error("Error getting Telegram status:", error);
+      res.status(500).json({ message: "Failed to get Telegram status" });
+    }
+  });
+
+  // Send Telegram message
+  app.post("/api/messaging/telegram/:integrationId/send", requireAuth, async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      const organizationId = req.user!.organizationId;
+      const { chatId, content } = req.body;
+
+      // Verify integration belongs to organization
+      const integration = await storage.getChatIntegrations(organizationId);
+      const userOwnsIntegration = integration.some((int: any) => int.id === integrationId);
+      
+      if (!userOwnsIntegration) {
+        return res.status(403).json({ message: "Integration not found or access denied" });
+      }
+
+      const messageId = await telegramService.sendMessage(integrationId, chatId, content);
+      res.json({ success: true, messageId });
+    } catch (error) {
+      console.error("Error sending Telegram message:", error);
+      res.status(500).json({ message: error instanceof Error ? error.message : "Failed to send message" });
+    }
+  });
+
+  // Disconnect Telegram
+  app.post("/api/messaging/telegram/:integrationId/disconnect", requireAuth, async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      const organizationId = req.user!.organizationId;
+
+      // Verify integration belongs to organization
+      const integration = await storage.getChatIntegrations(organizationId);
+      const userOwnsIntegration = integration.some((int: any) => int.id === integrationId);
+      
+      if (!userOwnsIntegration) {
+        return res.status(403).json({ message: "Integration not found or access denied" });
+      }
+
+      await telegramService.disconnectIntegration(integrationId);
+      res.json({ success: true, message: "Telegram bot disconnected successfully" });
+    } catch (error) {
+      console.error("Error disconnecting Telegram bot:", error);
+      res.status(500).json({ message: "Failed to disconnect Telegram bot" });
+    }
+  });
+
+  // Telegram webhook endpoint
+  app.post("/api/messaging/telegram/:integrationId/webhook", async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      
+      await telegramService.handleWebhook(req.body, integrationId);
+      res.status(200).send("OK");
+    } catch (error) {
+      console.error("Error processing Telegram webhook:", error);
+      res.status(500).send("Error");
     }
   });
 
