@@ -29,6 +29,78 @@ interface WhatsAppQRIntegration {
 
 class WhatsAppQRService {
   private integrations = new Map<number, WhatsAppQRIntegration>();
+  private initialized = false;
+  
+  async initializeService(): Promise<void> {
+    if (this.initialized) return;
+    
+    try {
+      console.log('📱 Initializing WhatsApp QR Service - loading integrations from database');
+      
+      // Load all WhatsApp QR integrations from database
+      const connectedIntegrations = await storage.getAllChatIntegrationsForInit();
+      const whatsappQRIntegrations = connectedIntegrations.filter(integration => 
+        integration.platform?.name === 'whatsapp_qr' && integration.isConnected
+      );
+      
+      for (const dbIntegration of whatsappQRIntegrations) {
+        if (dbIntegration.isConnected) {
+          try {
+            console.log(`🔄 Restoring WhatsApp QR integration ${dbIntegration.id} for org ${dbIntegration.organizationId}`);
+            
+            // Create integration object
+            const sessionDir = `./uploads/whatsapp/sessions/session_${dbIntegration.id}`;
+            const integration: WhatsAppQRIntegration = {
+              integrationId: dbIntegration.id,
+              socket: null,
+              status: 'disconnected',
+              organizationId: dbIntegration.organizationId,
+              sessionPath: sessionDir
+            };
+
+            // Store integration
+            this.integrations.set(dbIntegration.id, integration);
+            
+            // Check if session files exist, if not mark as needing QR
+            if (!fs.existsSync(path.join(sessionDir, 'creds.json'))) {
+              console.log(`⚠️ Session files missing for integration ${dbIntegration.id}, will need QR reconnection`);
+              integration.status = 'qr_required';
+              
+              // Update database status  
+              await storage.updateChatIntegration(dbIntegration.id, {
+                status: 'disconnected',
+                isConnected: false
+              }, dbIntegration.organizationId);
+            } else {
+              // Try to restore Baileys connection
+              try {
+                await this.initializeBaileys(integration);
+                console.log(`✅ Restored WhatsApp QR integration ${dbIntegration.id} for org ${dbIntegration.organizationId}`);
+              } catch (error) {
+                console.error(`❌ Failed to restore Baileys connection for integration ${dbIntegration.id}:`, error);
+                integration.status = 'error';
+                
+                // Update database with error status
+                await storage.updateChatIntegration(dbIntegration.id, {
+                  status: 'error',
+                  isConnected: false
+                }, dbIntegration.organizationId);
+              }
+            }
+            
+          } catch (error) {
+            console.error(`❌ Error restoring integration ${dbIntegration.id}:`, error);
+          }
+        }
+      }
+      
+      this.initialized = true;
+      console.log(`🎯 WhatsApp QR Service initialized with ${this.integrations.size} integrations`);
+    } catch (error) {
+      console.error('❌ Error initializing WhatsApp QR Service:', error);
+      this.initialized = true; // Set to true anyway to prevent infinite retry
+    }
+  }
   
   async createIntegration(params: {
     integrationId: number;

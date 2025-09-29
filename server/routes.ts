@@ -2684,6 +2684,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Initialize messaging services on startup
+  console.log('🚀 Initializing messaging services...');
+  try {
+    await whatsappQRService.initializeService();
+    await whatsappBusinessService.initializeService();
+    await telegramService.initializeService();
+    await instagramService.initializeService();
+    console.log('✅ All messaging services initialized successfully');
+  } catch (error) {
+    console.error('❌ Error initializing messaging services:', error);
+  }
+
   const httpServer = createServer(app);
   return httpServer;
 }

@@ -1738,41 +1738,22 @@ export class DatabaseStorage implements IStorage {
   // Chat integrations
   async getAllChatIntegrationsForInit(): Promise<(ChatIntegration & { platform: ChatPlatform })[]> {
     // Load all integrations for service initialization (across all organizations)
-    return db.select({
-      id: chatIntegrations.id,
-      organizationId: chatIntegrations.organizationId,
-      platformId: chatIntegrations.platformId,
-      accessToken: chatIntegrations.accessToken,
-      isConnected: chatIntegrations.isConnected,
-      connectionType: chatIntegrations.connectionType,
-      status: chatIntegrations.status,
-      qrCode: chatIntegrations.qrCode,
-      qrGeneratedAt: chatIntegrations.qrGeneratedAt,
-      webhookUrl: chatIntegrations.webhookUrl,
-      webhookSecret: chatIntegrations.webhookSecret,
-      metadata: chatIntegrations.metadata,
-      lastSyncAt: chatIntegrations.lastSyncAt,
-      createdAt: chatIntegrations.createdAt,
-      updatedAt: chatIntegrations.updatedAt,
-      platform: {
-        id: chatPlatforms.id,
-        name: chatPlatforms.name,
-        displayName: chatPlatforms.displayName,
-        icon: chatPlatforms.icon,
-        color: chatPlatforms.color,
-        isActive: chatPlatforms.isActive,
-        requiresSetup: chatPlatforms.requiresSetup,
-        setupInstructions: chatPlatforms.setupInstructions,
-        createdAt: chatPlatforms.createdAt
-      }
-    })
-    .from(chatIntegrations)
-    .leftJoin(chatPlatforms, eq(chatIntegrations.platformId, chatPlatforms.id))
-    .where(or(
-      eq(chatPlatforms.name, 'whatsapp_business'),
-      eq(chatPlatforms.name, 'telegram'),
-      eq(chatPlatforms.name, 'instagram')
-    ));
+    const results = await db
+      .select()
+      .from(chatIntegrations)
+      .innerJoin(chatPlatforms, eq(chatIntegrations.platformId, chatPlatforms.id))
+      .where(or(
+        eq(chatPlatforms.name, 'whatsapp_business'),
+        eq(chatPlatforms.name, 'telegram'),
+        eq(chatPlatforms.name, 'instagram'),
+        eq(chatPlatforms.name, 'whatsapp_qr')
+      ));
+
+    // Map the results to the expected format
+    return results.map(result => ({
+      ...result.chat_integrations,
+      platform: result.chat_platforms
+    }));
   }
 
   async getChatIntegrations(organizationId: number): Promise<(ChatIntegration & { platform: ChatPlatform })[]> {
