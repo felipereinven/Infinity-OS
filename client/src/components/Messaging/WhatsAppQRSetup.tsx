@@ -63,9 +63,7 @@ export default function WhatsAppQRSetup({
     mutationFn: async () => {
       if (!integration) throw new Error("No integration provided");
       
-      return apiRequest(`/api/messaging/whatsapp-qr/${integration.id}/connect`, {
-        method: "POST",
-      });
+      return apiRequest("POST", `/api/messaging/whatsapp-qr/${integration.id}/connect`);
     },
     onSuccess: () => {
       setCurrentStep('qr');
@@ -104,7 +102,7 @@ export default function WhatsAppQRSetup({
     if (!integration) return;
     
     try {
-      const response = await apiRequest(`/api/messaging/whatsapp-qr/${integration.id}/qr`);
+      const response = await apiRequest("GET", `/api/messaging/whatsapp-qr/${integration.id}/qr`);
       if (response.qrCode) {
         setQrCode(response.qrCode);
         setCurrentStep('qr');
@@ -119,7 +117,7 @@ export default function WhatsAppQRSetup({
     if (!integration) return;
     
     try {
-      const response = await apiRequest(`/api/messaging/whatsapp-qr/${integration.id}/status`);
+      const response = await apiRequest("GET", `/api/messaging/whatsapp-qr/${integration.id}/status`);
       
       if (response.isConnected) {
         setCurrentStep('connected');
@@ -175,9 +173,7 @@ export default function WhatsAppQRSetup({
     if (!integration) return;
     
     try {
-      await apiRequest(`/api/messaging/whatsapp-qr/${integration.id}/disconnect`, {
-        method: "POST",
-      });
+      await apiRequest("POST", `/api/messaging/whatsapp-qr/${integration.id}/disconnect`);
       
       toast({
         title: "WhatsApp desconectado",

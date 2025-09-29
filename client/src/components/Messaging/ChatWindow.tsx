@@ -65,7 +65,7 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
   const { data: conversation, isLoading } = useQuery<Conversation>({
     queryKey: ["/api/messaging/conversations", conversationId],
     queryFn: async () => {
-      return apiRequest(`/api/messaging/conversations/${conversationId}`);
+      return apiRequest("GET", `/api/messaging/conversations/${conversationId}`);
     },
     enabled: !!conversationId,
   });
@@ -75,7 +75,7 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
     queryKey: ["/api/clients/search", clientSearchQuery],
     queryFn: async () => {
       if (!clientSearchQuery.trim()) return [];
-      return apiRequest(`/api/clients/search?q=${encodeURIComponent(clientSearchQuery.trim())}`);
+      return apiRequest("GET", `/api/clients/search?q=${encodeURIComponent(clientSearchQuery.trim())}`);
     },
     enabled: !!clientSearchQuery.trim(),
   });
@@ -83,11 +83,7 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
   // Link conversation to client mutation
   const linkClientMutation = useMutation({
     mutationFn: async (clientId: number) => {
-      return apiRequest(`/api/messaging/conversations/${conversationId}/link-client`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clientId }),
-      });
+      return apiRequest("PATCH", `/api/messaging/conversations/${conversationId}/link-client`, { clientId });
     },
     onSuccess: () => {
       queryClient.invalidateQueries(["/api/messaging/conversations", conversationId]);
@@ -111,9 +107,7 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
   // Unlink conversation from client mutation
   const unlinkClientMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest(`/api/messaging/conversations/${conversationId}/unlink-client`, {
-        method: "PATCH",
-      });
+      return apiRequest("PATCH", `/api/messaging/conversations/${conversationId}/unlink-client`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries(["/api/messaging/conversations", conversationId]);
@@ -189,11 +183,7 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
           throw new Error(`Envío no soportado para la plataforma: ${platformName}`);
       }
       
-      return apiRequest(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      return apiRequest("POST", endpoint, body);
     },
     onSuccess: () => {
       setNewMessage("");
