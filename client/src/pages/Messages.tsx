@@ -15,6 +15,7 @@ export default function Messages() {
   const [selectedConversationId, setSelectedConversationId] = useState<number | null>(null);
   const [showIntegrations, setShowIntegrations] = useState(false);
   const [showWhatsAppSetup, setShowWhatsAppSetup] = useState(false);
+  const [platformFilter, setPlatformFilter] = useState<string>("all");
 
   // Fetch integrations to check if any are connected
   const { data: integrations = [], isLoading: integrationsLoading } = useQuery({
@@ -22,10 +23,15 @@ export default function Messages() {
   });
 
   // Fetch conversations
-  const { data: conversations = [], isLoading: conversationsLoading } = useQuery({
+  const { data: allConversations = [], isLoading: conversationsLoading } = useQuery({
     queryKey: ["/api/messaging/conversations"],
     enabled: integrations.some(integration => integration.isConnected),
   });
+
+  // Filter conversations by platform
+  const conversations = platformFilter === "all" 
+    ? allConversations 
+    : allConversations.filter(conv => conv.integration?.platform?.name === platformFilter);
 
   const hasConnectedIntegrations = integrations.some(integration => integration.isConnected);
   const whatsappIntegration = integrations.find(integration => 
@@ -127,11 +133,20 @@ export default function Messages() {
                 </div>
                 
                 {/* Platform filter tabs */}
-                <Tabs defaultValue="all" className="w-full">
-                  <TabsList className="grid w-full grid-cols-2">
+                <Tabs value={platformFilter} onValueChange={setPlatformFilter} className="w-full">
+                  <TabsList className="grid w-full grid-cols-3">
                     <TabsTrigger value="all" className="text-xs">Todas</TabsTrigger>
-                    <TabsTrigger value="whatsapp" className="text-xs">WhatsApp</TabsTrigger>
+                    <TabsTrigger value="whatsapp_qr" className="text-xs">WhatsApp</TabsTrigger>
+                    <TabsTrigger value="telegram" className="text-xs">Telegram</TabsTrigger>
                   </TabsList>
+                  {/* Second row for more platforms */}
+                  <div className="mt-2">
+                    <TabsList className="grid w-full grid-cols-3">
+                      <TabsTrigger value="instagram" className="text-xs">Instagram</TabsTrigger>
+                      <TabsTrigger value="whatsapp_business" className="text-xs">WhatsApp Biz</TabsTrigger>
+                      <TabsTrigger value="facebook" className="text-xs">Facebook</TabsTrigger>
+                    </TabsList>
+                  </div>
                 </Tabs>
               </div>
               
@@ -147,10 +162,21 @@ export default function Messages() {
                   <div className="flex items-center justify-center h-full">
                     <div className="text-center p-4">
                       <MessageSquare className="h-8 w-8 mx-auto mb-3 text-gray-400" />
-                      <p className="text-sm text-muted-foreground mb-2">No hay conversaciones</p>
-                      <p className="text-xs text-muted-foreground">
-                        Las conversaciones aparecerán aquí cuando recibas mensajes
-                      </p>
+                      {platformFilter === "all" ? (
+                        <>
+                          <p className="text-sm text-muted-foreground mb-2">No hay conversaciones</p>
+                          <p className="text-xs text-muted-foreground">
+                            Las conversaciones aparecerán aquí cuando recibas mensajes
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-sm text-muted-foreground mb-2">Sin conversaciones de esta plataforma</p>
+                          <p className="text-xs text-muted-foreground">
+                            Cambia a "Todas" para ver conversaciones de otras plataformas
+                          </p>
+                        </>
+                      )}
                     </div>
                   </div>
                 ) : (

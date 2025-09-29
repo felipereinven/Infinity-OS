@@ -2519,6 +2519,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Link conversation to CRM client
+  app.patch("/api/messaging/conversations/:id/link-client", requireAuth, async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      const organizationId = req.user!.organizationId;
+      const { clientId } = req.body;
+
+      if (!clientId || typeof clientId !== 'number') {
+        return res.status(400).json({ message: "Valid clientId is required" });
+      }
+
+      // Verify client exists and belongs to user/organization
+      const client = await storage.getClient(clientId, req.user!.id);
+      if (!client) {
+        return res.status(404).json({ message: "Client not found" });
+      }
+
+      // Update conversation with clientId
+      await storage.linkConversationToClient(conversationId, clientId, organizationId);
+
+      res.json({ 
+        success: true, 
+        message: "Conversation linked to client successfully" 
+      });
+    } catch (error) {
+      console.error("Error linking conversation to client:", error);
+      res.status(500).json({ message: "Failed to link conversation to client" });
+    }
+  });
+
+  // Unlink conversation from CRM client
+  app.patch("/api/messaging/conversations/:id/unlink-client", requireAuth, async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      const organizationId = req.user!.organizationId;
+
+      await storage.linkConversationToClient(conversationId, null, organizationId);
+
+      res.json({ 
+        success: true, 
+        message: "Conversation unlinked from client successfully" 
+      });
+    } catch (error) {
+      console.error("Error unlinking conversation from client:", error);
+      res.status(500).json({ message: "Failed to unlink conversation from client" });
+    }
+  });
+
+  // Search clients for linking
+  app.get("/api/clients/search", requireAuth, async (req, res) => {
+    try {
+      const organizationId = req.user!.organizationId;
+      const { q } = req.query;
+      
+      if (!q || typeof q !== 'string') {
+        return res.status(400).json({ message: "Search query 'q' is required" });
+      }
+
+      const clients = await storage.searchClients(q.trim(), req.user!.id);
+      res.json(clients);
+    } catch (error) {
+      console.error("Error searching clients:", error);
+      res.status(500).json({ message: "Failed to search clients" });
+    }
+  });
+
   // Get specific conversation with messages
   app.get("/api/messaging/conversations/:id", requireAuth, async (req, res) => {
     try {

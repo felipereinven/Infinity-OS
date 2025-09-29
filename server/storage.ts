@@ -224,6 +224,7 @@ export interface IStorage {
   getConversation(id: number, organizationId: number): Promise<(Conversation & { integration: ChatIntegration & { platform: ChatPlatform }; client?: Client; lead?: Lead; messages: Message[] }) | undefined>;
   createConversation(conversation: InsertConversation): Promise<Conversation>;
   updateConversation(id: number, conversation: Partial<InsertConversation>, organizationId: number): Promise<Conversation>;
+  linkConversationToClient(conversationId: number, clientId: number | null, organizationId: number): Promise<void>;
   
   // Messages
   getMessages(conversationId: number, organizationId: number, limit?: number): Promise<Message[]>;
@@ -2258,6 +2259,26 @@ export class DatabaseStorage implements IStorage {
       .where(eq(conversations.id, id))
       .returning();
     return result[0];
+  }
+
+  async linkConversationToClient(conversationId: number, clientId: number | null, organizationId: number): Promise<void> {
+    // First verify the conversation belongs to this organization
+    const existing = await db.select({ integrationId: conversations.integrationId })
+      .from(conversations)
+      .leftJoin(chatIntegrations, eq(conversations.integrationId, chatIntegrations.id))
+      .where(and(
+        eq(conversations.id, conversationId),
+        eq(chatIntegrations.organizationId, organizationId)
+      ));
+
+    if (!existing[0]) {
+      throw new Error("Conversation not found");
+    }
+
+    // Update conversation with clientId (can be null to unlink)
+    await db.update(conversations)
+      .set({ clientId, updatedAt: new Date() })
+      .where(eq(conversations.id, conversationId));
   }
 
   async getConversationByExternalId(externalId: string, integrationId: number, organizationId: number): Promise<Conversation | undefined> {

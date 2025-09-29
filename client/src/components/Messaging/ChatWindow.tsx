@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Send, X, Phone, User, MoreVertical, Paperclip } from "lucide-react";
+import { Send, X, Phone, User, MoreVertical, Paperclip, UserPlus, Building2, Search } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -34,6 +35,14 @@ interface Conversation {
   contactName: string;
   contactPhone: string;
   contactAvatar?: string;
+  clientId?: number;
+  client?: {
+    id: number;
+    firstName: string;
+    lastName: string;
+    email?: string;
+    phone?: string;
+  };
   integration?: {
     id: number;
     platform: {
@@ -47,6 +56,8 @@ interface Conversation {
 
 export default function ChatWindow({ conversationId, onClose }: ChatWindowProps) {
   const [newMessage, setNewMessage] = useState("");
+  const [showClientSearch, setShowClientSearch] = useState(false);
+  const [clientSearchQuery, setClientSearchQuery] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
@@ -59,21 +70,129 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
     enabled: !!conversationId,
   });
 
+  // Search clients query
+  const { data: searchResults = [], isLoading: isSearching } = useQuery({
+    queryKey: ["/api/clients/search", clientSearchQuery],
+    queryFn: async () => {
+      if (!clientSearchQuery.trim()) return [];
+      return apiRequest(`/api/clients/search?q=${encodeURIComponent(clientSearchQuery.trim())}`);
+    },
+    enabled: !!clientSearchQuery.trim(),
+  });
+
+  // Link conversation to client mutation
+  const linkClientMutation = useMutation({
+    mutationFn: async (clientId: number) => {
+      return apiRequest(`/api/messaging/conversations/${conversationId}/link-client`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientId }),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(["/api/messaging/conversations", conversationId]);
+      queryClient.invalidateQueries(["/api/messaging/conversations"]);
+      setShowClientSearch(false);
+      setClientSearchQuery("");
+      toast({
+        title: "Cliente vinculado",
+        description: "La conversación se ha vinculado al cliente correctamente",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error al vincular cliente",
+        description: error.message || "No se pudo vincular la conversación al cliente",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Unlink conversation from client mutation
+  const unlinkClientMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest(`/api/messaging/conversations/${conversationId}/unlink-client`, {
+        method: "PATCH",
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(["/api/messaging/conversations", conversationId]);
+      queryClient.invalidateQueries(["/api/messaging/conversations"]);
+      toast({
+        title: "Cliente desvinculado",
+        description: "La conversación se ha desvinculado del cliente",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error al desvincular cliente",
+        description: error.message || "No se pudo desvincular la conversación del cliente",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Send message mutation
   const sendMessageMutation = useMutation({
     mutationFn: async (content: string) => {
       if (!conversation) throw new Error("No conversation");
       
-      // First get the integration for this conversation
       const integrationId = conversation.integrationId;
+      const platformName = conversation.integration?.platform?.name;
       
-      return apiRequest(`/api/messaging/whatsapp-qr/${integrationId}/send`, {
+      // Determine the correct API endpoint based on platform
+      let endpoint: string;
+      let body: any;
+      
+      switch (platformName) {
+        case 'whatsapp_qr':
+          endpoint = `/api/messaging/whatsapp-qr/${integrationId}/send`;
+          body = {
+            to: conversation.contactPhone,
+            content: content.trim()
+          };
+          break;
+          
+        case 'whatsapp_business':
+          endpoint = `/api/messaging/whatsapp-business/${integrationId}/send`;
+          body = {
+            to: conversation.contactPhone,
+            content: content.trim()
+          };
+          break;
+          
+        case 'telegram':
+          endpoint = `/api/messaging/telegram/${integrationId}/send`;
+          body = {
+            chatId: conversation.contactPhone, // In Telegram this is the chat ID
+            content: content.trim()
+          };
+          break;
+          
+        case 'instagram':
+          endpoint = `/api/messaging/instagram/${integrationId}/send`;
+          body = {
+            recipientId: conversation.contactPhone, // Instagram user ID
+            content: content.trim()
+          };
+          break;
+          
+        case 'facebook':
+          endpoint = `/api/messaging/facebook/${integrationId}/send`;
+          body = {
+            recipientId: conversation.contactPhone, // Facebook Messenger user ID
+            content: content.trim()
+          };
+          break;
+          
+        default:
+          throw new Error(`Envío no soportado para la plataforma: ${platformName}`);
+      }
+      
+      return apiRequest(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          to: conversation.contactPhone,
-          content: content.trim()
-        }),
+        body: JSON.stringify(body),
       });
     },
     onSuccess: () => {
@@ -153,20 +272,35 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
               className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full border border-white dark:border-gray-800 flex items-center justify-center text-white text-xs font-bold"
               style={{ backgroundColor: conversation.integration?.platform?.color || '#6B7280' }}
             >
-              {(conversation.integration?.platform?.name === 'whatsapp_qr') ? 'W' : 'T'}
+              {(conversation.integration?.platform?.name === 'whatsapp_qr') ? 'W' :
+               (conversation.integration?.platform?.name === 'whatsapp_business') ? 'W' :
+               (conversation.integration?.platform?.name === 'telegram') ? 'T' :
+               (conversation.integration?.platform?.name === 'instagram') ? 'I' :
+               (conversation.integration?.platform?.name === 'facebook') ? 'F' : '?'}
             </div>
           </div>
           <div>
             <h2 className="font-semibold text-gray-900 dark:text-white">
               {conversation.contactName || conversation.contactPhone}
             </h2>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <p className="text-sm text-muted-foreground">
                 {conversation.contactPhone}
               </p>
               <Badge variant="secondary" className="text-xs">
                 {conversation.integration?.platform?.displayName || 'Unknown'}
               </Badge>
+              {conversation.client ? (
+                <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                  <Building2 className="h-3 w-3 mr-1" />
+                  {conversation.client.firstName} {conversation.client.lastName}
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="text-xs text-gray-500 border-gray-300">
+                  <UserPlus className="h-3 w-3 mr-1" />
+                  Sin vincular
+                </Badge>
+              )}
             </div>
           </div>
         </div>
@@ -182,6 +316,26 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              {conversation.client ? (
+                <>
+                  <DropdownMenuItem>
+                    <Building2 className="h-4 w-4 mr-2" />
+                    Ver cliente en CRM
+                  </DropdownMenuItem>
+                  <DropdownMenuItem 
+                    onClick={() => unlinkClientMutation.mutate()}
+                    disabled={unlinkClientMutation.isPending}
+                  >
+                    <X className="h-4 w-4 mr-2" />
+                    Desvincular cliente
+                  </DropdownMenuItem>
+                </>
+              ) : (
+                <DropdownMenuItem onClick={() => setShowClientSearch(true)}>
+                  <UserPlus className="h-4 w-4 mr-2" />
+                  Vincular con cliente
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem>Ver perfil</DropdownMenuItem>
               <DropdownMenuItem>Silenciar notificaciones</DropdownMenuItem>
               <DropdownMenuItem>Archivar conversación</DropdownMenuItem>
@@ -267,6 +421,81 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
           </Button>
         </div>
       </div>
+
+      {/* Client Search Dialog */}
+      <Dialog open={showClientSearch} onOpenChange={setShowClientSearch}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Vincular con cliente CRM</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Buscar cliente por nombre, email o teléfono..."
+                value={clientSearchQuery}
+                onChange={(e) => setClientSearchQuery(e.target.value)}
+                className="pl-9"
+                data-testid="input-client-search"
+              />
+            </div>
+
+            {isSearching && (
+              <div className="text-center py-4">
+                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600 mx-auto mb-2"></div>
+                <p className="text-sm text-muted-foreground">Buscando clientes...</p>
+              </div>
+            )}
+
+            {searchResults.length > 0 && (
+              <div className="max-h-60 overflow-y-auto space-y-2">
+                {searchResults.map((client: any) => (
+                  <div
+                    key={client.id}
+                    onClick={() => linkClientMutation.mutate(client.id)}
+                    className="flex items-center gap-3 p-3 rounded-lg border hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors"
+                    data-testid={`client-option-${client.id}`}
+                  >
+                    <Avatar className="h-8 w-8">
+                      <AvatarFallback className="bg-blue-100 text-blue-700">
+                        {client.firstName ? client.firstName.charAt(0).toUpperCase() : 'C'}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-sm text-gray-900 dark:text-white">
+                        {client.firstName} {client.lastName}
+                      </p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {client.email || client.phone || 'Sin contacto'}
+                      </p>
+                    </div>
+                    <Building2 className="h-4 w-4 text-blue-500" />
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {clientSearchQuery.trim() && !isSearching && searchResults.length === 0 && (
+              <div className="text-center py-4">
+                <User className="h-8 w-8 mx-auto mb-2 text-gray-400" />
+                <p className="text-sm text-muted-foreground">No se encontraron clientes</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Intenta con otro término de búsqueda
+                </p>
+              </div>
+            )}
+
+            {!clientSearchQuery.trim() && (
+              <div className="text-center py-4">
+                <Search className="h-8 w-8 mx-auto mb-2 text-gray-400" />
+                <p className="text-sm text-muted-foreground">
+                  Escribe para buscar clientes en tu CRM
+                </p>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

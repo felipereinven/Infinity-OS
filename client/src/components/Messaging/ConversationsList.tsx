@@ -1,6 +1,6 @@
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
-import { MessageSquare, User, CheckCheck, Check } from "lucide-react";
+import { MessageSquare, User, CheckCheck, Check, Building2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -14,6 +14,14 @@ interface Conversation {
   lastMessageAt: string;
   lastMessagePreview: string;
   unreadCount: number;
+  clientId?: number;
+  client?: {
+    id: number;
+    firstName: string;
+    lastName: string;
+    email?: string;
+    phone?: string;
+  };
   integration?: {
     id: number;
     platform: {
@@ -66,9 +74,21 @@ export default function ConversationsList({
               title={conversation.integration?.platform?.displayName || 'Unknown'}
             >
               {(conversation.integration?.platform?.name === 'whatsapp_qr') ? 'W' :
+               (conversation.integration?.platform?.name === 'whatsapp_business') ? 'W' :
                (conversation.integration?.platform?.name === 'telegram') ? 'T' :
-               (conversation.integration?.platform?.name === 'instagram') ? 'I' : 'F'}
+               (conversation.integration?.platform?.name === 'instagram') ? 'I' :
+               (conversation.integration?.platform?.name === 'facebook') ? 'F' : '?'}
             </div>
+            
+            {/* CRM client indicator */}
+            {conversation.client && (
+              <div 
+                className="absolute -top-1 -left-1 w-5 h-5 rounded-full bg-blue-500 border-2 border-white dark:border-gray-800 flex items-center justify-center"
+                title={`Cliente CRM: ${conversation.client.firstName} ${conversation.client.lastName}`}
+              >
+                <Building2 className="h-3 w-3 text-white" />
+              </div>
+            )}
           </div>
 
           {/* Content */}
@@ -98,10 +118,20 @@ export default function ConversationsList({
               </p>
             </div>
 
-            {/* Phone number */}
-            <p className="text-xs text-muted-foreground mt-1">
-              {conversation.contactPhone}
-            </p>
+            {/* Phone number and client info */}
+            <div className="flex items-center justify-between mt-1">
+              <p className="text-xs text-muted-foreground">
+                {conversation.contactPhone}
+              </p>
+              {conversation.client && (
+                <div className="flex items-center gap-1 text-xs text-blue-600">
+                  <Building2 className="h-3 w-3" />
+                  <span className="truncate max-w-20" title={`${conversation.client.firstName} ${conversation.client.lastName}`}>
+                    {conversation.client.firstName}
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       ))}
