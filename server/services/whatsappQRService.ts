@@ -1,16 +1,30 @@
-import pkg from 'whatsapp-web.js';
-const { Client, LocalAuth, MessageMedia } = pkg;
-import type { Message as WAMessage } from 'whatsapp-web.js';
+import { 
+  makeWASocket, 
+  useMultiFileAuthState, 
+  DisconnectReason,
+  WASocket,
+  WAMessage,
+  ConnectionState,
+  AuthenticationState
+} from '@whiskeysockets/baileys';
 import QRCode from 'qrcode';
 import { storage } from '../storage';
 import { InsertConversation, InsertMessage } from '@shared/schema';
+import * as fs from 'fs';
+import * as path from 'path';
+import pino from 'pino';
+
+// Baileys logger
+const logger = pino({ level: 'warn' });
 
 interface WhatsAppQRIntegration {
   integrationId: number;
-  client: Client;
+  socket: WASocket | null;
   qrCode?: string;
   status: 'disconnected' | 'qr_required' | 'connecting' | 'connected' | 'error';
   organizationId: number;
+  authState?: AuthenticationState;
+  sessionPath: string;
 }
 
 class WhatsAppQRService {
@@ -26,52 +40,30 @@ class WhatsAppQRService {
     // Clean up existing integration if exists
     await this.destroyIntegration(integrationId);
     
-    // Create WhatsApp client with session persistence
-    const client = new Client({
-      authStrategy: new LocalAuth({
-        clientId: `whatsapp_qr_${integrationId}`,
-        dataPath: sessionPath || `./uploads/whatsapp/sessions/session_${integrationId}`
-      }),
-      puppeteer: {
-        headless: true,
-        executablePath: '/usr/bin/chromium-browser', // Use system Chromium
-        args: [
-          '--no-sandbox',
-          '--disable-setuid-sandbox',
-          '--disable-dev-shm-usage',
-          '--disable-accelerated-2d-canvas',
-          '--no-first-run',
-          '--no-zygote',
-          '--single-process',
-          '--disable-gpu',
-          '--disable-web-security',
-          '--disable-features=VizDisplayCompositor',
-          '--disable-background-timer-throttling',
-          '--disable-backgrounding-occluded-windows',
-          '--disable-renderer-backgrounding',
-          '--disable-ipc-flooding-protection'
-        ]
-      }
-    });
+    // Create session directory
+    const sessionDir = sessionPath || `./uploads/whatsapp/sessions/session_${integrationId}`;
+    
+    // Ensure session directory exists
+    if (!fs.existsSync(sessionDir)) {
+      fs.mkdirSync(sessionDir, { recursive: true });
+    }
 
     const integration: WhatsAppQRIntegration = {
       integrationId,
-      client,
+      socket: null,
       status: 'disconnected',
-      organizationId
+      organizationId,
+      sessionPath: sessionDir
     };
 
-    // Set up event handlers
-    this.setupEventHandlers(integration);
-    
     // Store integration
     this.integrations.set(integrationId, integration);
     
-    // Initialize client with error handling
+    // Initialize Baileys connection
     try {
-      await client.initialize();
+      await this.initializeBaileys(integration);
     } catch (error) {
-      console.error(`❌ Failed to initialize WhatsApp client for integration ${integrationId}:`, error);
+      console.error(`❌ Failed to initialize Baileys for integration ${integrationId}:`, error);
       integration.status = 'error';
       
       // Update database with error status
@@ -82,35 +74,114 @@ class WhatsAppQRService {
       // Remove failed integration
       this.integrations.delete(integrationId);
       
-      throw new Error(`Failed to initialize WhatsApp client: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      throw new Error(`Failed to initialize WhatsApp Baileys: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
 
-  private setupEventHandlers(integration: WhatsAppQRIntegration): void {
-    const { client, integrationId, organizationId } = integration;
+  private async initializeBaileys(integration: WhatsAppQRIntegration): Promise<void> {
+    const { integrationId, organizationId, sessionPath } = integration;
+    
+    try {
+      // Load authentication state
+      const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
+      integration.authState = state;
 
-    // QR Code generation
-    client.on('qr', async (qr) => {
+      // Create WhatsApp socket
+      const socket = makeWASocket({
+        auth: state,
+        logger,
+        printQRInTerminal: false, // We'll handle QR ourselves
+        generateHighQualityLinkPreview: true,
+        syncFullHistory: false,
+        markOnlineOnConnect: true,
+      });
+
+      integration.socket = socket;
+
+      // Set up event handlers
+      this.setupBaileysEventHandlers(integration, saveCreds);
+      
+      console.log(`🚀 Baileys socket initialized for integration ${integrationId}`);
+      
+    } catch (error) {
+      console.error(`❌ Error initializing Baileys for integration ${integrationId}:`, error);
+      throw error;
+    }
+  }
+
+  private setupBaileysEventHandlers(
+    integration: WhatsAppQRIntegration, 
+    saveCreds: () => Promise<void>
+  ): void {
+    const { socket, integrationId, organizationId } = integration;
+    if (!socket) return;
+
+    // Connection updates
+    socket.ev.on('connection.update', async (update: Partial<ConnectionState>) => {
+      const { connection, lastDisconnect, qr } = update;
+      
       try {
-        console.log(`📱 QR Code generated for integration ${integrationId}`);
+        // Handle QR code
+        if (qr) {
+          console.log(`📱 QR Code generated for integration ${integrationId}`);
+          
+          // Generate QR code as data URL
+          const qrCodeDataURL = await QRCode.toDataURL(qr);
+          
+          // Update integration status and QR code
+          integration.qrCode = qrCodeDataURL;
+          integration.status = 'qr_required';
+          
+          // Update database
+          await storage.updateChatIntegration(integrationId, {
+            qrCode: qrCodeDataURL,
+            qrGeneratedAt: new Date(),
+            status: 'qr_required'
+          }, organizationId);
+          
+          console.log(`✅ QR Code stored for integration ${integrationId}`);
+        }
+
+        // Handle connection status
+        if (connection === 'close') {
+          const shouldReconnect = (lastDisconnect?.error as any)?.output?.statusCode !== DisconnectReason.loggedOut;
+          
+          console.log(`📱 Connection closed for integration ${integrationId}, reconnecting:`, shouldReconnect);
+          
+          if (shouldReconnect) {
+            integration.status = 'connecting';
+            // Reconnect after a delay
+            setTimeout(() => this.initializeBaileys(integration), 3000);
+          } else {
+            integration.status = 'disconnected';
+            await storage.updateChatIntegration(integrationId, {
+              isConnected: false,
+              status: 'disconnected'
+            }, organizationId);
+          }
+        } else if (connection === 'open') {
+          console.log(`🟢 WhatsApp connected for integration ${integrationId}`);
+          
+          integration.status = 'connected';
+          integration.qrCode = undefined; // Clear QR code
+          
+          // Update database
+          await storage.updateChatIntegration(integrationId, {
+            isConnected: true,
+            status: 'connected',
+            lastConnectedAt: new Date(),
+            qrCode: null,
+            qrGeneratedAt: null
+          }, organizationId);
+          
+          console.log(`✅ Integration ${integrationId} is now connected`);
+        } else if (connection === 'connecting') {
+          integration.status = 'connecting';
+          console.log(`🔄 Connecting WhatsApp for integration ${integrationId}`);
+        }
         
-        // Generate QR code as data URL
-        const qrCodeDataURL = await QRCode.toDataURL(qr);
-        
-        // Update integration status and QR code
-        integration.qrCode = qrCodeDataURL;
-        integration.status = 'qr_required';
-        
-        // Update database
-        await storage.updateChatIntegration(integrationId, {
-          qrCode: qrCodeDataURL,
-          qrGeneratedAt: new Date(),
-          status: 'qr_required'
-        }, organizationId);
-        
-        console.log(`✅ QR Code stored for integration ${integrationId}`);
       } catch (error) {
-        console.error(`❌ Error handling QR for integration ${integrationId}:`, error);
+        console.error(`❌ Error handling connection update for integration ${integrationId}:`, error);
         integration.status = 'error';
         await storage.updateChatIntegration(integrationId, {
           status: 'error'
@@ -118,68 +189,29 @@ class WhatsAppQRService {
       }
     });
 
-    // Client ready (authenticated)
-    client.on('ready', async () => {
+    // Save credentials when updated
+    socket.ev.on('creds.update', saveCreds);
+
+    // Handle incoming messages
+    socket.ev.on('messages.upsert', async (m) => {
       try {
-        console.log(`🟢 WhatsApp QR client ready for integration ${integrationId}`);
-        
-        integration.status = 'connected';
-        integration.qrCode = undefined; // Clear QR code
-        
-        // Update database
-        await storage.updateChatIntegration(integrationId, {
-          isConnected: true,
-          status: 'connected',
-          lastConnectedAt: new Date(),
-          qrCode: null,
-          qrGeneratedAt: null
-        }, organizationId);
-        
-        console.log(`✅ Integration ${integrationId} is now connected`);
-      } catch (error) {
-        console.error(`❌ Error handling ready event for integration ${integrationId}:`, error);
-      }
-    });
-
-    // Authentication failure
-    client.on('auth_failure', async (msg) => {
-      console.error(`🔴 Authentication failed for integration ${integrationId}:`, msg);
-      
-      integration.status = 'error';
-      
-      await storage.updateChatIntegration(integrationId, {
-        isConnected: false,
-        status: 'error'
-      }, organizationId);
-    });
-
-    // Client disconnected
-    client.on('disconnected', async (reason) => {
-      console.log(`📱 WhatsApp client disconnected for integration ${integrationId}:`, reason);
-      
-      integration.status = 'disconnected';
-      
-      await storage.updateChatIntegration(integrationId, {
-        isConnected: false,
-        status: 'disconnected'
-      }, organizationId);
-    });
-
-    // Incoming messages
-    client.on('message', async (message: WAMessage) => {
-      try {
-        await this.handleIncomingMessage(integration, message);
+        const message = m.messages[0];
+        if (!message.key.fromMe && m.type === 'notify') {
+          await this.handleIncomingMessage(integration, message);
+        }
       } catch (error) {
         console.error(`❌ Error handling incoming message for integration ${integrationId}:`, error);
       }
     });
 
-    // Message sent acknowledgment
-    client.on('message_ack', async (message: WAMessage, ack) => {
+    // Handle message receipt updates
+    socket.ev.on('message-receipt.update', async (updates) => {
       try {
-        await this.handleMessageAck(integration, message, ack);
+        for (const update of updates) {
+          await this.handleMessageReceipt(integration, update);
+        }
       } catch (error) {
-        console.error(`❌ Error handling message ack for integration ${integrationId}:`, error);
+        console.error(`❌ Error handling message receipt for integration ${integrationId}:`, error);
       }
     });
   }
@@ -188,13 +220,12 @@ class WhatsAppQRService {
     const { integrationId, organizationId } = integration;
     
     // Skip group messages for now
-    if (message.from.includes('@g.us')) {
+    if (message.key.remoteJid?.includes('@g.us')) {
       return;
     }
 
-    const contactPhone = message.from.replace('@c.us', '');
-    const contact = await message.getContact();
-    const contactName = contact.pushname || contact.formattedName || contactPhone;
+    const contactPhone = message.key.remoteJid?.replace('@s.whatsapp.net', '') || '';
+    const contactName = message.pushName || contactPhone;
 
     // Find or create conversation
     let conversation = await this.findConversationByPhone(integrationId, contactPhone, organizationId);
@@ -205,7 +236,7 @@ class WhatsAppQRService {
         integrationId,
         contactName,
         contactPhone,
-        externalId: message.from,
+        externalId: message.key.remoteJid || '',
         platformContactId: contactPhone,
         status: 'active',
         priority: 'normal',
@@ -228,37 +259,31 @@ class WhatsAppQRService {
     // Create message record
     const newMessage: InsertMessage = {
       conversationId: conversation.id,
-      externalId: message.id._serialized,
+      externalId: message.key.id || '',
       messageType: this.getMessageType(message),
-      content: message.body || '',
+      content: message.message?.conversation || message.message?.extendedTextMessage?.text || '',
       direction: 'inbound',
       status: 'received',
       senderName: contactName,
       senderPhone: contactPhone,
-      sentAt: new Date(message.timestamp * 1000),
+      sentAt: new Date((message.messageTimestamp as number) * 1000),
       metadata: {
-        whatsapp: {
-          id: message.id,
-          from: message.from,
-          to: message.to,
-          type: message.type,
-          hasMedia: message.hasMedia
+        baileys: {
+          key: message.key,
+          messageTimestamp: message.messageTimestamp,
+          pushName: message.pushName
         }
       }
     };
 
     // Handle media messages
-    if (message.hasMedia) {
+    if (this.hasMedia(message)) {
       try {
-        const media = await message.downloadMedia();
-        if (media) {
-          newMessage.mediaMimeType = media.mimetype;
-          newMessage.mediaSize = media.data.length;
-          // TODO: Save media file and set mediaUrl
-          newMessage.content = newMessage.content || `[${media.mimetype.split('/')[0]}]`;
-        }
+        newMessage.messageType = this.getMediaType(message);
+        newMessage.content = newMessage.content || `[${newMessage.messageType}]`;
+        // TODO: Download and save media files
       } catch (error) {
-        console.error('Error downloading media:', error);
+        console.error('Error handling media:', error);
       }
     }
 
@@ -266,46 +291,57 @@ class WhatsAppQRService {
     console.log(`💬 Stored incoming message from ${contactName}: ${this.getMessagePreview(message)}`);
   }
 
-  private async handleMessageAck(integration: WhatsAppQRIntegration, message: WAMessage, ack: number): Promise<void> {
-    // Update message status based on ack
-    // ack: 1 = sent, 2 = received, 3 = read
-    const status = ack === 1 ? 'sent' : ack === 2 ? 'delivered' : ack === 3 ? 'read' : 'sent';
-    
+  private async handleMessageReceipt(integration: WhatsAppQRIntegration, update: any): Promise<void> {
+    // Handle read receipts, delivery confirmations, etc.
     try {
-      // Find message by external ID and update status
-      const existingMessage = await storage.getMessageByExternalId(message.id._serialized, integration.organizationId);
+      const status = update.receipt?.readTimestamp ? 'read' : 'delivered';
+      
+      // Find message by key and update status
+      const existingMessage = await storage.getMessageByExternalId(update.key.id, integration.organizationId);
       if (existingMessage) {
         const updateData: any = { status };
-        if (ack === 2) updateData.deliveredAt = new Date();
-        if (ack === 3) updateData.readAt = new Date();
+        if (update.receipt?.readTimestamp) updateData.readAt = new Date(update.receipt.readTimestamp * 1000);
         
         await storage.updateMessage(existingMessage.id, updateData, integration.organizationId);
         console.log(`✅ Updated message ${existingMessage.id} status to: ${status}`);
-      } else {
-        console.warn(`⚠️ Message not found for external ID: ${message.id._serialized}`);
       }
     } catch (error) {
-      console.error('❌ Error updating message ack:', error);
+      console.error('❌ Error updating message receipt:', error);
     }
   }
 
   private getMessageType(message: WAMessage): string {
-    if (message.hasMedia) {
-      const type = message.type;
-      if (type === 'image') return 'image';
-      if (type === 'video') return 'video';
-      if (type === 'audio' || type === 'ptt') return 'audio';
-      if (type === 'document') return 'document';
-      return 'media';
-    }
-    if (message.location) return 'location';
+    if (message.message?.imageMessage) return 'image';
+    if (message.message?.videoMessage) return 'video';
+    if (message.message?.audioMessage) return 'audio';
+    if (message.message?.documentMessage) return 'document';
+    if (message.message?.locationMessage) return 'location';
+    if (message.message?.contactMessage) return 'contact';
     return 'text';
   }
 
+  private getMediaType(message: WAMessage): string {
+    if (message.message?.imageMessage) return 'image';
+    if (message.message?.videoMessage) return 'video';
+    if (message.message?.audioMessage) return 'audio';
+    if (message.message?.documentMessage) return 'document';
+    return 'media';
+  }
+
+  private hasMedia(message: WAMessage): boolean {
+    return !!(
+      message.message?.imageMessage ||
+      message.message?.videoMessage ||
+      message.message?.audioMessage ||
+      message.message?.documentMessage
+    );
+  }
+
   private getMessagePreview(message: WAMessage): string {
-    if (message.body) return message.body.substring(0, 100);
-    if (message.hasMedia) return `[${this.getMessageType(message)}]`;
-    if (message.location) return '[Location]';
+    const text = message.message?.conversation || message.message?.extendedTextMessage?.text;
+    if (text) return text.substring(0, 100);
+    if (this.hasMedia(message)) return `[${this.getMessageType(message)}]`;
+    if (message.message?.locationMessage) return '[Location]';
     return '[Message]';
   }
 
@@ -318,8 +354,8 @@ class WhatsAppQRService {
   async sendMessage(integrationId: number, to: string, content: string, organizationId: number): Promise<{ success: boolean; messageId?: string; error?: string }> {
     const integration = this.integrations.get(integrationId);
     
-    if (!integration) {
-      return { success: false, error: 'Integration not found' };
+    if (!integration || !integration.socket) {
+      return { success: false, error: 'Integration not found or not initialized' };
     }
     
     if (integration.status !== 'connected') {
@@ -328,13 +364,13 @@ class WhatsAppQRService {
 
     try {
       // Format phone number for WhatsApp
-      const phoneNumber = to.includes('@c.us') ? to : `${to.replace(/\D/g, '')}@c.us`;
+      const phoneNumber = to.includes('@s.whatsapp.net') ? to : `${to.replace(/\D/g, '')}@s.whatsapp.net`;
       
-      // Send message via WhatsApp
-      const sentMessage = await integration.client.sendMessage(phoneNumber, content);
+      // Send message via Baileys
+      const sentMessage = await integration.socket.sendMessage(phoneNumber, { text: content });
       
       // Find or create conversation
-      const contactPhone = phoneNumber.replace('@c.us', '');
+      const contactPhone = phoneNumber.replace('@s.whatsapp.net', '');
       let conversation = await this.findConversationByPhone(integrationId, contactPhone, organizationId);
       
       if (!conversation) {
@@ -363,17 +399,16 @@ class WhatsAppQRService {
       // Store sent message
       const newMessage: InsertMessage = {
         conversationId: conversation.id,
-        externalId: sentMessage.id._serialized,
+        externalId: sentMessage?.key?.id || '',
         messageType: 'text',
         content,
         direction: 'outbound',
         status: 'sent',
         sentAt: new Date(),
         metadata: {
-          whatsapp: {
-            id: sentMessage.id,
-            to: sentMessage.to,
-            type: sentMessage.type
+          baileys: {
+            key: sentMessage?.key,
+            messageTimestamp: sentMessage?.messageTimestamp
           }
         }
       };
@@ -384,7 +419,7 @@ class WhatsAppQRService {
       
       return { 
         success: true, 
-        messageId: sentMessage.id._serialized 
+        messageId: sentMessage?.key?.id || '' 
       };
       
     } catch (error) {
@@ -414,8 +449,10 @@ class WhatsAppQRService {
     
     if (integration) {
       try {
-        await integration.client.destroy();
-        console.log(`🗑️ Destroyed WhatsApp client for integration ${integrationId}`);
+        if (integration.socket) {
+          integration.socket.end(undefined);
+          console.log(`🗑️ Destroyed Baileys socket for integration ${integrationId}`);
+        }
       } catch (error) {
         console.error(`❌ Error destroying integration ${integrationId}:`, error);
       }
@@ -432,7 +469,7 @@ class WhatsAppQRService {
   // Check if integration is ready to send messages
   isReady(integrationId: number): boolean {
     const integration = this.integrations.get(integrationId);
-    return integration?.status === 'connected';
+    return integration?.status === 'connected' && !!integration.socket;
   }
 }
 
