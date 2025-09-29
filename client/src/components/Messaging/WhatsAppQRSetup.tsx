@@ -103,8 +103,9 @@ export default function WhatsAppQRSetup({
     
     try {
       const response = await apiRequest("GET", `/api/messaging/whatsapp-qr/${integration.id}/qr`);
-      if (response.qrCode) {
-        setQrCode(response.qrCode);
+      const data = await response.json();
+      if (data.qrCode) {
+        setQrCode(data.qrCode);
         setCurrentStep('qr');
       }
     } catch (error) {
@@ -118,8 +119,9 @@ export default function WhatsAppQRSetup({
     
     try {
       const response = await apiRequest("GET", `/api/messaging/whatsapp-qr/${integration.id}/status`);
+      const data = await response.json();
       
-      if (response.isConnected) {
+      if (data.isConnected) {
         setCurrentStep('connected');
         toast({
           title: "¡WhatsApp conectado!",

@@ -34,6 +34,7 @@ class WhatsAppQRService {
       }),
       puppeteer: {
         headless: true,
+        executablePath: '/usr/bin/chromium-browser', // Use system Chromium
         args: [
           '--no-sandbox',
           '--disable-setuid-sandbox',
@@ -42,7 +43,13 @@ class WhatsAppQRService {
           '--no-first-run',
           '--no-zygote',
           '--single-process',
-          '--disable-gpu'
+          '--disable-gpu',
+          '--disable-web-security',
+          '--disable-features=VizDisplayCompositor',
+          '--disable-background-timer-throttling',
+          '--disable-backgrounding-occluded-windows',
+          '--disable-renderer-backgrounding',
+          '--disable-ipc-flooding-protection'
         ]
       }
     });
@@ -60,8 +67,23 @@ class WhatsAppQRService {
     // Store integration
     this.integrations.set(integrationId, integration);
     
-    // Initialize client
-    await client.initialize();
+    // Initialize client with error handling
+    try {
+      await client.initialize();
+    } catch (error) {
+      console.error(`❌ Failed to initialize WhatsApp client for integration ${integrationId}:`, error);
+      integration.status = 'error';
+      
+      // Update database with error status
+      await storage.updateChatIntegration(integrationId, {
+        status: 'error'
+      }, organizationId);
+      
+      // Remove failed integration
+      this.integrations.delete(integrationId);
+      
+      throw new Error(`Failed to initialize WhatsApp client: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
   }
 
   private setupEventHandlers(integration: WhatsAppQRIntegration): void {
