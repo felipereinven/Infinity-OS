@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Send, X, Phone, User, MoreVertical, Paperclip, UserPlus, Building2, Search } from "lucide-react";
+import { Send, X, Phone, User, MoreVertical, Paperclip, UserPlus, Building2, Search, AlertCircle } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
@@ -66,9 +66,28 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
     queryKey: ["/api/messaging/conversations", conversationId],
     queryFn: async () => {
       const response = await apiRequest("GET", `/api/messaging/conversations/${conversationId}`);
+      if (!response.ok) {
+        throw new Error(`Failed to load conversation: ${response.statusText}`);
+      }
       return response.json();
     },
     enabled: !!conversationId,
+  });
+
+  // Fetch integration status for validation
+  const { data: integrationStatus, isError: integrationStatusError } = useQuery({
+    queryKey: ["/api/messaging/integrations", conversation?.integrationId, "status"],
+    queryFn: async () => {
+      if (!conversation?.integrationId) return null;
+      const response = await apiRequest("GET", `/api/messaging/integrations/${conversation.integrationId}/status`);
+      if (!response.ok) {
+        // Treat any non-200 response as integration not found/disconnected
+        throw new Error(`Integration not found or inaccessible: ${response.status}`);
+      }
+      return response.json();
+    },
+    enabled: !!conversation?.integrationId,
+    retry: false,
   });
 
   // Search clients query
@@ -133,10 +152,38 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
   // Send message mutation
   const sendMessageMutation = useMutation({
     mutationFn: async (content: string) => {
-      if (!conversation) throw new Error("No conversation");
+      if (!conversation) {
+        throw new Error("No se encontró la conversación");
+      }
       
       const integrationId = conversation.integrationId;
       const platformName = conversation.integration?.platform?.name;
+      
+      // Validate required fields
+      if (!integrationId) {
+        throw new Error("ID de integración no encontrado");
+      }
+      
+      if (!platformName) {
+        throw new Error("Plataforma no identificada");
+      }
+      
+      if (!conversation.contactPhone) {
+        throw new Error("Información de contacto no disponible");
+      }
+      
+      // Check integration status - block sending if no valid connected status
+      if (integrationStatusError) {
+        throw new Error("Integración no encontrada o inaccesible. Verifica la configuración.");
+      }
+      
+      if (!integrationStatus) {
+        throw new Error("No se pudo verificar el estado de la integración. Intenta de nuevo.");
+      }
+      
+      if (!integrationStatus.isConnected) {
+        throw new Error(`${conversation.integration?.platform?.displayName || 'La plataforma'} no está conectada. Estado: ${integrationStatus.status || 'desconocido'}`);
+      }
       
       // Determine the correct API endpoint based on platform
       let endpoint: string;
@@ -184,10 +231,17 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
           break;
           
         default:
-          throw new Error(`Envío no soportado para la plataforma: ${platformName}`);
+          throw new Error(`Envío de mensajes no soportado para la plataforma: ${platformName}`);
       }
       
-      return apiRequest("POST", endpoint, body);
+      const response = await apiRequest("POST", endpoint, body);
+      
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || `Error al enviar mensaje: ${response.statusText}`);
+      }
+      
+      return response;
     },
     onSuccess: () => {
       setNewMessage("");
@@ -213,8 +267,23 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [conversation?.messages]);
 
+  // Integration is connected only if we have valid status data AND it's marked as connected
+  const isIntegrationConnected = integrationStatus?.isConnected === true && !integrationStatusError;
+  const canSendMessage = newMessage.trim() && !sendMessageMutation.isPending && isIntegrationConnected;
+
+  // Get integration status message for user feedback
+  const getIntegrationStatusMessage = () => {
+    if (integrationStatusError) {
+      return "Integración no encontrada o inaccesible";
+    }
+    if (integrationStatus && !integrationStatus.isConnected) {
+      return `${conversation?.integration?.platform?.displayName || 'La integración'} está desconectada. Estado: ${integrationStatus.status || 'desconocido'}`;
+    }
+    return null;
+  };
+
   const handleSendMessage = () => {
-    if (!newMessage.trim() || sendMessageMutation.isPending) return;
+    if (!canSendMessage) return;
     sendMessageMutation.mutate(newMessage);
   };
 
@@ -390,6 +459,19 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
         <div ref={messagesEndRef} />
       </div>
 
+      {/* Integration status alert */}
+      {!isIntegrationConnected && (
+        <div className="px-4 py-2 bg-yellow-50 dark:bg-yellow-900/20 border-t border-yellow-200 dark:border-yellow-800">
+          <div className="flex items-center gap-2 text-yellow-800 dark:text-yellow-200">
+            <AlertCircle className="h-4 w-4" />
+            <span className="text-sm">
+              {getIntegrationStatusMessage() || "La integración no está disponible."} 
+              Ve a configuraciones para reconectar.
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Message input */}
       <div className="p-4 border-t bg-white dark:bg-gray-800">
         <div className="flex items-center gap-2">
@@ -400,16 +482,31 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
             value={newMessage}
             onChange={(e) => setNewMessage(e.target.value)}
             onKeyPress={handleKeyPress}
-            placeholder="Escribe un mensaje..."
+            placeholder={
+              isIntegrationConnected 
+                ? "Escribe un mensaje..." 
+                : integrationStatusError
+                ? "Integración no encontrada"
+                : `${conversation?.integration?.platform?.displayName || 'Integración'} desconectada`
+            }
             className="flex-1"
-            disabled={sendMessageMutation.isPending}
+            disabled={sendMessageMutation.isPending || !isIntegrationConnected}
             data-testid="input-message"
           />
           <Button 
             onClick={handleSendMessage}
-            disabled={!newMessage.trim() || sendMessageMutation.isPending}
+            disabled={!canSendMessage}
             size="sm"
             data-testid="button-send-message"
+            title={
+              !isIntegrationConnected 
+                ? getIntegrationStatusMessage() || "Integración no disponible"
+                : !newMessage.trim()
+                ? "Escribe un mensaje"
+                : sendMessageMutation.isPending
+                ? "Enviando..."
+                : "Enviar mensaje"
+            }
           >
             <Send className="h-4 w-4" />
           </Button>
