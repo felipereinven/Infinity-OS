@@ -159,7 +159,7 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
       const integrationId = conversation.integrationId;
       const platformName = conversation.integration?.platform?.name;
       
-      // Validate required fields
+      // Validate required fields - let backend handle integration status
       if (!integrationId) {
         throw new Error("ID de integración no encontrado");
       }
@@ -170,19 +170,6 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
       
       if (!conversation.contactPhone) {
         throw new Error("Información de contacto no disponible");
-      }
-      
-      // Check integration status - block sending if no valid connected status
-      if (integrationStatusError) {
-        throw new Error("Integración no encontrada o inaccesible. Verifica la configuración.");
-      }
-      
-      if (!integrationStatus) {
-        throw new Error("No se pudo verificar el estado de la integración. Intenta de nuevo.");
-      }
-      
-      if (!integrationStatus.isConnected) {
-        throw new Error(`${conversation.integration?.platform?.displayName || 'La plataforma'} no está conectada. Estado: ${integrationStatus.status || 'desconocido'}`);
       }
       
       // Determine the correct API endpoint based on platform
@@ -254,11 +241,22 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
       });
     },
     onError: (error: any) => {
-      toast({
-        title: "Error al enviar mensaje",
-        description: error.message || "No se pudo enviar el mensaje",
-        variant: "destructive",
-      });
+      const errorMessage = error.message || "No se pudo enviar el mensaje";
+      
+      // Check if error is due to disconnected integration
+      if (errorMessage.includes("not connected") || errorMessage.includes("no está conectada") || errorMessage.includes("disconnected")) {
+        toast({
+          title: "Integración desconectada",
+          description: "La integración no está conectada. Ve a configuraciones para reconectar.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Error al enviar mensaje",
+          description: errorMessage,
+          variant: "destructive",
+        });
+      }
     },
   });
 
@@ -267,10 +265,10 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [conversation?.messages]);
 
-  // Integration is connected only if we have valid status data AND it's marked as connected
+  // Integration status for UI feedback only - don't block sending
   const isIntegrationConnected = integrationStatus?.isConnected === true && !integrationStatusError;
-  // Don't block sending during status loading - let backend handle validation
-  const canSendMessage = newMessage.trim() && !sendMessageMutation.isPending && isIntegrationConnected;
+  // Allow sending regardless of status check - backend will validate
+  const canSendMessage = Boolean(newMessage.trim()) && !sendMessageMutation.isPending;
 
   // Get integration status message for user feedback
   const getIntegrationStatusMessage = () => {
@@ -502,15 +500,9 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
             value={newMessage}
             onChange={(e) => setNewMessage(e.target.value)}
             onKeyPress={handleKeyPress}
-            placeholder={
-              isIntegrationConnected 
-                ? "Escribe un mensaje..." 
-                : integrationStatusError
-                ? "Integración no encontrada"
-                : `${conversation?.integration?.platform?.displayName || 'Integración'} desconectada`
-            }
+            placeholder="Escribe un mensaje..."
             className="flex-1"
-            disabled={sendMessageMutation.isPending || !isIntegrationConnected}
+            disabled={sendMessageMutation.isPending}
             data-testid="input-message"
           />
           <Button 
@@ -519,9 +511,7 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
             size="sm"
             data-testid="button-send-message"
             title={
-              !isIntegrationConnected 
-                ? getIntegrationStatusMessage() || "Integración no disponible"
-                : !newMessage.trim()
+              !newMessage.trim()
                 ? "Escribe un mensaje"
                 : sendMessageMutation.isPending
                 ? "Enviando..."
