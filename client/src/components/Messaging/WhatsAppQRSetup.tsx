@@ -101,14 +101,18 @@ export default function WhatsAppQRSetup({
     retry: false,
   });
 
-  // Poll QR code with timeout handling
+  // Poll QR code with timeout handling  
   const pollQRCode = async (showLoading = false) => {
     if (!integration) return;
     
     if (showLoading) setIsRefreshingQR(true);
     
     try {
-      const response = await apiRequest("GET", `/api/messaging/whatsapp-qr/${integration.id}/qr`);
+      // Use fetch directly to avoid apiRequest's automatic error throwing
+      const response = await fetch(`/api/messaging/whatsapp-qr/${integration.id}/qr`, {
+        method: 'GET',
+        credentials: 'include',
+      });
       
       // Handle 202 - QR is being generated, keep polling
       if (response.status === 202) {
@@ -116,13 +120,17 @@ export default function WhatsAppQRSetup({
         return; // Continue polling silently
       }
       
-      // Handle 404 - QR not available
+      // Handle 404 - QR not available yet
       if (response.status === 404) {
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
         // If we're in QR step and status is connecting/qr_required, keep polling silently
         if (currentStep === 'qr' && (data.status === 'connecting' || data.status === 'qr_required')) {
           if (showLoading) setIsRefreshingQR(false);
-          return; // Continue polling silently
+          return; // Continue polling silently - QR is being generated
+        }
+        // Only show error if not waiting for QR generation
+        if (!showLoading && currentStep === 'qr') {
+          return; // Still waiting, don't show error
         }
         throw new Error(`QR code not available: ${data.message || response.statusText}`);
       }
@@ -148,9 +156,12 @@ export default function WhatsAppQRSetup({
         setQrTimeout(timeout);
       }
     } catch (error: any) {
-      console.error('Error polling QR code:', error);
-      setError(error.message || "Error al obtener el código QR");
-      setCurrentStep('error');
+      // Only show error if we're not in the process of waiting for QR
+      if (currentStep !== 'qr' || showLoading) {
+        console.error('Error polling QR code:', error);
+        setError(error.message || "Error al obtener el código QR");
+        setCurrentStep('error');
+      }
     } finally {
       if (showLoading) setIsRefreshingQR(false);
     }
