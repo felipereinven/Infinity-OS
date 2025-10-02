@@ -72,14 +72,11 @@ export default function WhatsAppQRSetup({
     },
     onSuccess: () => {
       setCurrentStep('qr');
+      setQrCode(null); // Clear any previous QR
       toast({
         title: "Conectando WhatsApp",
         description: "Generando código QR...",
       });
-      // Wait 1.5 seconds before starting to poll (give backend time to initialize)
-      setTimeout(() => {
-        pollQRCode(false, true);
-      }, 1500);
     },
     onError: (error: any) => {
       toast({
@@ -105,22 +102,37 @@ export default function WhatsAppQRSetup({
   });
 
   // Poll QR code with timeout handling
-  const pollQRCode = async (showLoading = false, isPolling = false) => {
+  const pollQRCode = async (showLoading = false) => {
     if (!integration) return;
     
     if (showLoading) setIsRefreshingQR(true);
     
     try {
       const response = await apiRequest("GET", `/api/messaging/whatsapp-qr/${integration.id}/qr`);
-      if (!response.ok) {
+      
+      // Handle 202 - QR is being generated, keep polling
+      if (response.status === 202) {
+        if (showLoading) setIsRefreshingQR(false);
+        return; // Continue polling silently
+      }
+      
+      // Handle 404 - QR not available
+      if (response.status === 404) {
         const data = await response.json();
-        // If status is 404 and we're still waiting for QR, don't show error (backend is still generating)
-        if (response.status === 404 && data.status === 'connecting' && isPolling) {
-          // Silently continue polling - QR is being generated
-          return;
+        // If we're in QR step and status is connecting/qr_required, keep polling silently
+        if (currentStep === 'qr' && (data.status === 'connecting' || data.status === 'qr_required')) {
+          if (showLoading) setIsRefreshingQR(false);
+          return; // Continue polling silently
         }
+        throw new Error(`QR code not available: ${data.message || response.statusText}`);
+      }
+      
+      // Handle other errors
+      if (!response.ok) {
         throw new Error(`Failed to get QR code: ${response.statusText}`);
       }
+      
+      // Success - got QR code
       const data = await response.json();
       if (data.qrCode) {
         setQrCode(data.qrCode);
@@ -136,12 +148,9 @@ export default function WhatsAppQRSetup({
         setQrTimeout(timeout);
       }
     } catch (error: any) {
-      // Only show error if it's not during initial polling wait
-      if (!isPolling || (isPolling && qrCode)) {
-        console.error('Error polling QR code:', error);
-        setError(error.message || "Error al obtener el código QR");
-        setCurrentStep('error');
-      }
+      console.error('Error polling QR code:', error);
+      setError(error.message || "Error al obtener el código QR");
+      setCurrentStep('error');
     } finally {
       if (showLoading) setIsRefreshingQR(false);
     }
@@ -195,11 +204,14 @@ export default function WhatsAppQRSetup({
     let statusInterval: NodeJS.Timeout;
 
     if (currentStep === 'qr') {
-      // Poll QR code every 2 seconds (pass isPolling=true)
-      qrInterval = setInterval(() => pollQRCode(false, true), 2000);
+      // Start polling immediately
+      pollQRCode(false);
       
-      // Poll status every 3 seconds to check if connected
-      statusInterval = setInterval(pollStatus, 3000);
+      // Poll QR code every 1 second (faster for initial generation)
+      qrInterval = setInterval(() => pollQRCode(false), 1000);
+      
+      // Poll status every 2 seconds to check if connected
+      statusInterval = setInterval(pollStatus, 2000);
     }
 
     return () => {
@@ -345,7 +357,7 @@ export default function WhatsAppQRSetup({
 
               <Button 
                 variant="outline" 
-                onClick={() => pollQRCode(true, false)}
+                onClick={() => pollQRCode(true)}
                 disabled={isRefreshingQR}
                 data-testid="button-refresh-qr"
               >
