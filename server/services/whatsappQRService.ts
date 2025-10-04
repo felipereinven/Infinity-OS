@@ -216,15 +216,45 @@ class WhatsAppQRService {
 
         // Handle connection status
         if (connection === 'close') {
-          const shouldReconnect = (lastDisconnect?.error as any)?.output?.statusCode !== DisconnectReason.loggedOut;
+          const statusCode = (lastDisconnect?.error as any)?.output?.statusCode;
+          const isLoggedOut = statusCode === DisconnectReason.loggedOut;
+          const isRegistered = integration.authState?.creds?.registered;
+          const isInQRPhase = integration.status === 'qr_required' || !isRegistered;
           
-          console.log(`📱 Connection closed for integration ${integrationId}, reconnecting:`, shouldReconnect);
+          console.log(`📱 Connection closed for integration ${integrationId}:`, {
+            statusCode,
+            isLoggedOut,
+            isRegistered,
+            currentStatus: integration.status,
+            isInQRPhase
+          });
           
-          if (shouldReconnect) {
+          // During QR phase, DON'T reconnect - let the current socket handle QR refreshes
+          // Baileys naturally refreshes QR every 20-30s, this is NORMAL behavior
+          if (isInQRPhase) {
+            console.log(`⏸️ Ignoring close event during QR phase - socket will continue emitting QR refreshes`);
+            return; // Keep the current socket alive for QR scanning
+          }
+          
+          // Only reconnect if we have registered credentials and it's not a logout
+          if (isRegistered && !isLoggedOut) {
+            console.log(`🔄 Reconnecting integration ${integrationId} after close (has registered credentials)`);
             integration.status = 'connecting';
+            
+            // Properly end the previous socket before creating a new one
+            if (integration.socket) {
+              try {
+                integration.socket.end(undefined);
+              } catch (e) {
+                console.error(`⚠️ Error ending socket for integration ${integrationId}:`, e);
+              }
+            }
+            
             // Reconnect after a delay
             setTimeout(() => this.initializeBaileys(integration), 3000);
           } else {
+            // Logged out or no credentials - disconnect
+            console.log(`🔌 Disconnecting integration ${integrationId} (logged out or no credentials)`);
             integration.status = 'disconnected';
             await storage.updateChatIntegration(integrationId, {
               isConnected: false,
