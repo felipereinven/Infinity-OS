@@ -15,7 +15,8 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
-  Target
+  Target,
+  MessageSquare
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -38,6 +39,7 @@ const navigation = [
   { name: "Clientes", href: "/clients", icon: Users },
   { name: "Ventas", href: "/sales", icon: ShoppingCart },
   { name: "Cobros", href: "/payments", icon: CreditCard },
+  { name: "Mensajes", href: "/messages", icon: MessageSquare },
   { name: "Itinerarios", href: "/itineraries", icon: MapPin },
   { name: "Recordatorios", href: "/reminders", icon: Bell },
   { name: "Documentos", href: "/documents", icon: FileText },

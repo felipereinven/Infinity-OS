@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -528,6 +528,9 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Vincular con cliente CRM</DialogTitle>
+            <DialogDescription>
+              Busca y vincula esta conversación con un cliente existente en tu CRM
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="relative">

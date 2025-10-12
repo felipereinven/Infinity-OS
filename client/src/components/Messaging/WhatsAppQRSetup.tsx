@@ -518,6 +518,9 @@ export default function WhatsAppQRSetup({
             <Smartphone className="h-5 w-5 text-green-600" />
             WhatsApp QR
           </DialogTitle>
+          <DialogDescription>
+            Conecta WhatsApp escaneando el código QR con tu teléfono
+          </DialogDescription>
         </DialogHeader>
 
         {getStepContent()}
