@@ -127,7 +127,9 @@ export default function WhatsAppQRSetup({
       
       // Success - got QR code (200)
       const data = await response.json();
+      console.log('✅ QR Code received from backend:', data.qrCode ? 'YES' : 'NO');
       if (data.qrCode) {
+        console.log('📱 Setting QR code in state');
         setQrCode(data.qrCode);
         setCurrentStep('qr');
         setError(null);
@@ -234,7 +236,7 @@ export default function WhatsAppQRSetup({
         setQrTimeout(null);
       }
     }
-  }, [open, integration, qrTimeout]);
+  }, [open, integration]);
 
   // Disconnect mutation for better loading state management
   const disconnectMutation = useMutation({
