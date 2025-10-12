@@ -19,7 +19,7 @@ import {
   type MessageTemplate, type InsertMessageTemplate
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, or, gte, lte, sum, count, sql, inArray } from "drizzle-orm";
+import { eq, desc, asc, and, or, gte, lte, sum, count, sql, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // Users
