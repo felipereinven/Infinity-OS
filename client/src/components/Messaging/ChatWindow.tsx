@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Send, X, Phone, User, MoreVertical, Paperclip, UserPlus, Building2, Search, AlertCircle, RefreshCw } from "lucide-react";
+import { Send, X, Phone, User, MoreVertical, Paperclip, UserPlus, Building2, Search, AlertCircle, RefreshCw, Image as ImageIcon, Video, Mic, FileText } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,8 @@ interface Message {
   messageType: string;
   senderName?: string;
   senderPhone?: string;
+  mediaUrl?: string | null;
+  mediaMimeType?: string | null;
 }
 
 interface Conversation {
@@ -69,24 +71,19 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
       if (!response.ok) {
         throw new Error(`Failed to load conversation: ${response.statusText}`);
       }
-      const data = await response.json();
-      console.log('📨 Conversation data received:', data);
-      console.log('📨 Messages count:', data.messages?.length || 0);
-      console.log('📨 Messages array:', data.messages);
-      return data;
+      return response.json();
     },
     enabled: !!conversationId,
   });
 
   // Fetch integration status for validation
-  const { data: integrationStatus, isError: integrationStatusError, isLoading: integrationStatusLoading } = useQuery({
+  const { data: integrationStatus, isLoading: integrationStatusLoading } = useQuery({
     queryKey: ["/api/messaging/integrations", conversation?.integrationId, "status"],
     queryFn: async () => {
       if (!conversation?.integrationId) return null;
       const response = await apiRequest("GET", `/api/messaging/integrations/${conversation.integrationId}/status`);
       if (!response.ok) {
-        // Treat any non-200 response as integration not found/disconnected
-        throw new Error(`Integration not found or inaccessible: ${response.status}`);
+        return null; // Return null instead of throwing error
       }
       return response.json();
     },
@@ -270,15 +267,13 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
   }, [conversation?.messages]);
 
   // Integration status for UI feedback only - don't block sending
-  const isIntegrationConnected = integrationStatus?.isConnected === true && !integrationStatusError;
+  const isIntegrationConnected = integrationStatus?.isConnected === true;
   // Allow sending regardless of status check - backend will validate
   const canSendMessage = Boolean(newMessage.trim()) && !sendMessageMutation.isPending;
 
   // Get integration status message for user feedback
   const getIntegrationStatusMessage = () => {
-    if (integrationStatusError) {
-      return "Integración no encontrada o inaccesible";
-    }
+    // Only show error if we have a status and it's not connected
     if (integrationStatus && !integrationStatus.isConnected) {
       return `${conversation?.integration?.platform?.displayName || 'La integración'} está desconectada. Estado: ${integrationStatus.status || 'desconocido'}`;
     }
@@ -448,7 +443,71 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
                     : "bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white"
                 )}
               >
-                <p className="text-sm">{message.content}</p>
+                {/* Render multimedia content */}
+                {message.messageType === "image" && (
+                  <div className="mb-2">
+                    {message.mediaUrl ? (
+                      <img src={message.mediaUrl} alt="Imagen" className="rounded max-w-full h-auto" />
+                    ) : (
+                      <div className="flex items-center gap-2 p-3 bg-white/10 rounded">
+                        <ImageIcon className="h-5 w-5" />
+                        <span className="text-sm">Imagen</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+                
+                {message.messageType === "video" && (
+                  <div className="mb-2">
+                    {message.mediaUrl ? (
+                      <video controls className="rounded max-w-full h-auto">
+                        <source src={message.mediaUrl} type={message.mediaMimeType || "video/mp4"} />
+                      </video>
+                    ) : (
+                      <div className="flex items-center gap-2 p-3 bg-white/10 rounded">
+                        <Video className="h-5 w-5" />
+                        <span className="text-sm">Video</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+                
+                {message.messageType === "audio" && (
+                  <div className="mb-2">
+                    {message.mediaUrl ? (
+                      <audio controls className="w-full">
+                        <source src={message.mediaUrl} type={message.mediaMimeType || "audio/ogg"} />
+                      </audio>
+                    ) : (
+                      <div className="flex items-center gap-2 p-3 bg-white/10 rounded">
+                        <Mic className="h-5 w-5" />
+                        <span className="text-sm">Audio</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {message.messageType === "document" && (
+                  <div className="mb-2">
+                    {message.mediaUrl ? (
+                      <a href={message.mediaUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 p-3 bg-white/10 rounded hover:bg-white/20 transition">
+                        <FileText className="h-5 w-5" />
+                        <span className="text-sm">Documento</span>
+                      </a>
+                    ) : (
+                      <div className="flex items-center gap-2 p-3 bg-white/10 rounded">
+                        <FileText className="h-5 w-5" />
+                        <span className="text-sm">Documento</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+                
+                {/* Text content (if exists) */}
+                {message.content && !message.content.startsWith("[") && (
+                  <p className="text-sm">{message.content}</p>
+                )}
+                
                 <div className="flex items-center justify-between mt-1">
                   <span className="text-xs opacity-70">
                     {formatDistanceToNow(new Date(message.sentAt), { 
@@ -482,7 +541,7 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
         </div>
       )}
       
-      {!isIntegrationConnected && !integrationStatusLoading && (
+      {!isIntegrationConnected && !integrationStatusLoading && integrationStatus && (
         <div className="px-4 py-2 bg-yellow-50 dark:bg-yellow-900/20 border-t border-yellow-200 dark:border-yellow-800">
           <div className="flex items-center gap-2 text-yellow-800 dark:text-yellow-200">
             <AlertCircle className="h-4 w-4" />
