@@ -5,7 +5,9 @@ import {
   WASocket,
   WAMessage,
   ConnectionState,
-  AuthenticationState
+  AuthenticationState,
+  fetchLatestBaileysVersion,
+  makeCacheableSignalKeyStore
 } from '@whiskeysockets/baileys';
 import QRCode from 'qrcode';
 import { storage } from '../storage';
@@ -13,6 +15,7 @@ import { InsertConversation, InsertMessage } from '@shared/schema';
 import * as fs from 'fs';
 import * as path from 'path';
 import pino from 'pino';
+import { websocketService } from './websocketService';
 
 // Baileys logger
 const logger = pino({ level: 'warn' });
@@ -337,6 +340,8 @@ class WhatsAppQRService {
     // Find or create conversation
     let conversation = await this.findConversationByPhone(integrationId, contactPhone, organizationId);
     
+    const isNewConversation = !conversation;
+    
     if (!conversation) {
       // Create new conversation
       const newConversation: InsertConversation = {
@@ -400,8 +405,36 @@ class WhatsAppQRService {
       }
     }
 
-    await storage.createMessage(newMessage);
+    const savedMessage = await storage.createMessage(newMessage);
     console.log(`💬 Stored incoming message from ${contactName}: ${this.getMessagePreview(message)}`);
+    
+    // Notify via WebSocket
+    // Note: organizationId is the userId of the organization owner (from users table)
+    try {
+      // Notify new message to organization owner (userId = organizationId)
+      websocketService.notifyNewMessage(organizationId, {
+        ...savedMessage,
+        conversation: {
+          id: conversation.id,
+          contactName: conversation.contactName,
+          contactPhone: conversation.contactPhone
+        }
+      });
+      
+      // If it's a new conversation, also notify about it
+      if (isNewConversation) {
+        websocketService.notifyNewConversation(organizationId, conversation);
+      } else {
+        // Update conversation in UI
+        websocketService.notifyConversationUpdate(organizationId, conversation.id, {
+          lastMessageAt: new Date(),
+          lastMessagePreview: this.getMessagePreview(message),
+          unreadCount: (conversation.unreadCount || 0) + 1
+        });
+      }
+    } catch (wsError) {
+      console.error('❌ Error sending WebSocket notification:', wsError);
+    }
   }
 
   private async handleMessageReceipt(integration: WhatsAppQRIntegration, update: any): Promise<void> {
@@ -417,6 +450,13 @@ class WhatsAppQRService {
         
         await storage.updateMessage(existingMessage.id, updateData, integration.organizationId);
         console.log(`✅ Updated message ${existingMessage.id} status to: ${status}`);
+        
+        // Notify via WebSocket
+        try {
+          websocketService.notifyMessageStatus(integration.organizationId, existingMessage.id, status);
+        } catch (wsError) {
+          console.error('❌ Error sending WebSocket status notification:', wsError);
+        }
       }
     } catch (error) {
       console.error('❌ Error updating message receipt:', error);
@@ -532,9 +572,28 @@ class WhatsAppQRService {
         }
       };
 
-      await storage.createMessage(newMessage);
+      const savedMessage = await storage.createMessage(newMessage);
       
       console.log(`📤 Sent message to ${contactPhone}: ${content.substring(0, 50)}...`);
+      
+      // Notify via WebSocket
+      try {
+        websocketService.notifyNewMessage(organizationId, {
+          ...savedMessage,
+          conversation: {
+            id: conversation.id,
+            contactName: conversation.contactName,
+            contactPhone: conversation.contactPhone
+          }
+        });
+        
+        websocketService.notifyConversationUpdate(organizationId, conversation.id, {
+          lastMessageAt: new Date(),
+          lastMessagePreview: content.substring(0, 100)
+        });
+      } catch (wsError) {
+        console.error('❌ Error sending WebSocket notification:', wsError);
+      }
       
       return { 
         success: true, 

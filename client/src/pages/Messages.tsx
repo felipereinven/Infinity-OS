@@ -10,11 +10,15 @@ import ConversationsList from "@/components/Messaging/ConversationsList";
 import ChatWindow from "@/components/Messaging/ChatWindow";
 import IntegrationsPanel from "@/components/Messaging/IntegrationsPanel";
 import type { ChatIntegration, ChatPlatform, Conversation, Client, Lead } from "@shared/schema";
+import { useMessagingWebSocket } from "@/hooks/use-messaging-websocket";
 
 export default function Messages() {
   const [selectedConversationId, setSelectedConversationId] = useState<number | null>(null);
   const [showIntegrations, setShowIntegrations] = useState(false);
   const [platformFilter, setPlatformFilter] = useState<string>("all");
+  
+  // Initialize WebSocket for real-time messaging
+  const { isConnected: wsConnected } = useMessagingWebSocket();
 
   // Fetch integrations to check if any are connected
   const { data: integrations = [], isLoading: integrationsLoading } = useQuery<(ChatIntegration & { platform: ChatPlatform })[]>({
