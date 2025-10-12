@@ -69,7 +69,11 @@ export default function ChatWindow({ conversationId, onClose }: ChatWindowProps)
       if (!response.ok) {
         throw new Error(`Failed to load conversation: ${response.statusText}`);
       }
-      return response.json();
+      const data = await response.json();
+      console.log('📨 Conversation data received:', data);
+      console.log('📨 Messages count:', data.messages?.length || 0);
+      console.log('📨 Messages array:', data.messages);
+      return data;
     },
     enabled: !!conversationId,
   });
